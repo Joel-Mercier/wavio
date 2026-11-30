@@ -16,6 +16,9 @@
 
 [Presentation website](https://wavio-app.vercel.app) · [Presentation video](https://www.youtube.com/watch?v=VwLAz1QfZBg) · [Get it on Google Play](https://play.google.com/store/apps/details?id=com.jmercier.wavio) · [Get it on Github](https://github.com/Joel-Mercier/wavio/releases/latest)
 
+> [!WARNING]
+> **Last.fm integration changes from December 1st, 2026.** Last.fm [now requires a paid Pro subscription](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188) from the owner of an API key for every API method except scrobbling. **Scrobbling and "now playing" keep working for everyone.** Loved tracks sync, Last.fm stats, the "Because you listened to" home section and Last.fm-based recommendations will stop working with Wavio's built-in key. We have asked Last.fm for an exemption for open-source projects. Meanwhile, an upcoming release will let Last.fm Pro subscribers use their own API key to keep these features. For free listening stats, the [ListenBrainz](https://listenbrainz.org/) integration is unaffected.
+
 ## Table of contents
 
 - [How to install](#how-to-install)
@@ -106,7 +109,7 @@ Android Auto doesn't detect Wavio automatically if you installed the app via APK
 - Downloaders section with [Lidarr](https://lidarr.audio/), [SoulSync](https://ssync.net/), and [Tidarr](https://github.com/cstaelen/tidarr) integrations. Search and add content to your music library directly from the app. See downloads progress and history.
 - [MusicBrainz](https://musicbrainz.org/) integration for local libraries, tag directly from the app using the MusicBrainz api, write to file or write to app data only option, review workflow, tags to replace selection, auto apply toggle, customizable confidence threshold for auto apply
 - [ListenBrainz](https://listenbrainz.org/) integration for scrobbling, listening stats and daily jams, weekly jams and weekly exploration playlists.
-- [Last.fm](https://www.last.fm/) integration for scrobbling, stats, loved tracks sync and artist recommandations.
+- [Last.fm](https://www.last.fm/) integration for scrobbling, stats, loved tracks sync and artist recommandations (everything except scrobbling now needs a Last.fm Pro API key, see the warning above).
 - Playlist folders with opt-in name-prefix grouping.
 - Bookmarks support. Easy access to a song or podcast favorite parts
 - Customizable swipe gestures for tracks
