@@ -32,6 +32,7 @@
 				"podcasts": "Podcasts",
 				"internetRadioStations": "Stations de radio en ligne",
 				"playErrorMessage": "Une erreur s'est produite lors du démarrage de la lecture",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Personnalisez votre accueil",
@@ -1810,8 +1811,10 @@
 					"homeSectionsResetOrder": "Réinitialiser l'ordre",
 					"pinFavoritesShortcutLabel": "Épingler le raccourci des Favoris",
 					"pinFavoritesShortcutDescription": "Placez les favoris en premier dans les raccourcis de l'écran d'accueil. Lorsque cette option est désactivée, ils se déplacent comme n'importe quel autre raccourci",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Nombre de raccourcis sur l'écran d'accueil",
-					"homeShortcutsCountDescription": "Nombre de lectures récentes à afficher sous forme de raccourcis sur l'écran d'accueil",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Raccourcis",
 						"moreFromArtist": "Plus d'un artiste",
@@ -2443,7 +2446,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Le contact avec {{name}} a été perdu. La lecture se fait désormais sur cet appareil.",
 					"allTracksHidden": "Tous les titres de cette liste sont masqués ou proviennent d'un artiste que vous avez choisi de ne pas écouter.",
-					"trackHidden": "Ce titre est masqué ou provient d'un artiste que vous avez choisi de ne pas écouter."
+					"trackHidden": "Ce titre est masqué ou provient d'un artiste que vous avez choisi de ne pas écouter.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Original",
 				"playingFrom": {
@@ -2459,6 +2463,7 @@
 					"audiomuse": "Lecture depuis AudioMuse-AI",
 					"listenbrainz": "En cours de lecture depuis ListenBrainz",
 					"mix": "Lecture depuis le mix",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Lecture à partir d'albums",
 					"playlistList": "Lecture à partir de playlists"
 				},
