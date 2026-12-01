@@ -32,6 +32,7 @@
 				"podcasts": "Podcast",
 				"internetRadioStations": "Web Radio",
 				"playErrorMessage": "Si è verificato un errore durante l'avvio della riproduzione",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Personalizza la tua Home",
@@ -1810,8 +1811,10 @@
 					"homeSectionsResetOrder": "Reimposta l'ordine",
 					"pinFavoritesShortcutLabel": "Collegamento ai preferiti",
 					"pinFavoritesShortcutDescription": "Mantieni i Preferiti al primo posto tra i collegamenti della schermata iniziale. Se questa opzione è disattivata, il collegamento si comporta come qualsiasi altro collegamento",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Numero di scorciatoie",
-					"homeShortcutsCountDescription": "Quanti brani ascoltati di recente visualizzare come collegamenti sulla schermata iniziale",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Scorciatoie",
 						"moreFromArtist": "Altro da un artista",
@@ -2443,7 +2446,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Il contatto con {{name}}è stato perso. La riproduzione è nuovamente attiva su questo dispositivo.",
 					"allTracksHidden": "Ogni canzone qui è nascosta o da un artista che hai scelto di non suonare.",
-					"trackHidden": "Questa canzone è nascosta o da un artista che hai scelto di non suonare."
+					"trackHidden": "Questa canzone è nascosta o da un artista che hai scelto di non suonare.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Originale",
 				"playingFrom": {
@@ -2459,6 +2463,7 @@
 					"audiomuse": "Riproduzione da AudioMuse-AI",
 					"listenbrainz": "Riproduzione da ListenBrainz",
 					"mix": "Riproduzione da mix",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Riproduzione dagli album",
 					"playlistList": "Riproduzione dalla playlist"
 				},
