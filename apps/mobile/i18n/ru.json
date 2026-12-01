@@ -32,6 +32,7 @@
 				"podcasts": "Подкасты",
 				"internetRadioStations": "Интернет-радио",
 				"playErrorMessage": "Не удалось начать воспроизведение",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Оформите свой дом по своему вкусу",
@@ -1916,8 +1917,10 @@
 					"homeSectionsResetOrder": "Сбросить заказ",
 					"pinFavoritesShortcutLabel": "Закрепить ярлык «Избранное»",
 					"pinFavoritesShortcutDescription": "Установите «Избранное» на первое место в списке ярлыков на главном экране. Если эта функция отключена, ярлык перемещается так же, как и любой другой ярлык",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Количество ярлыков",
-					"homeShortcutsCountDescription": "Сколько последних плейлистов отображать в виде ярлыков на главном экране",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Ярлыки",
 						"moreFromArtist": "Больше от исполнителя",
@@ -2583,7 +2586,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Потеряна связь с {{name}}. На этом устройстве воспроизведение снова работает.",
 					"allTracksHidden": "Каждая песня здесь скрыта или у художника, которую вы выбрали не играть.",
-					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть."
+					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Оригинал",
 				"playingFrom": {
@@ -2599,6 +2603,7 @@
 					"audiomuse": "Воспроизведение из AudioMuse-AI",
 					"listenbrainz": "Воспроизведение с ListenBrainz",
 					"mix": "Воспроизведение из микса",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Из альбомов",
 					"playlistList": "Из плейлистов"
 				},
