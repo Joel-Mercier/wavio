@@ -1,6 +1,5 @@
 import type { AlbumListType } from "@/services/openSubsonic/lists";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
-import type { ServerType } from "@/stores/servers";
 import {
   buildSortType,
   parseSortType,
@@ -118,37 +117,18 @@ export function albumSortParams(sort: AlbumSortType): {
     : { type, order: direction };
 }
 
-// Whether the backend accepts a sort order at all. Jellyfin has Items
-// SortOrder, the local library an ORDER BY direction, and Navidrome its native
-// `/api/album?_order=` — but the Subsonic surface has none, so there a field is
-// stuck with whatever direction its album-list type happens to serve.
-//
-// Navidrome's native API needs the JWT taken at login: without it `/api/album`
-// answers 401, which would break the browse itself rather than just the order.
-export function albumOrderSupported(
-  serverType: ServerType,
-  hasNavidromeNative: boolean,
-): boolean {
-  return (
-    serverType === "jellyfin" ||
-    serverType === "local" ||
-    (serverType === "navidrome" && hasNavidromeNative)
-  );
-}
-
 // Fields the sort sheet must not let the user flip, so a row never promises an
 // order the backend won't serve. `random` is direction-less everywhere; on a
 // backend with no order param everything else is pinned to its natural
 // direction except `year`, which reverses by swapping fromYear/toYear (see
 // services/openSubsonic/lists.ts).
 export function albumLockedDirections(
-  serverType: ServerType,
-  hasNavidromeNative: boolean,
+  orderSupported: boolean,
 ): Partial<Record<AlbumSortField, SortDirection | "none">> {
   const locked: Partial<Record<AlbumSortField, SortDirection | "none">> = {
     random: "none",
   };
-  if (albumOrderSupported(serverType, hasNavidromeNative)) return locked;
+  if (orderSupported) return locked;
   for (const field of ALBUM_SORT_FIELDS) {
     if (field !== "year" && field !== "random") {
       locked[field] = NATURAL_DIRECTION[field];

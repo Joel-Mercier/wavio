@@ -10,6 +10,9 @@ import { startCarAutoSession } from "./services/carAuto/session";
 // Keeps the shortcuts store's Favorites pin in step with the setting before any
 // rehydrate, headless car boot included.
 import { startHomeShortcutsSync } from "./services/homeShortcuts";
+// Restores Navidrome's native session for a password sign-in that lost it, so
+// the native-only features come back without signing in again.
+import { startNavidromeNativeRecovery } from "./services/navidrome/nativeSessionRecovery";
 // Keeps a single-sign-on session's access token fresh ahead of expiry while
 // anything might use it — a headless car boot plays through the proxy too.
 import { startOidcRefreshScheduler } from "./services/oidc/refreshScheduler";
@@ -43,6 +46,12 @@ try {
   startRecoveryPollGate();
 } catch (e) {
   console.warn("[network] failed to start recovery poll gate", e);
+}
+
+try {
+  startNavidromeNativeRecovery();
+} catch (e) {
+  console.warn("[navidrome] failed to start native session recovery", e);
 }
 
 try {

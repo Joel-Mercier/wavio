@@ -1,8 +1,4 @@
-import {
-  dispatch,
-  isNavidrome,
-  isNavidromeNative,
-} from "@/services/backend/dispatch";
+import { dispatch, isNavidromeNative } from "@/services/backend/dispatch";
 import * as J from "@/services/jellyfin/browsing";
 import * as L from "@/services/local/browsing";
 import * as N from "@/services/navidrome/genres";
@@ -41,8 +37,12 @@ export const getArtistInfo2 = dispatch(S.getArtistInfo2, J.getArtistInfo2);
 export const getArtists = dispatch(S.getArtists, J.getArtists, L.getArtists);
 // Subsonic getGenres has no musicFolderId param, so with a library selected on
 // Navidrome the list comes from the native per-library endpoint instead.
+// Without the native session (an API-key sign-in) the whole list is the best
+// there is: unscoped, but never a 401.
 const subsonicGetGenres = (params: { musicFolderIds?: string[] } = {}) =>
-  isNavidrome() && params.musicFolderIds ? N.getGenres(params) : S.getGenres();
+  isNavidromeNative() && params.musicFolderIds
+    ? N.getGenres(params)
+    : S.getGenres();
 export const getGenres = dispatch(subsonicGetGenres, J.getGenres, L.getGenres);
 export const getIndexes = dispatch(S.getIndexes, J.getIndexes, L.getIndexes);
 export const getMusicDirectory = dispatch(

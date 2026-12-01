@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance } from "axios";
 import { smbProbe } from "@/modules/smb";
+import { noteSubsonicAuthFailure } from "@/services/auth/credentialFailure";
 import { hasNetworkServerType } from "@/services/backend/serverTraits";
 import {
   type BackgroundTimer,
@@ -110,7 +111,17 @@ async function probeSubsonic(
   if (response.status === 401 && (await recoverFromUnauthorized())) {
     response = await ping();
   }
-  return response.data?.["subsonic-response"]?.status === "ok";
+  const envelope = response.data?.["subsonic-response"];
+  if (envelope?.status === "ok") return true;
+  // Still unusable as a route, but on the session's own address it may be the
+  // credentials that died (a revoked API key, a changed password). The app goes
+  // offline on this result, so no other request would ever ask: hand it to the
+  // corroborated sign-out, which pings twice before ending anything.
+  const code = envelope?.error?.code;
+  if ((code === 40 || code === 44) && url === useAuthBase.getState().url) {
+    noteSubsonicAuthFailure("/rest/ping (probe)", code);
+  }
+  return false;
 }
 
 // `/System/Info` (authenticated), not `/System/Info/Public`: the authenticated

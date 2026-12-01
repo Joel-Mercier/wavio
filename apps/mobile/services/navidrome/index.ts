@@ -100,16 +100,27 @@ navidromeApiInstance.interceptors.response.use(
       // from the stored credentials and replay the request; the request
       // interceptor picks up the refreshed token from the store. `_retry` guards
       // against looping if the fresh token is also rejected.
+      let token: string | null | undefined = null;
+      let transientFailure: unknown;
       if (config && !config._retry) {
         config._retry = true;
-        const token = await reauthenticateNavidrome();
+        // Undefined on a transient failure (no answer, 5xx, 429): the session
+        // stays, and the next native call tries again.
+        token = await reauthenticateNavidrome().catch((reauthError) => {
+          transientFailure = reauthError;
+          return undefined;
+        });
         if (token) {
           return navidromeApiInstance(config);
         }
       }
+      // The server couldn't sign us back in just now, so that failure is what
+      // the caller gets: a 401 would read as a credentials problem on screen.
+      if (transientFailure !== undefined)
+        return Promise.reject(transientFailure);
       // Couldn't re-auth (no credentials, or /auth/login rejected) — drop the
       // stale native session so callers stop relying on it.
-      useAuthBase.getState().setNavidromeSession(null);
+      if (token === null) useAuthBase.getState().setNavidromeSession(null);
     }
     return Promise.reject(error);
   },

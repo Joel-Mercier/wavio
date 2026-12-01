@@ -15,6 +15,10 @@ export type BackendCapabilities = {
   setRating: boolean;
   lyricsSynced: boolean;
   adminUsers: boolean;
+  // getUsers names every account on the server, so saved accounts it doesn't
+  // list can be forgotten. Navidrome's Subsonic getUsers names only the caller;
+  // its full list comes from the native API (admins only).
+  completeUserList: boolean;
   libraryScan: boolean;
   playlistDescription: boolean;
   replayGain: boolean;
@@ -112,6 +116,16 @@ export type BackendCapabilities = {
   // the index-backed libraries delete through their file source. Subsonic has
   // no delete endpoint, and Navidrome never writes to the music folder.
   fileDeletion: boolean;
+  // The whole-library track browse can be ordered server-side. Jellyfin has
+  // Items SortBy/SortOrder, the index-backed libraries an ORDER BY, and
+  // Navidrome its native `/api/song?_sort=`; plain OpenSubsonic browses through
+  // an empty-query search3, which takes no sort parameter. See utils/songSort.ts.
+  songListSorting: boolean;
+  // Album lists can be served in either direction. getAlbumList2 takes no sort
+  // order, so on the Subsonic surface each list type is stuck with one; Jellyfin,
+  // the local library and Navidrome's native `/api/album` can reverse it. See
+  // utils/albumSort.ts.
+  albumListOrder: boolean;
 };
 
 const SUBSONIC: BackendCapabilities = {
@@ -123,6 +137,7 @@ const SUBSONIC: BackendCapabilities = {
   setRating: true,
   lyricsSynced: true,
   adminUsers: true,
+  completeUserList: true,
   libraryScan: true,
   playlistDescription: true,
   replayGain: true,
@@ -158,6 +173,8 @@ const SUBSONIC: BackendCapabilities = {
   musicFolderScoping: true,
   multiMusicFolderSelection: false,
   fileDeletion: false,
+  songListSorting: false,
+  albumListOrder: false,
 };
 
 const NAVIDROME: BackendCapabilities = {
@@ -178,6 +195,9 @@ const NAVIDROME: BackendCapabilities = {
   // see services/backend/podcasts.ts).
   podcasts: true,
   shareTranscoding: true,
+  songListSorting: true,
+  albumListOrder: true,
+  completeUserList: false,
 };
 
 const JELLYFIN: BackendCapabilities = {
@@ -193,6 +213,7 @@ const JELLYFIN: BackendCapabilities = {
   setRating: false,
   lyricsSynced: true,
   adminUsers: true,
+  completeUserList: true,
   libraryScan: true,
   playlistDescription: false,
   // Jellyfin's BaseItemDto does not expose ReplayGain tags, so client-side
@@ -231,6 +252,8 @@ const JELLYFIN: BackendCapabilities = {
   musicFolderScoping: true,
   multiMusicFolderSelection: false,
   fileDeletion: true,
+  songListSorting: true,
+  albumListOrder: true,
 };
 
 // On-device library: no remote server, everything is derived from files the
@@ -252,6 +275,7 @@ const LOCAL: BackendCapabilities = {
   setRating: true,
   lyricsSynced: true,
   adminUsers: false,
+  completeUserList: false,
   // The indexer can re-scan the selected source folders on demand.
   libraryScan: true,
   playlistDescription: false,
@@ -280,6 +304,8 @@ const LOCAL: BackendCapabilities = {
   musicFolderScoping: false,
   multiMusicFolderSelection: false,
   fileDeletion: true,
+  songListSorting: true,
+  albumListOrder: true,
 };
 
 // Network file share (WebDAV): the same on-device index as LOCAL — the indexer
@@ -351,7 +377,29 @@ export type CapabilitySession = {
   serverType: ServerType;
   authMethod: AuthMethod;
   isAdmin: boolean;
+  hasNavidromeNative: boolean;
 };
+
+// What Navidrome only offers on its native REST API (`/api/*`), which the
+// Subsonic surface has no equivalent for. Kept in one list because the login
+// form's API-key notice describes exactly these (components/auth/
+// ApiKeyNotice.tsx).
+export const NAVIDROME_NATIVE_ONLY = [
+  "smartPlaylists",
+  "mostPlayedTracks",
+  "songListSorting",
+  "albumListOrder",
+  "shareTranscoding",
+  "serverScrobbleLinkStatus",
+  "serverLastFmLinkStatus",
+] as const satisfies ReadonlyArray<keyof BackendCapabilities>;
+
+export type NavidromeNativeOnlyCapability =
+  (typeof NAVIDROME_NATIVE_ONLY)[number];
+
+const NATIVE_ONLY_OFF: Partial<BackendCapabilities> = Object.fromEntries(
+  NAVIDROME_NATIVE_ONLY.map((capability) => [capability, false]),
+);
 
 /**
  * What the *session*, rather than the server type, rules in or out.
@@ -365,16 +413,25 @@ export type CapabilitySession = {
  * Jellyfin keeps a playlist's description in the item's Overview, which only
  * the admin-only item update (POST /Items/{id}) can write: the playlist
  * endpoint ignores it and a non-admin gets 403, even on their own playlist.
+ *
+ * A Navidrome session without the native API keeps only what the Subsonic
+ * surface can do. An API-key session is always one: Navidrome checks keys on
+ * `/rest` only, and its `/auth/login` takes the real password. So is a
+ * password session whose native login was refused.
  */
 export function sessionCapabilityOverrides({
   serverType,
   authMethod,
   isAdmin,
+  hasNavidromeNative,
 }: CapabilitySession): Partial<BackendCapabilities> {
   return {
     ...(authMethod === "oidc" ? { remoteStreamableUrl: false } : {}),
     ...(serverType === "jellyfin" && isAdmin
       ? { playlistDescription: true }
+      : {}),
+    ...(serverType === "navidrome" && !hasNavidromeNative
+      ? NATIVE_ONLY_OFF
       : {}),
   };
 }

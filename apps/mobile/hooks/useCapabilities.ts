@@ -14,13 +14,19 @@ export function useCapabilities(): BackendCapabilities {
   const serverType = useAuth((s) => s.serverType);
   const authMethod = useAuth((s) => s.authMethod);
   const isAdmin = useAuth((s) => s.isAdmin);
+  const hasNavidromeNative = useAuth((s) => s.hasNavidromeNative);
   const disabledAt = useCapabilityOverridesBase((s) => s.disabledAt);
   return useMemo(
     () => ({
       ...getCapabilities(serverType),
-      ...sessionCapabilityOverrides({ serverType, authMethod, isAdmin }),
+      ...sessionCapabilityOverrides({
+        serverType,
+        authMethod,
+        isAdmin,
+        hasNavidromeNative,
+      }),
       ...activeOverrides(disabledAt),
     }),
-    [serverType, authMethod, isAdmin, disabledAt],
+    [serverType, authMethod, isAdmin, hasNavidromeNative, disabledAt],
   );
 }

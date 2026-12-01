@@ -107,6 +107,7 @@ export default function SwitchingScreen() {
                 : undefined,
             }
           : undefined,
+        user.authMethod === "apiKey",
       );
       const sessionUsername = options.username ?? username;
       if (sessionUsername !== user.username) {
@@ -114,6 +115,7 @@ export default function SwitchingScreen() {
           serverId: server.id,
           username: sessionUsername,
           password: user.password,
+          ...(user.authMethod ? { authMethod: user.authMethod } : {}),
         });
       }
       if (ssoKey && sso) {

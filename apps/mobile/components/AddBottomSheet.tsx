@@ -43,7 +43,6 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const { t } = useTranslation();
   const router = useRouter();
   const [gray200] = Uniwind.getCSSVariable(["--color-gray-200"]) as string[];
-  const hasNavidromeNative = useAuth((s) => s.hasNavidromeNative);
   const serverVersion = useAuth((s) => s.serverVersion);
   const capabilities = useCapabilities();
   const isOnline = useIsOnline();
@@ -73,9 +72,7 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   // instead of a track, so it rides on exactly the analysis similar tracks does.
   const showMoodPlaylist = useAudioMuse(selectSimilarTracksAvailable);
   const showSmartPlaylist =
-    capabilities.smartPlaylists &&
-    hasNavidromeNative &&
-    supportsSmartPlaylists(serverVersion);
+    capabilities.smartPlaylists && supportsSmartPlaylists(serverVersion);
 
   const dismiss = () => {
     if (ref && typeof ref !== "function") {

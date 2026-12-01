@@ -332,6 +332,9 @@ export interface Playlist {
   public?: boolean;
   songCount: number;
   allowedUser?: string[];
+  // OpenSubsonic: the signed-in user can't change this playlist's tracks
+  // (someone else's, or a smart playlist).
+  readonly?: boolean;
   // OpenSubsonic: only set on smart playlists, for when they next re-evaluate.
   validUntil?: string;
 }

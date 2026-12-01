@@ -206,13 +206,19 @@ function serverSection(): ReportSection {
 }
 
 function capabilitiesSection(): ReportSection {
-  const { serverType, authMethod, isAdmin } = useAuthBase.getState();
+  const { serverType, authMethod, isAdmin, hasNavidromeNative } =
+    useAuthBase.getState();
   const overrides = activeOverrides(
     useCapabilityOverrides.getState().disabledAt,
   );
   const capabilities = {
     ...getCapabilities(serverType),
-    ...sessionCapabilityOverrides({ serverType, authMethod, isAdmin }),
+    ...sessionCapabilityOverrides({
+      serverType,
+      authMethod,
+      isAdmin,
+      hasNavidromeNative,
+    }),
     ...overrides,
   };
   const entries = Object.entries(capabilities);

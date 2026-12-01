@@ -13,7 +13,7 @@ const authState = {
   subsonicSalt: "salt" as string | null,
   subsonicToken: "tok" as string | null,
   useTokenAuth: true,
-  authMethod: "password" as "password" | "oidc",
+  authMethod: "password" as "password" | "oidc" | "apiKey",
 };
 jest.mock("@/stores/auth", () => ({
   useAuthBase: { getState: () => authState },
@@ -144,5 +144,24 @@ describe("subsonicAuthQuery", () => {
   it("keeps Subsonic credentials when SSO fronts a password-checking server", () => {
     authState.authMethod = "oidc";
     expect(subsonicAuthQuery()).toBe("u=joel&t=tok&s=salt");
+  });
+
+  // The extension forbids `u` beside the key: Navidrome answers error 43 when
+  // `u`, `p`, `t`, `s` or `jwt` is in the query at all, even empty.
+  it("sends the API key alone for an API-key session", () => {
+    authState.authMethod = "apiKey";
+    authState.password = "nds_abc+/=";
+    expect(subsonicAuthParams()).toEqual({ apiKey: "nds_abc+/=" });
+    expect(subsonicAuthQuery()).toBe("apiKey=nds_abc%2B%2F%3D");
+  });
+
+  it("ignores a stored token and salt for an API-key session", () => {
+    authState.authMethod = "apiKey";
+    authState.password = "nds_key";
+    authState.useTokenAuth = true;
+    const params = subsonicAuthParams();
+    for (const conflicting of ["u", "p", "t", "s", "jwt"]) {
+      expect(conflicting in params).toBe(false);
+    }
   });
 });

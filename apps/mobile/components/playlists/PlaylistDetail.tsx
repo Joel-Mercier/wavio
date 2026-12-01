@@ -112,7 +112,6 @@ import type { Child } from "@/services/openSubsonic/types";
 import { playTracks, togglePlayPause } from "@/services/player";
 import { refreshSnapshot } from "@/services/playlistSnapshot";
 import useApp from "@/stores/app";
-import useAuth from "@/stores/auth";
 import usePlaylists, { type PlaylistSortType } from "@/stores/playlists";
 import useQueue, { type QueueSource } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
@@ -123,6 +122,7 @@ import { formatDuration } from "@/utils/date";
 import { loadingData } from "@/utils/loadingData";
 import { logError } from "@/utils/log";
 import { goBackOrHome } from "@/utils/navigation";
+import { playlistEditing } from "@/utils/playlistEditing";
 import { playlistTracks } from "@/utils/playlistOrder";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 import type { TrackSortField } from "@/utils/trackSort";
@@ -199,7 +199,6 @@ export default function PlaylistDetail() {
       : undefined,
   );
   const owner = playlistData?.playlist?.owner;
-  const hasNavidromeNative = useAuth((s) => s.hasNavidromeNative);
   const isPlaylistDeleted = usePlaylists(
     (store) => !!store.deletedPlaylists[id],
   );
@@ -210,15 +209,19 @@ export default function PlaylistDetail() {
   const clearSmartPlaylistSnapshot = usePlaylists(
     (store) => store.clearSmartPlaylistSnapshot,
   );
+  const capabilities = useCapabilities();
   const { data: ndPlaylist } = useSmartPlaylist(
-    hasNavidromeNative && !isPlaylistDeleted ? id : null,
+    capabilities.smartPlaylists && !isPlaylistDeleted ? id : null,
   );
-  const isSmartPlaylist = !!ndPlaylist?.rules;
+  const {
+    smart: isSmartPlaylist,
+    editRules: canEditRules,
+    editTracks: tracksEditable,
+  } = playlistEditing(playlistData?.playlist, !!ndPlaylist?.rules);
   const doDeletePlaylist = useDeletePlaylist();
   const doUpdatePlaylist = useUpdatePlaylist();
   const doShare = useCreateShare();
   const canTranscodeShares = useCanTranscodeShares();
-  const capabilities = useCapabilities();
   const isOnline = useIsOnline();
   // A saved sort whose field isn't offerable right now (e.g. genre, on a
   // playlist rebuilt from downloads) renders as the playlist's own order without
@@ -825,7 +828,9 @@ export default function PlaylistDetail() {
           track={item}
           index={index}
           onPress={handleTrackPress}
-          handleRemoveFromPlaylist={handleDeleteFromPlaylistPress}
+          handleRemoveFromPlaylist={
+            tracksEditable ? handleDeleteFromPlaylistPress : undefined
+          }
           onPlayCallback={handleTrackPressCallback}
           className="px-6"
         />
@@ -834,6 +839,7 @@ export default function PlaylistDetail() {
       isLoadingRows,
       handleTrackPress,
       handleDeleteFromPlaylistPress,
+      tracksEditable,
       handleTrackPressCallback,
     ],
   );
@@ -1166,7 +1172,7 @@ export default function PlaylistDetail() {
               </VStack>
             </HStack>
             <VStack className="mt-6 gap-y-8">
-              {!isSmartPlaylist && (
+              {tracksEditable && (
                 <FadeOutScaleDown onPress={handlePlaylistReorderPress}>
                   <HStack className="items-center">
                     <ListOrdered size={24} color={gray200} />
@@ -1176,7 +1182,7 @@ export default function PlaylistDetail() {
                   </HStack>
                 </FadeOutScaleDown>
               )}
-              {isSmartPlaylist && (
+              {canEditRules && (
                 <FadeOutScaleDown
                   onPress={handleEditRulesPress}
                   disabled={!isOnline}

@@ -12,6 +12,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import Logo from "@/assets/images/logo.svg";
+import ApiKeyNotice from "@/components/auth/ApiKeyNotice";
 import CertificateTrustDialog from "@/components/auth/CertificateTrustDialog";
 import LocalLibraryInfoDialog from "@/components/auth/LocalLibraryInfoDialog";
 import SsoAutoDetect from "@/components/auth/SsoAutoDetect";
@@ -82,10 +83,13 @@ import {
   trustCertificate,
 } from "@/modules/ssl-trust";
 import {
+  ApiKeyRequiredError,
   authenticateWithFallback,
+  InvalidCredentialsError,
   LoginFailedError,
   loginFailureMessage,
   loginFailureStatus,
+  looksLikeNavidromeApiKey,
   type OidcCredentials,
   SslUntrustedError,
 } from "@/services/auth/authenticate";
@@ -107,7 +111,7 @@ import {
 } from "@/services/oidc/flow";
 import { OidcSignInError, type OidcTokens } from "@/services/oidc/signIn";
 import { syncSslClientCertificates, syncSslProxy } from "@/services/sslTrust";
-import useAuth, { loginSchema } from "@/stores/auth";
+import useAuth, { type AuthMethod, loginSchema } from "@/stores/auth";
 import { flagLocalRescanOnEntry } from "@/stores/localLibrary";
 import { useOidcBase } from "@/stores/oidc";
 import useRecentPlays from "@/stores/recentPlays";
@@ -201,6 +205,19 @@ export default function LoginScreen() {
     [params.serverId, servers],
   );
 
+  const savedSignInMethod = (
+    serverId: string | undefined,
+    username?: string,
+  ): AuthMethod => {
+    const users = allUsers.filter((u) => u.serverId === serverId);
+    const named = username
+      ? users.filter((u) => u.username === username)
+      : users;
+    return named.length > 0 && named.every((u) => u.authMethod === "apiKey")
+      ? "apiKey"
+      : "password";
+  };
+
   const [showPassword, setShowPassword] = useState(false);
   const [showLocalInfo, setShowLocalInfo] = useState(false);
   // URL whose certificate the user is being asked to trust (TOFU). Set when a
@@ -211,6 +228,7 @@ export default function LoginScreen() {
   // publish it — until the user flips the switch themselves, which then wins.
   const [ssoTouched, setSsoTouched] = useState(false);
   const [ssoIssuerHost, setSsoIssuerHost] = useState<string | null>(null);
+  const [apiKeyHelpUrl, setApiKeyHelpUrl] = useState<string | null>(null);
   // Pre-check when this server+user already has a saved password (e.g. an avatar
   // re-login). Initial value only; the user can toggle it freely afterwards.
   const [saveCredentials, setSaveCredentials] = useState(() =>
@@ -236,9 +254,12 @@ export default function LoginScreen() {
       fallbackUrl: preselectedServer?.fallbackUrl ?? "",
       headers: headerRecordToRows(preselectedServer?.headers),
       plainPasswordAuth: !!preselectedServer?.plainPasswordAuth,
-      authMethod: (preselectedServer?.oidc ? "oidc" : "password") as
-        | "password"
-        | "oidc",
+      authMethod: (preselectedServer?.oidc
+        ? "oidc"
+        : savedSignInMethod(
+            preselectedServer?.id,
+            params.username,
+          )) as AuthMethod,
       oidcIssuer: preselectedServer?.oidc?.issuer ?? "",
       oidcClientId: preselectedServer?.oidc?.clientId ?? "",
     },
@@ -349,6 +370,8 @@ export default function LoginScreen() {
           // the sign-in requests below.
           const useSso =
             value.authMethod === "oidc" && usesSubsonicAuthType(serverType);
+          const useApiKey =
+            value.authMethod === "apiKey" && usesSubsonicAuthType(serverType);
           let ssoTarget: SsoTarget | null = null;
           let ssoTokens: OidcTokens | null = null;
           if (useSso) {
@@ -394,7 +417,9 @@ export default function LoginScreen() {
           // Under SSO the credential fields are hidden, so anything left in
           // them (a demo fill, an earlier attempt) must not tag along.
           const typedUsername =
-            !useSso && trimmedUsername ? adoptSpelling(trimmedUsername) : "";
+            !useSso && !useApiKey && trimmedUsername
+              ? adoptSpelling(trimmedUsername)
+              : "";
           const password = useSso ? "" : trimmedPassword;
           const { options, activeUrl } = await authenticateWithFallback(
             serverType,
@@ -405,6 +430,7 @@ export default function LoginScreen() {
             headers,
             plainPasswordAuth,
             oidc,
+            useApiKey,
           );
           // Under SSO the server names the user; that wins over anything typed.
           const username = options.username
@@ -449,6 +475,7 @@ export default function LoginScreen() {
             serverId: server.id,
             username,
             password: saveCredentials && password ? password : undefined,
+            ...(useApiKey ? { authMethod: "apiKey" as const } : {}),
           });
           // Before login(): the session's bearer header is published from the
           // token store the moment the auth store flips.
@@ -489,6 +516,43 @@ export default function LoginScreen() {
         // state for self-hosted servers.
         if (error instanceof SslUntrustedError) {
           setSslPromptUrl(error.url);
+          return;
+        }
+        if (
+          error instanceof InvalidCredentialsError &&
+          value.authMethod === "password" &&
+          usesSubsonicAuthType(value.type) &&
+          looksLikeNavidromeApiKey(value.password)
+        ) {
+          form.setFieldValue("authMethod", "apiKey");
+          toast.show({
+            placement: "top",
+            duration: TOAST_DURATION.longer,
+            render: () => (
+              <Toast action="error">
+                <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
+                <ToastDescription>
+                  {t("auth.login.apiKeyPastedAsPassword")}
+                </ToastDescription>
+              </Toast>
+            ),
+          });
+          return;
+        }
+        if (error instanceof ApiKeyRequiredError) {
+          form.setFieldValue("authMethod", "apiKey");
+          form.setFieldValue("password", "");
+          setApiKeyHelpUrl(error.helpUrl);
+          toast.show({
+            placement: "top",
+            duration: TOAST_DURATION.longer,
+            render: () => (
+              <Toast action="error">
+                <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
+                <ToastDescription>{error.userMessage}</ToastDescription>
+              </Toast>
+            ),
+          });
           return;
         }
         // A sign-in the IdP refused or that never found an IdP: say so in
@@ -582,9 +646,13 @@ export default function LoginScreen() {
     form.setFieldValue("plainPasswordAuth", !!server.plainPasswordAuth);
     form.setFieldValue("oidcIssuer", server.oidc?.issuer ?? "");
     form.setFieldValue("oidcClientId", server.oidc?.clientId ?? "");
-    form.setFieldValue("authMethod", server.oidc ? "oidc" : "password");
+    form.setFieldValue(
+      "authMethod",
+      server.oidc ? "oidc" : savedSignInMethod(server.id),
+    );
     setSsoTouched(false);
     setSsoIssuerHost(null);
+    setApiKeyHelpUrl(null);
     if (server.type !== "local" && !server.oidc) {
       setTimeout(() => usernameRef.current?.focus(), 250);
     }
@@ -595,6 +663,7 @@ export default function LoginScreen() {
     form.setFieldValue("username", "demo");
     form.setFieldValue("password", "demo");
     form.setFieldValue("type", "navidrome");
+    form.setFieldValue("authMethod", "password");
   };
 
   const handleNavidromeSetupHelpPress = () => {
@@ -607,6 +676,13 @@ export default function LoginScreen() {
 
   const selectServerType = (next: ServerType) => {
     form.setFieldValue("type", next);
+    setApiKeyHelpUrl(null);
+    if (
+      !usesSubsonicAuthType(next) &&
+      form.state.values.authMethod === "apiKey"
+    ) {
+      form.setFieldValue("authMethod", "password");
+    }
     const protocols = protocolsForServerType(next);
     form.setFieldValue("url", (current) =>
       realignUrlProtocol(current, protocols),
@@ -717,7 +793,10 @@ export default function LoginScreen() {
                         <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-emerald-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
                           <UrlInputField
                             value={field.state.value}
-                            onChangeText={field.handleChange}
+                            onChangeText={(next) => {
+                              field.handleChange(next);
+                              setApiKeyHelpUrl(null);
+                            }}
                             onBlur={() => handleFieldBlur(field)}
                             protocols={protocolsForServerType(type)}
                             placeholder={
@@ -754,7 +833,11 @@ export default function LoginScreen() {
                             headers={headerRowsToRecord(headerRows)}
                             onResult={(host) => {
                               setSsoIssuerHost(host);
-                              if (ssoTouched) return;
+                              if (
+                                ssoTouched ||
+                                form.state.values.authMethod === "apiKey"
+                              )
+                                return;
                               const saved = servers.find(
                                 (s) => s.url === normalizeServerUrl(url ?? ""),
                               )?.oidc;
@@ -786,39 +869,49 @@ export default function LoginScreen() {
                     {(method) =>
                       method === "oidc" && usesSubsonicAuthType(type) ? null : (
                         <>
-                          <form.Field name="username">
-                            {(field) => (
-                              <FormControl
-                                isInvalid={showFieldError(field)}
-                                size="md"
-                                isDisabled={false}
-                                isReadOnly={false}
-                                isRequired={false}
-                                className="my-2"
-                              >
-                                <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-emerald-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
-                                  <InputField
-                                    disableFullscreenUI
-                                    ref={usernameRef}
-                                    value={field.state.value}
-                                    onChangeText={field.handleChange}
-                                    onBlur={() => handleFieldBlur(field)}
-                                    className="text-md text-white"
-                                    placeholder={t(
-                                      "auth.login.usernamePlaceholder",
-                                    )}
-                                    autoCapitalize="none"
-                                    textContentType="username"
-                                    returnKeyType="next"
-                                    onSubmitEditing={() =>
-                                      passwordRef.current?.focus()
-                                    }
-                                  />
-                                </Input>
-                                <FieldError field={field} />
-                              </FormControl>
-                            )}
-                          </form.Field>
+                          {method === "apiKey" && usesSubsonicAuthType(type) ? (
+                            <ApiKeyNotice
+                              serverType={type}
+                              helpUrl={apiKeyHelpUrl}
+                              onUsePassword={() =>
+                                form.setFieldValue("authMethod", "password")
+                              }
+                            />
+                          ) : (
+                            <form.Field name="username">
+                              {(field) => (
+                                <FormControl
+                                  isInvalid={showFieldError(field)}
+                                  size="md"
+                                  isDisabled={false}
+                                  isReadOnly={false}
+                                  isRequired={false}
+                                  className="my-2"
+                                >
+                                  <Input className="border border-primary-600 bg-primary-600 data-[focus=true]:border-emerald-500 data-[invalid=true]:border-red-500 rounded-md px-6 py-2">
+                                    <InputField
+                                      disableFullscreenUI
+                                      ref={usernameRef}
+                                      value={field.state.value}
+                                      onChangeText={field.handleChange}
+                                      onBlur={() => handleFieldBlur(field)}
+                                      className="text-md text-white"
+                                      placeholder={t(
+                                        "auth.login.usernamePlaceholder",
+                                      )}
+                                      autoCapitalize="none"
+                                      textContentType="username"
+                                      returnKeyType="next"
+                                      onSubmitEditing={() =>
+                                        passwordRef.current?.focus()
+                                      }
+                                    />
+                                  </Input>
+                                  <FieldError field={field} />
+                                </FormControl>
+                              )}
+                            </form.Field>
+                          )}
                           <form.Field name="password">
                             {(field) => (
                               <FormControl
@@ -837,12 +930,21 @@ export default function LoginScreen() {
                                     onChangeText={field.handleChange}
                                     onBlur={() => handleFieldBlur(field)}
                                     className="text-md text-white"
-                                    placeholder={t(
-                                      "auth.login.passwordPlaceholder",
-                                    )}
+                                    placeholder={
+                                      method === "apiKey" &&
+                                      usesSubsonicAuthType(type)
+                                        ? t("auth.login.apiKeyPlaceholder")
+                                        : t("auth.login.passwordPlaceholder")
+                                    }
                                     secureTextEntry={!showPassword}
                                     autoCapitalize="none"
-                                    textContentType="password"
+                                    autoCorrect={false}
+                                    textContentType={
+                                      method === "apiKey" &&
+                                      usesSubsonicAuthType(type)
+                                        ? "none"
+                                        : "password"
+                                    }
                                     returnKeyType="go"
                                     onSubmitEditing={() => form.handleSubmit()}
                                   />
@@ -881,6 +983,19 @@ export default function LoginScreen() {
                               {t("auth.login.saveCredentials")}
                             </CheckboxLabel>
                           </Checkbox>
+                          {method === "password" &&
+                            usesSubsonicAuthType(type) && (
+                              <FadeOutScaleDown
+                                onPress={() =>
+                                  form.setFieldValue("authMethod", "apiKey")
+                                }
+                                className="my-2 self-start"
+                              >
+                                <Text className="text-emerald-500 text-sm font-bold">
+                                  {t("auth.login.apiKeyUse")}
+                                </Text>
+                              </FadeOutScaleDown>
+                            )}
                         </>
                       )
                     }
@@ -970,7 +1085,7 @@ export default function LoginScreen() {
                         selector={(state) => state.values.authMethod}
                       >
                         {(method) =>
-                          method === "oidc" ? null : (
+                          method !== "password" ? null : (
                             <form.Field name="plainPasswordAuth">
                               {(field) => (
                                 <PlainPasswordAuthField

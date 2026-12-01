@@ -1,8 +1,4 @@
-import {
-  dispatch,
-  isNavidrome,
-  isNavidromeNative,
-} from "@/services/backend/dispatch";
+import { dispatch, isNavidromeNative } from "@/services/backend/dispatch";
 import * as J from "@/services/jellyfin/lists";
 import * as L from "@/services/local/lists";
 import * as NA from "@/services/navidrome/albums";
@@ -25,7 +21,7 @@ export const getAlbumList = dispatch(
 // only with the native session, since `/api/album` answers 401 without it (a
 // Navidrome server without one keeps every field except `byYear` locked, and
 // `byYear` reverses on the Subsonic surface by swapping the year bounds).
-// Same shape as the isNavidrome() ternary in getSongs below.
+// Same shape as the isNavidromeNative() ternary in getSongs below.
 //
 // An unbounded `byYear` goes native in *both* directions, not just the reversed
 // one: on the Subsonic surface a year sort has to be spelled as a year filter
@@ -99,11 +95,14 @@ export const getRandomSongs = dispatch(
 );
 // Navidrome answers a *sorted* whole-library browse from its native API: the
 // Subsonic surface has none (the browse is an empty-query search3, which takes
-// no sort parameter). Unsorted, it stays on search3 like every other Subsonic
-// server — same shape as the isNavidrome() ternary in services/backend/browsing.
+// no sort parameter). Unsorted, or without the native session (the
+// `songListSorting` capability hides the control then), it stays on search3
+// like every other Subsonic server.
 export const getSongs = dispatch(
   (params: Parameters<typeof S.getSongs>[0]) =>
-    isNavidrome() && params?.sort ? N.getSongs(params) : S.getSongs(params),
+    isNavidromeNative() && params?.sort
+      ? N.getSongs(params)
+      : S.getSongs(params),
   J.getSongs,
   L.getSongs,
 );

@@ -352,15 +352,16 @@ function isExpectedFailure(
   ) {
     return true;
   }
-  // Subsonic code 40 on a query. The failing query is only ever the *symptom*:
-  // services/auth/credentialFailure.ts sees the same response, asks the server
-  // whether the credentials are actually bad, and reports the answer — once per
-  // endpoint, with a verdict attached. Letting the query report it too would
-  // file a second, less informative Issue for every one of them, and would put
-  // a plain wrong password in Sentry (the very thing the login flow takes care
-  // to keep out). Only `api` is silenced; the `auth` report is the one that
-  // knows what the 40 meant.
-  if (ctx.area === "api" && subsonicErrorCode(error) === 40) return true;
+  // Subsonic code 40 (or 44, a revoked API key) on a query. The failing query
+  // is only ever the *symptom*: services/auth/credentialFailure.ts sees the
+  // same response, asks the server whether the credentials are actually bad,
+  // and reports the answer — once per endpoint, with a verdict attached.
+  // Letting the query report it too would file a second, less informative
+  // Issue for every one of them, and would put a plain wrong password in Sentry
+  // (the very thing the login flow takes care to keep out). Only `api` is
+  // silenced; the `auth` report is the one that knows what the code meant.
+  const code = subsonicErrorCode(error);
+  if (ctx.area === "api" && (code === 40 || code === 44)) return true;
   // A backend call the server refused for lack of a valid session: an expired
   // native token (Navidrome's JWT, which services/navidrome/index.ts already
   // re-auths once before giving up), credentials revoked server-side. The auth

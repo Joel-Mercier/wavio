@@ -343,6 +343,7 @@ export const serverUserSchema = z.object({
   // Opt-in saved password for silent server switching (see utils/switchServer).
   // Stored in plaintext like the active session's password in stores/auth.ts.
   password: z.string().optional(),
+  authMethod: z.literal("apiKey").optional(),
 });
 
 export type Server = {
@@ -400,8 +401,13 @@ export type ServerUser = {
   serverId: string;
   username: string;
   // Opt-in saved password enabling silent re-auth on server switch. Absent when
-  // the user chose not to save credentials.
+  // the user chose not to save credentials. Holds the API key for an `apiKey`
+  // user, so it is stripped from backups the same way.
   password?: string;
+  // Set when this account signs in with an OpenSubsonic API key rather than its
+  // password. Kept even when the key isn't saved, so the sign-in form reopens
+  // in the same mode.
+  authMethod?: "apiKey";
 };
 
 interface ServersStore {
@@ -667,6 +673,7 @@ const useServersBase = create<ServersStore>()(
           serverId: user.serverId,
           username: user.username.trim(),
           ...(user.password !== undefined ? { password: user.password } : {}),
+          ...(user.authMethod ? { authMethod: user.authMethod } : {}),
         };
         set((state) => {
           const key = usernameKey(state.servers, trimmed.serverId);
@@ -676,19 +683,18 @@ const useServersBase = create<ServersStore>()(
           if (!state.users.some(isSame)) {
             return { users: [...state.users, trimmed] };
           }
-          // Existing user: overwrite the saved password with the passed value,
-          // including clearing it when `password` is omitted (unchecked box).
-          // The spelling follows the sign-in too, and any other spelling of the
-          // same account saved earlier is dropped.
+          // Existing user: overwrite the saved password and sign-in method with
+          // the passed values, including clearing them when omitted (unchecked
+          // box, back to password sign-in). The spelling follows the sign-in
+          // too, and any other spelling of the same account saved earlier is
+          // dropped.
           let kept = false;
           return {
             users: state.users.flatMap((u) => {
               if (!isSame(u)) return [u];
               if (kept) return [];
               kept = true;
-              return [
-                { ...u, username: trimmed.username, password: user.password },
-              ];
+              return [trimmed];
             }),
           };
         });
@@ -732,6 +738,9 @@ const useServersBase = create<ServersStore>()(
                   serverId,
                   username: existing?.username ?? username,
                   ...(saved !== undefined ? { password: saved } : {}),
+                  ...(existing?.authMethod
+                    ? { authMethod: existing.authMethod }
+                    : {}),
                 };
               }),
             ],

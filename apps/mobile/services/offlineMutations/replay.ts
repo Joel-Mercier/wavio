@@ -102,7 +102,8 @@ const subsonicCode = (error: unknown): number | undefined =>
 
 const isAuthError = (error: unknown) => {
   const status = httpStatus(error);
-  return subsonicCode(error) === 40 || status === 401;
+  const code = subsonicCode(error);
+  return code === 40 || code === 44 || status === 401;
 };
 
 const isPermanentError = (error: unknown) => {

@@ -4,7 +4,6 @@ import {
   ALBUM_SORT_FIELDS,
   ALBUM_SORT_SPECS,
   albumLockedDirections,
-  albumOrderSupported,
   albumSortListType,
   albumSortParams,
   availableAlbumSortFields,
@@ -98,22 +97,9 @@ describe("availableAlbumSortFields", () => {
   });
 });
 
-describe("albumOrderSupported", () => {
-  // Jellyfin has Items SortOrder and the local library an ORDER BY direction;
-  // Navidrome needs the native JWT taken at login, and the Subsonic surface has
-  // no order parameter at all.
-  it("is true only where the backend takes a sort order", () => {
-    expect(albumOrderSupported("jellyfin", false)).toBe(true);
-    expect(albumOrderSupported("local", false)).toBe(true);
-    expect(albumOrderSupported("navidrome", true)).toBe(true);
-    expect(albumOrderSupported("navidrome", false)).toBe(false);
-    expect(albumOrderSupported("opensubsonic", true)).toBe(false);
-  });
-});
-
 describe("albumLockedDirections", () => {
   it("locks only random where the backend can reverse", () => {
-    expect(albumLockedDirections("jellyfin", false)).toEqual({
+    expect(albumLockedDirections(true)).toEqual({
       random: "none",
     });
   });
@@ -121,7 +107,7 @@ describe("albumLockedDirections", () => {
   // byYear stays unlocked everywhere: it reverses on the Subsonic surface too,
   // by swapping the year bounds.
   it("pins every field but year on a backend with no order param", () => {
-    const locked = albumLockedDirections("opensubsonic", false);
+    const locked = albumLockedDirections(false);
     expect(locked.year).toBeUndefined();
     expect(locked.random).toBe("none");
     expect(locked.alphabetical).toBe("asc");
@@ -131,16 +117,10 @@ describe("albumLockedDirections", () => {
     expect(locked.lastPlayed).toBe("desc");
     expect(locked.rating).toBe("desc");
   });
-
-  it("treats Navidrome without a native session like plain OpenSubsonic", () => {
-    expect(albumLockedDirections("navidrome", false)).toEqual(
-      albumLockedDirections("opensubsonic", false),
-    );
-  });
 });
 
 describe("resolveAlbumSort", () => {
-  const subsonic = albumLockedDirections("opensubsonic", false);
+  const subsonic = albumLockedDirections(false);
 
   // A preference saved on a server that can reverse must not produce a request
   // this one can't honour — snapped back rather than trusted.

@@ -1,7 +1,5 @@
 import type { BackendCapabilities } from "@/services/backend/capabilities";
-import { isIndexBackedType } from "@/services/backend/serverTraits";
 import type { Child } from "@/services/openSubsonic/types";
-import type { ServerType } from "@/stores/servers";
 import {
   parseSortType,
   type SortFieldSpecs,
@@ -46,25 +44,19 @@ export const SONG_SORT_FIELDS: SongSortField[] = [
   "playCount",
 ];
 
-// Which backends can order the whole library at all. Jellyfin has Items
-// SortBy/SortOrder, the local library an ORDER BY, and Navidrome its native
-// `/api/song?_sort=` — but plain OpenSubsonic browses through an empty-query
-// search3, and the Subsonic spec gives search3 no sort parameter. Sorting there
-// would mean crawling the whole library client-side first, so the control is
-// hidden instead (same call as the `mostPlayedTracks` capability).
-//
-// Navidrome's native API needs the JWT taken at login: without it `/api/song`
-// answers 401, which would break the browse itself rather than just the sort.
+// Which backends can order the whole library at all is the `songListSorting`
+// capability. Where it's off — plain OpenSubsonic, whose browse is an
+// empty-query search3 with no sort parameter, or Navidrome without its native
+// API — sorting would mean crawling the whole library client-side first, so
+// the control is hidden instead (same call as the `mostPlayedTracks`
+// capability).
 export function songSortFields(
-  serverType: ServerType,
-  capabilities: Pick<BackendCapabilities, "songAlbumArtist">,
-  hasNavidromeNative: boolean,
+  capabilities: Pick<
+    BackendCapabilities,
+    "songAlbumArtist" | "songListSorting"
+  >,
 ): SongSortField[] {
-  const sortable =
-    serverType === "jellyfin" ||
-    isIndexBackedType(serverType) ||
-    (serverType === "navidrome" && hasNavidromeNative);
-  if (!sortable) return [];
+  if (!capabilities.songListSorting) return [];
   return SONG_SORT_FIELDS.filter(
     (field) => field !== "albumArtist" || capabilities.songAlbumArtist,
   );

@@ -1,8 +1,8 @@
+import { isNavidromeNative } from "@/services/backend/dispatch";
 import navidromeApiInstance from "@/services/navidrome";
 import { asList } from "@/services/navidrome/listBody";
 import type { NavidromeSong } from "@/services/navidrome/types";
 import type { Child, Songs } from "@/services/openSubsonic/types";
-import { useAuthBase } from "@/stores/auth";
 import type { SongSortField, SongSortType } from "@/utils/songSort";
 import { parseSortType } from "@/utils/sort";
 
@@ -39,9 +39,10 @@ function mapNavidromeSongToChild(song: NavidromeSong): Child {
 
 // The user's globally most-played tracks, via Navidrome's native REST API
 // (`GET /api/song`) — the Subsonic surface has no equivalent global sort. Guarded
-// on serverType: reached through the `subsonic` dispatch slot, which also covers
-// generic OpenSubsonic servers (gated off by the `mostPlayedTracks` capability),
-// so return empty there rather than hitting a 404.
+// on the native session: reached through the `subsonic` dispatch slot, which
+// also covers generic OpenSubsonic servers and Navidrome API-key sessions (both
+// gated off by the `mostPlayedTracks` capability), so return empty there rather
+// than hitting a 404 or a 401.
 export const getMostPlayedSongs = async ({
   size = 20,
   offset = 0,
@@ -51,7 +52,7 @@ export const getMostPlayedSongs = async ({
   offset?: number;
   musicFolderIds?: string[];
 } = {}): Promise<{ songs: Songs }> => {
-  if (useAuthBase.getState().serverType !== "navidrome") {
+  if (!isNavidromeNative()) {
     return { songs: { song: [] } };
   }
   const rsp = await navidromeApiInstance.get<NavidromeSong[]>("/song", {
