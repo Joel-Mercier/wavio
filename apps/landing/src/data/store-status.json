@@ -4,12 +4,9 @@
     "url": "https://github.com/Joel-Mercier/wavio/releases/latest"
   },
   "play": {
-    "version": "1.4.0",
+    "version": "1.5.0",
     "url": "https://play.google.com/store/apps/details?id=com.jmercier.wavio"
   },
-  "pending": {
-    "version": "1.5.0",
-    "state": "IN_REVIEW"
-  },
-  "checkedAt": "2026-11-21T23:38:02.738Z"
+  "pending": null,
+  "checkedAt": "2026-11-30T19:49:52.783Z"
 }
