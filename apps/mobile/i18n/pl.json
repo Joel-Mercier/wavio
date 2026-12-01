@@ -32,6 +32,7 @@
 				"podcasts": "Podcasty",
 				"internetRadioStations": "Internetowe stacje radiowe",
 				"playErrorMessage": "Wystąpił błąd podczas uruchamiania odtwarzania",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Dostosuj stronę domową",
@@ -1916,8 +1917,10 @@
 					"homeSectionsResetOrder": "Zresetuj kolejność",
 					"pinFavoritesShortcutLabel": "Przypnij skrót Ulubionych",
 					"pinFavoritesShortcutDescription": "Zachowaj ulubione najpierw w skrótach domowych. Gdy wyłączone, porusza się tak jak każdy inny skrót",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Liczba skrótów",
-					"homeShortcutsCountDescription": "Ile ostatnio odtwarzaczy pokazywać jako skróty na ekranie głównym",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Skróty",
 						"moreFromArtist": "Więcej od artysty",
@@ -2583,7 +2586,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Utracono kontakt z {{name}}. Odtwarzanie jest z powrotem na tym urządzeniu.",
 					"allTracksHidden": "Każda piosenka tutaj jest ukryta lub przez artystę, którego nie wybrałeś.",
-					"trackHidden": "Ta piosenka jest ukryta lub przez artystę, którego nie wybrałeś."
+					"trackHidden": "Ta piosenka jest ukryta lub przez artystę, którego nie wybrałeś.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Oryginał",
 				"playingFrom": {
@@ -2599,6 +2603,7 @@
 					"audiomuse": "Odtwarzanie z AudioMuse-AI",
 					"listenbrainz": "Gra z ListenBrainz",
 					"mix": "Odtwarzanie z mieszaniny",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Odtwarzanie z albumów",
 					"playlistList": "Odtwarzanie z playlist"
 				},
