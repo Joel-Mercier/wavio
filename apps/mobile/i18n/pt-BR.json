@@ -32,6 +32,7 @@
 				"podcasts": "Podcasts",
 				"internetRadioStations": "Estações de rádio na Internet",
 				"playErrorMessage": "Ocorreu um erro ao iniciar a reprodução",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Personalize sua casa",
@@ -1810,8 +1811,10 @@
 					"homeSectionsResetOrder": "Redefinir pedido",
 					"pinFavoritesShortcutLabel": "Fixar atalho dos Favoritos",
 					"pinFavoritesShortcutDescription": "Mantenha os Favoritos em primeiro lugar nos atalhos da tela inicial. Quando desativado, ele se comporta como qualquer outro atalho",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Número de atalhos",
-					"homeShortcutsCountDescription": "Quantos programas assistidos recentemente devem ser exibidos como atalhos na tela inicial",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Atalhos",
 						"moreFromArtist": "Mais obras de um artista",
@@ -2443,7 +2446,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Perdeu contato com {{name}}. A reprodução voltou a funcionar neste dispositivo.",
 					"allTracksHidden": "Cada música aqui está escondida ou por um artista que você escolheu não tocar.",
-					"trackHidden": "Esta música está escondida ou por um artista que você escolheu não tocar."
+					"trackHidden": "Esta música está escondida ou por um artista que você escolheu não tocar.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Original",
 				"playingFrom": {
@@ -2459,6 +2463,7 @@
 					"audiomuse": "Reproduzindo a partir do AudioMuse-AI",
 					"listenbrainz": "Reproduzindo do ListenBrainz",
 					"mix": "Reproduzindo a partir da mixagem",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Reprodução a partir de álbuns",
 					"playlistList": "Reprodução a partir de listas de reprodução"
 				},
