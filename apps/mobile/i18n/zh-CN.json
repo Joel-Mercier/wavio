@@ -32,6 +32,7 @@
 				"podcasts": "播客",
 				"internetRadioStations": "网络电台",
 				"playErrorMessage": "开始播放时发生错误",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "打造专属家居",
@@ -1757,8 +1758,10 @@
 					"homeSectionsResetOrder": "重置订单",
 					"pinFavoritesShortcutLabel": "固定“收藏”快捷方式",
 					"pinFavoritesShortcutDescription": "将“收藏夹”置于主页快捷方式的首位。关闭此功能后，其移动方式与其他快捷方式相同",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "快捷方式的数量",
-					"homeShortcutsCountDescription": "在主屏幕上显示多少个最近播放的剧目作为快捷方式",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "快捷方式",
 						"moreFromArtist": "来自某位艺术家的更多内容",
@@ -2373,7 +2376,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "已与 {{name}}失去联系。该设备已恢复播放功能。",
 					"allTracksHidden": "这里的每一首歌都是隐藏的，或者是您选择不播放的艺术家。",
-					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。"
+					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "原始",
 				"playingFrom": {
@@ -2389,6 +2393,7 @@
 					"audiomuse": "正在播放来自 AudioMuse-AI 的内容",
 					"listenbrainz": "正在播放来自 ListenBrainz 的音乐",
 					"mix": "从混音中播放",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "从专辑中播放",
 					"playlistList": "从播放列表中播放"
 				},
