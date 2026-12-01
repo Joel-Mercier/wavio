@@ -32,6 +32,7 @@
 				"podcasts": "Podcasts",
 				"internetRadioStations": "Internetradiosender",
 				"playErrorMessage": "Beim Starten der Wiedergabe ist ein Fehler aufgetreten.",
+				"shuffleLibrary": "Shuffle library",
 				"customize": {
 					"music": {
 						"title": "Gestalten Sie Ihr Zuhause ganz nach Ihren Wünschen",
@@ -1810,8 +1811,10 @@
 					"homeSectionsResetOrder": "Bestellung zurücksetzen",
 					"pinFavoritesShortcutLabel": "Verknüpfung „Favoriten anheften“",
 					"pinFavoritesShortcutDescription": "„Favoriten“ an erster Stelle in den Startseiten-Verknüpfungen beibehalten. Wenn diese Option deaktiviert ist, verhält sich die Verknüpfung wie jede andere auch.",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Show a shortcut on the home screen that plays your whole library shuffled",
 					"homeShortcutsCountLabel": "Anzahl der Verknüpfungen",
-					"homeShortcutsCountDescription": "Wie viele kürzlich abgespielte Titel sollen als Verknüpfungen auf dem Startbildschirm angezeigt werden?",
+					"homeShortcutsCountDescription": "How many shortcuts to show on the home screen, the Shuffle library shortcut included",
 					"homeSections": {
 						"recentPlays": "Verknüpfungen",
 						"moreFromArtist": "Mehr von einem Künstler",
@@ -2443,7 +2446,8 @@
 					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Der Kontakt zu {{name}}ist unterbrochen. Die Wiedergabe auf diesem Gerät funktioniert wieder.",
 					"allTracksHidden": "Jedes Lied hier ist versteckt oder von einem Künstler, den Sie nicht spielen wollen.",
-					"trackHidden": "Dieses Lied ist versteckt oder von einem Künstler, den Sie nicht spielen möchten."
+					"trackHidden": "Dieses Lied ist versteckt oder von einem Künstler, den Sie nicht spielen möchten.",
+					"shuffleLibraryFailed": "Couldn't shuffle your library. Check your connection, or download some music to shuffle offline."
 				},
 				"original": "Original",
 				"playingFrom": {
@@ -2459,6 +2463,7 @@
 					"audiomuse": "Wiedergabe über AudioMuse-AI",
 					"listenbrainz": "Wird über ListenBrainz abgespielt",
 					"mix": "Wiedergabe aus dem Mix",
+					"shuffleLibrary": "Playing from your library",
 					"albumList": "Wiedergabe von Alben",
 					"playlistList": "Wiedergabe aus Wiedergabelisten"
 				},
