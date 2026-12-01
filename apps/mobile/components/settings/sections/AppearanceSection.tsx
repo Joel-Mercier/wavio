@@ -67,6 +67,12 @@ export default function AppearanceSection() {
   const setPinFavoritesShortcut = useApp(
     (store) => store.setPinFavoritesShortcut,
   );
+  const showShuffleLibraryShortcut = useApp(
+    (store) => store.showShuffleLibraryShortcut,
+  );
+  const setShowShuffleLibraryShortcut = useApp(
+    (store) => store.setShowShuffleLibraryShortcut,
+  );
   const homeShortcutsCount = useApp((store) => store.homeShortcutsCount);
   const setHomeShortcutsCount = useApp((store) => store.setHomeShortcutsCount);
   const hiddenHomeSections = useApp((store) => store.hiddenHomeSections);
@@ -221,6 +227,16 @@ export default function AppearanceSection() {
           )}
           value={pinFavoritesShortcut}
           onToggle={(value) => setPinFavoritesShortcut(value)}
+        />
+        <SettingsToggleRow
+          label={t(
+            "app.settings.displaySettings.showShuffleLibraryShortcutLabel",
+          )}
+          description={t(
+            "app.settings.displaySettings.showShuffleLibraryShortcutDescription",
+          )}
+          value={showShuffleLibraryShortcut}
+          onToggle={(value) => setShowShuffleLibraryShortcut(value)}
         />
         <SettingsStepperRow
           label={t("app.settings.displaySettings.homeShortcutsCountLabel")}

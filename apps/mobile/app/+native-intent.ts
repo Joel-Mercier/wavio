@@ -13,6 +13,18 @@ const SHORTCUT_HREFS: Record<string, string> = {
   queue: "/queue",
 };
 
+// Action shortcuts start something rather than open a screen. A running app
+// stays where it is; a cold start lands on Home. Lazy, so a plain deep link
+// doesn't load the player through this file.
+const startShuffleLibrary = () =>
+  (
+    require("@/services/shuffleLibrary") as typeof import("@/services/shuffleLibrary")
+  ).shuffleLibraryWhenReady();
+
+const SHORTCUT_ACTIONS: Record<string, () => void> = {
+  shuffle: startShuffleLibrary,
+};
+
 // Cold start hands us the whole URL ("wavio://shortcuts/queue"); a tap while the
 // app is already running can hand us just the path.
 const SHORTCUT_PATTERN = /(?:^|\/)shortcuts\/([a-z-]+)\/?$/;
@@ -33,6 +45,12 @@ export function redirectSystemPath({
 
   const id = SHORTCUT_PATTERN.exec(path)?.[1];
   if (!id) return path;
+
+  const action = SHORTCUT_ACTIONS[id];
+  if (action) {
+    if (useAuthBase.getState().isAuthenticated) action();
+    return initial ? "/" : null;
+  }
 
   const href = SHORTCUT_HREFS[id];
   if (!href) return path;

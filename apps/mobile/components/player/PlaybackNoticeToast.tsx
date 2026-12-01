@@ -19,6 +19,7 @@ const NOTICE_KEY: Record<PlaybackNoticeCode, string> = {
   REMOTE_LOST: "app.player.notices.remoteLost",
   ALL_TRACKS_HIDDEN: "app.player.notices.allTracksHidden",
   TRACK_HIDDEN: "app.player.notices.trackHidden",
+  SHUFFLE_LIBRARY_FAILED: "app.player.notices.shuffleLibraryFailed",
 };
 
 export default function PlaybackNoticeToast() {

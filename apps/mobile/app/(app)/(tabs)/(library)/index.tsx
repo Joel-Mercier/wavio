@@ -43,6 +43,7 @@ import LibraryListItem, {
   type LibraryRadioStation,
 } from "@/components/library/LibraryListItem";
 import LibraryListItemSkeleton from "@/components/library/LibraryListItemSkeleton";
+import ShuffleLibraryButton from "@/components/library/ShuffleLibraryButton";
 import SortOptionsSheet, {
   useSortFieldLabel,
 } from "@/components/SortOptionsSheet";
@@ -617,6 +618,7 @@ export default function LibraryScreen() {
               )}
             </HStack>
             <HStack className="items-center gap-x-4">
+              <ShuffleLibraryButton />
               <FadeOutScaleDown
                 testID="library-search-button"
                 onPress={handleSearchPress}

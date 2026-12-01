@@ -334,6 +334,22 @@ describe("queue store - shuffle per source", () => {
     expect(shuffleKey(null)).toBeNull();
   });
 
+  test("a forced library shuffle leaves the All tracks setting alone", () => {
+    const allTracks = { type: "allTracks" as const, name: "All tracks" };
+    get().playNow(
+      makeTracks(5),
+      0,
+      { type: "shuffleLibrary", name: "Shuffle library" },
+      true,
+    );
+    expect(get().shuffle).toBe(true);
+    expect(shuffleKey({ type: "shuffleLibrary", name: "S" })).toBe(
+      "shuffleLibrary",
+    );
+    expect(resolveSourceShuffle(allTracks)).toBe(false);
+    expect(sourceShuffleActive(get(), allTracks)).toBe(false);
+  });
+
   test("caps the remembered sources, dropping the oldest", () => {
     for (let i = 0; i < 505; i++) {
       get().playNow(

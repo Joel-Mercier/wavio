@@ -13,6 +13,7 @@ import PlayingBars from "@/components/PlayingBars";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
+import { ART_GRADIENT_END, ART_GRADIENT_START } from "@/config/gradients";
 import type { RecentPlay } from "@/stores/recentPlays";
 import { ARTWORK_THUMB_SIZE, artworkUrl } from "@/utils/artwork";
 import { cn } from "@/utils/tailwind";
@@ -104,6 +105,8 @@ function HomeShortcut({
               {recentPlay.type === "favorites" ? (
                 <LinearGradient
                   colors={[blue500, emerald500]}
+                  start={ART_GRADIENT_START}
+                  end={ART_GRADIENT_END}
                   style={{
                     width: "100%",
                     height: "100%",

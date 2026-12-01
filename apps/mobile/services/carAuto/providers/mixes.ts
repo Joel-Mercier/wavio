@@ -2,6 +2,7 @@ import { getArtist, getGenres } from "@/services/backend/browsing";
 import { getRandomSongs } from "@/services/backend/lists";
 import { generateArtistMix } from "@/services/mixes/artistMix";
 import { generateGenreMix } from "@/services/mixes/genreMix";
+import { libraryShuffleWindow } from "@/services/shuffleLibrary";
 import type { QueueSource, QueueTrack } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import { childToTrack } from "@/utils/childToTrack";
@@ -55,8 +56,15 @@ export async function mixTracks(
   mix: MixKind,
   arg?: string,
 ): Promise<{ tracks: QueueTrack[]; source: QueueSource } | null> {
+  if (mix === "shuffleAll") {
+    const tracks = await libraryShuffleWindow({ limit: SHUFFLE_SIZE });
+    return {
+      tracks: tracks.map(childToTrack),
+      source: { type: "mix", name: t("shuffleAll") },
+    };
+  }
   const musicFolderIds = folderIds();
-  if (mix === "shuffleAll" || mix === "random") {
+  if (mix === "random") {
     const rsp = await getRandomSongs({ size: SHUFFLE_SIZE, musicFolderIds });
     return {
       tracks: (rsp.songs?.song ?? []).map(childToTrack),

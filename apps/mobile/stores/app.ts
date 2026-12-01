@@ -180,6 +180,8 @@ interface AppStore {
   setHomeSectionOrder: (homeSectionOrder: string[]) => void;
   pinFavoritesShortcut: boolean;
   setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => void;
+  showShuffleLibraryShortcut: boolean;
+  setShowShuffleLibraryShortcut: (showShuffleLibraryShortcut: boolean) => void;
   homeShortcutsCount: number;
   setHomeShortcutsCount: (homeShortcutsCount: number) => void;
   // "off" hides lyrics entirely; "server" uses only server-embedded lyrics;
@@ -437,6 +439,10 @@ export const useAppBase = create<AppStore>()(
       pinFavoritesShortcut: true,
       setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => {
         set({ pinFavoritesShortcut });
+      },
+      showShuffleLibraryShortcut: true,
+      setShowShuffleLibraryShortcut: (showShuffleLibraryShortcut: boolean) => {
+        set({ showShuffleLibraryShortcut });
       },
       homeShortcutsCount: DEFAULT_HOME_SHORTCUTS,
       setHomeShortcutsCount: (homeShortcutsCount: number) => {

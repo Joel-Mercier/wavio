@@ -30,6 +30,7 @@ export const APP_SETTING_RULES: Record<AppSettingKey, FieldRule> = {
   hiddenHomeSections: "value",
   homeSectionOrder: "value",
   pinFavoritesShortcut: "value",
+  showShuffleLibraryShortcut: "value",
   homeShortcutsCount: "value",
   lyricsSource: "value",
   karaokeEnabled: "value",

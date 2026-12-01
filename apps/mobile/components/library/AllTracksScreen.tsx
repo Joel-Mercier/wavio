@@ -39,14 +39,17 @@ import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { useSongSort } from "@/hooks/useSongSort";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
-import { getRandomSongs, getSongs } from "@/services/backend/lists";
 import type { Child } from "@/services/openSubsonic/types";
 import { playTracks, togglePlayPause } from "@/services/player";
 import { createSearchMatcher, toSearchHaystack } from "@/services/searchText";
+import {
+  orderedLibraryWindow,
+  randomLibraryWindow,
+} from "@/services/shuffleLibrary";
 import useApp from "@/stores/app";
 import { everyTrackHidden } from "@/stores/hiddenTracks";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
-import useQueue, { MAX_QUEUE_TRACKS, type QueueSource } from "@/stores/queue";
+import useQueue, { type QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
@@ -64,12 +67,6 @@ import {
 } from "@/utils/sort";
 
 const PAGE_SIZE = 50;
-// Subsonic caps getRandomSongs at 500, so the play window is filled with a
-// couple of pages rather than one big request.
-const PLAY_PAGE_SIZE = 500;
-// Independent random draws overlap, so a small library can never fill the
-// window no matter how many times we ask. Bound the loop instead of spinning.
-const RANDOM_SEED_ATTEMPTS = 3;
 // Enough rows to fill a tall screen, like the other full-screen track lists.
 const SKELETON_DATA = loadingData(16);
 
@@ -227,54 +224,9 @@ export default function AllTracksScreen() {
     useSourceShuffle(source);
   const [preparing, setPreparing] = useState(false);
 
-  // The visible order, from the top. Offsets come from the running total rather than
-  // the page index, so a short page can't make the next one skip rows, and only
-  // an empty page stops the loop (a short page can still have more behind it —
-  // same rule as useInfiniteSongs). Not routed through react-query: this window
-  // is nothing the UI reads back, and its key would be persisted to the cache
-  // blob (only ":infinite" keys are excluded from dehydration).
-  const buildOrderedWindow = async () => {
-    const tracks: Child[] = [];
-    while (tracks.length < MAX_QUEUE_TRACKS) {
-      const offset = tracks.length;
-      const page = await getSongs({
-        size: PLAY_PAGE_SIZE,
-        offset,
-        sort: sortParam,
-        musicFolderIds,
-      });
-      const pageSongs = page.songs?.song ?? [];
-      if (pageSongs.length === 0) break;
-      tracks.push(...pageSongs);
-    }
-    return tracks.slice(0, MAX_QUEUE_TRACKS);
-  };
-
-  // Shuffling reaches across the whole library instead of only its first
-  // MAX_QUEUE_TRACKS in server order, so the window is seeded from the server's
-  // own random pick. Not routed through react-query: caching a random draw
-  // would hand back the same "shuffle" on the next press.
-  const buildRandomWindow = async () => {
-    const byId = new Map<string, Child>();
-    for (let attempt = 0; attempt < RANDOM_SEED_ATTEMPTS; attempt++) {
-      const before = byId.size;
-      // A server that doesn't implement getRandomSongs rejects rather than
-      // returning nothing, which would skip the caller's ordered-window
-      // fallback and fail the whole press. Stop and hand back what we have.
-      const page = await getRandomSongs({
-        size: PLAY_PAGE_SIZE,
-        musicFolderIds,
-      }).catch(() => null);
-      if (!page) break;
-      for (const song of page.songs?.song ?? []) {
-        if (byId.size >= MAX_QUEUE_TRACKS) break;
-        byId.set(song.id, song);
-      }
-      // Nothing new came back: the library is smaller than the window.
-      if (byId.size === before || byId.size >= MAX_QUEUE_TRACKS) break;
-    }
-    return [...byId.values()];
-  };
+  const buildOrderedWindow = () =>
+    orderedLibraryWindow({ sort: sortParam, musicFolderIds });
+  const buildRandomWindow = () => randomLibraryWindow({ musicFolderIds });
 
   const handlePlayPress = async () => {
     if (isPlayingFromList) {
