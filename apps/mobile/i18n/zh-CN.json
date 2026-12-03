@@ -1794,6 +1794,15 @@
 					},
 					"homeSectionsCount_other": "{{count}} 显示"
 				},
+				"featureSettings": {
+					"title": "功能",
+					"podcastsLabel": "播客",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "网络电台",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "音频书",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
+				},
 				"libraryDisplaySettings": {
 					"title": "音乐库",
 					"playlistFoldersLabel": "按名称对播放列表进行分组",
@@ -2585,6 +2594,14 @@
 					"enable": "打开",
 					"decline": "不要谢谢。"
 				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "打开",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {
