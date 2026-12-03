@@ -1,5 +1,8 @@
 import AudiobookCollectionScreen from "@/components/audiobooks/AudiobookCollectionScreen";
+import { withFeatureGate } from "@/components/FeatureGate";
 
-export default function AudiobookCollectionRoute() {
+function AudiobookCollectionRoute() {
   return <AudiobookCollectionScreen />;
 }
+
+export default withFeatureGate("audiobooks", AudiobookCollectionRoute);

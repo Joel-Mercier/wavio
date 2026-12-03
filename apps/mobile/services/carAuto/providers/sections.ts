@@ -3,11 +3,12 @@ import {
   getLeastPlayedAlbums,
   getStarred2,
 } from "@/services/backend/lists";
+import { isFeatureEnabled, visibleRecentPlays } from "@/services/features";
 import { currentLibraryCapabilities } from "@/services/libraryContext";
 import useApp from "@/stores/app";
 import { isAudiobookshelfConnected } from "@/stores/audiobookshelf";
 import { currentAuthScope } from "@/stores/auth";
-import { carAutoSettings } from "@/stores/carAuto";
+import { carAutoSettings, SECTION_FEATURES } from "@/stores/carAuto";
 import usePodcasts, { podcastFavoritesForScope } from "@/stores/podcasts";
 import useRecentPlays from "@/stores/recentPlays";
 import { encodeMediaId, type RowKey, type SectionKey } from "../mediaId";
@@ -48,6 +49,8 @@ const SECTION_STYLES: Partial<Record<SectionKey, BrowseNode["childrenStyle"]>> =
 const ROW_SIZE = 20;
 
 export function isSectionAvailable(key: SectionKey): boolean {
+  const feature = SECTION_FEATURES[key];
+  if (feature && !isFeatureEnabled(feature)) return false;
   switch (key) {
     case "downloads":
       return currentLibraryCapabilities().offlineDownload;
@@ -163,9 +166,10 @@ export async function albumRowListing(key: RowKey): Promise<Listing> {
 }
 
 export function recentListing(): Listing {
-  const plays = useRecentPlays
-    .getState()
-    .recentPlays.slice(0, Math.max(useApp.getState().homeShortcutsCount, 12));
+  const plays = visibleRecentPlays(useRecentPlays.getState().recentPlays).slice(
+    0,
+    Math.max(useApp.getState().homeShortcutsCount, 12),
+  );
   const nodes = plays.flatMap((play): BrowseNode[] => {
     switch (play.type) {
       case "album":

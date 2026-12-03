@@ -11,6 +11,7 @@ const mockMixTracks = jest.fn(async (..._args: unknown[]) => ({
 }));
 let mockCurrent: { id: string } | null = null;
 let mockRecentPlays: { id: string; type: string; title: string }[] = [];
+let mockHiddenFeatures: string[] = [];
 
 jest.mock("@/services/carAuto/providers/search", () => ({
   searchHits: (...args: unknown[]) => mockSearchHits(...args),
@@ -37,6 +38,9 @@ jest.mock("@/stores/recentPlays", () => ({
   __esModule: true,
   default: { getState: () => ({ recentPlays: mockRecentPlays }) },
 }));
+jest.mock("@/stores/app", () => ({
+  useAppBase: { getState: () => ({ hiddenFeatures: mockHiddenFeatures }) },
+}));
 jest.mock("@/utils/childToTrack", () => ({
   childToTrack: (child: { id: string }) => child,
 }));
@@ -55,6 +59,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockCurrent = null;
   mockRecentPlays = [];
+  mockHiddenFeatures = [];
 });
 
 describe("play from search", () => {
@@ -73,6 +78,30 @@ describe("play from search", () => {
     await playFromSearch("");
 
     expect(mockPlayMediaId).toHaveBeenCalledWith("album:al1");
+  });
+
+  it("plays a recent radio station while radio is on", async () => {
+    mockRecentPlays = [
+      { id: "st1", type: "internetRadioStation", title: "FIP" },
+      { id: "al1", type: "album", title: "A" },
+    ];
+
+    await playFromSearch("");
+
+    expect(mockPlayMediaId).toHaveBeenCalledWith("radio:st1");
+  });
+
+  it("skips recent radio stations while radio is turned off", async () => {
+    mockHiddenFeatures = ["internetRadio"];
+    mockRecentPlays = [
+      { id: "st1", type: "internetRadioStation", title: "FIP" },
+      { id: "al1", type: "album", title: "A" },
+    ];
+
+    await playFromSearch("");
+
+    expect(mockPlayMediaId).toHaveBeenCalledWith("album:al1");
+    expect(mockPlayMediaId).not.toHaveBeenCalledWith("radio:st1");
   });
 
   it("shuffles the library when there is nothing to resume", async () => {

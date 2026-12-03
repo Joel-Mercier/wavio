@@ -1,5 +1,8 @@
 import AudiobookshelfSettingsScreen from "@/components/audiobooks/AudiobookshelfSettingsScreen";
+import { withFeatureGate } from "@/components/FeatureGate";
 
-export default function AudiobookshelfSettings() {
+function AudiobookshelfSettings() {
   return <AudiobookshelfSettingsScreen />;
 }
+
+export default withFeatureGate("audiobooks", AudiobookshelfSettings);

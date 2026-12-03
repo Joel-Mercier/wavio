@@ -1,3 +1,4 @@
+import { visibleRecentPlays } from "@/services/features";
 import { play, startTrackRadio } from "@/services/player";
 import useQueue from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
@@ -24,9 +25,9 @@ async function playDefault(): Promise<boolean> {
     play();
     return true;
   }
-  const recent = useRecentPlays
-    .getState()
-    .recentPlays.find((entry) => entry.type !== "favorites");
+  const recent = visibleRecentPlays(useRecentPlays.getState().recentPlays).find(
+    (entry) => entry.type !== "favorites",
+  );
   if (recent) {
     const mediaId =
       recent.type === "internetRadioStation"

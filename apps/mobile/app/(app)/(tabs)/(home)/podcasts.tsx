@@ -5,6 +5,7 @@ import { type ReactElement, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import CustomizeHomeCard from "@/components/home/CustomizeHomeCard";
 import HomeTabsNav from "@/components/home/HomeTabsNav";
 import FavoritePodcastListItem from "@/components/podcasts/FavoritePodcastListItem";
@@ -32,7 +33,7 @@ import type { Genre } from "@/services/taddyPodcasts/types";
 import { useCurrentAuthScope } from "@/stores/auth";
 import usePodcasts from "@/stores/podcasts";
 
-export default function PodcastsScreen() {
+function PodcastsScreen() {
   const { t } = useTranslation();
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const screenBottomPadding = useScreenBottomPadding();
@@ -278,3 +279,5 @@ function GenreChartRow({ genre }: { genre: keyof typeof Genre }) {
     />
   );
 }
+
+export default withFeatureGate("podcasts", PodcastsScreen);

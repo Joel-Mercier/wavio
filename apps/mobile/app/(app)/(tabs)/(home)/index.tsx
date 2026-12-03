@@ -1,7 +1,17 @@
-import { LegendList, type ViewToken } from "@legendapp/list/react-native";
+import type { ViewToken } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { LayoutChangeEvent } from "react-native";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomizeHomeCard from "@/components/home/CustomizeHomeCard";
 import {
   createEnabledSectionsStore,
@@ -26,12 +36,15 @@ import {
 } from "@/components/home/sections/SongCarouselSection";
 import StarredAlbumsSection from "@/components/home/sections/StarredAlbumsSection";
 import StarredSongsSection from "@/components/home/sections/StarredSongsSection";
-import TabHeaderGradient from "@/components/TabHeaderGradient";
+import TabHeaderGradient, {
+  TabHeaderGradientBackdrop,
+} from "@/components/TabHeaderGradient";
 import { Box } from "@/components/ui/box";
 import { useGenres } from "@/hooks/backend/useBrowsing";
 import { useAlbumList2 } from "@/hooks/backend/useLists";
 import { useHomeSectionAvailability } from "@/hooks/useHomeSectionAvailability";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useAnyFeatureEnabled } from "@/services/features";
 import { getIsEffectivelyOnline } from "@/services/network";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
 import useApp from "@/stores/app";
@@ -73,6 +86,14 @@ const HOME_REFRESH_KEYS = [
   ["listenbrainz", "createdFor"],
 ] as const;
 
+const HEADER_OVERLAY_STYLE = {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  zIndex: 10,
+} as const;
+
 const musicCustomizeCard = <CustomizeHomeCard target="music" />;
 
 const keyExtractor = (item: HomeSectionDescriptor) => item.id;
@@ -86,6 +107,8 @@ export default function HomeScreen() {
   const hiddenHomeSections = useApp((store) => store.hiddenHomeSections);
   const homeSectionOrder = useApp((store) => store.homeSectionOrder);
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+  const headerCollapses = !useAnyFeatureEnabled();
   const [sessionSeed, setSessionSeed] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
 
@@ -307,17 +330,68 @@ export default function HomeScreen() {
     [t, sessionSeed],
   );
 
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const collapseMax = useSharedValue(0);
+  const collapsed = useSharedValue(0);
+  const lastOffset = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    const y = event.contentOffset.y;
+    const diff = y - lastOffset.value;
+    lastOffset.value = y;
+    collapsed.value = Math.min(
+      Math.max(collapsed.value + diff, 0),
+      collapseMax.value,
+    );
+  });
+  const headerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -collapsed.value }],
+  }));
+  const headerContentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      collapsed.value,
+      [0, Math.max(collapseMax.value, 1)],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const handleHeaderLayout = (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    setHeaderHeight(height);
+    collapseMax.value = Math.max(height - insets.top, 0);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: headerCollapses is the trigger: the header must start expanded whenever it starts collapsing again
+  useEffect(() => {
+    collapsed.value = 0;
+  }, [headerCollapses, collapsed]);
+
+  const listTopPadding = headerCollapses ? headerHeight : 0;
+
   const contentContainerStyle = useMemo(
-    () => ({ paddingBottom: screenBottomPadding }),
-    [screenBottomPadding],
+    () => ({ paddingTop: listTopPadding, paddingBottom: screenBottomPadding }),
+    [listTopPadding, screenBottomPadding],
   );
 
   return (
     <Box className="flex-1">
       <TabHeaderGradient />
-      <HomeTabsNav active="music" />
+      {headerCollapses ? (
+        <Animated.View
+          onLayout={handleHeaderLayout}
+          style={[HEADER_OVERLAY_STYLE, headerStyle]}
+        >
+          <TabHeaderGradientBackdrop offsetY={collapsed} />
+          <Animated.View style={headerContentStyle}>
+            <HomeTabsNav active="music" />
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <HomeTabsNav active="music" />
+      )}
       <EnabledSectionsProvider store={enabledSections}>
-        <LegendList
+        <AnimatedLegendList
+          onScroll={scrollHandler}
+          progressViewOffset={listTopPadding}
           recycleItems
           data={sections}
           keyExtractor={keyExtractor}

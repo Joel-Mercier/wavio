@@ -5,6 +5,7 @@ const mockRegisterHeadlessTask = jest.fn();
 const mockStartPlaybackMirror = jest.fn();
 const mockNotifyReady = jest.fn();
 let mockLanguageListener: (() => void) | undefined;
+let mockFeaturesListener: (() => void) | undefined;
 const mockCarListeners: ((connected: boolean) => void)[] = [];
 const mockSavePlaybackPosition = jest.fn();
 const mockFlushPlayQueue = jest.fn();
@@ -102,6 +103,12 @@ jest.mock("@/stores/auth", () => ({
 jest.mock("@/stores/carAuto", () => ({
   useCarAutoBase: { subscribe: jest.fn() },
 }));
+jest.mock("@/services/features", () => ({
+  subscribeEnabledFeatures: (listener: () => void) => {
+    mockFeaturesListener = listener;
+    return () => {};
+  },
+}));
 jest.mock("@/stores/offline", () => ({
   __esModule: true,
   default: { subscribe: jest.fn() },
@@ -158,6 +165,17 @@ describe("CarPlay session", () => {
     await startSession();
 
     mockLanguageListener?.();
+
+    expect(mockClearListings).toHaveBeenCalled();
+    expect(mockRefreshCarPlay).toHaveBeenCalledTimes(1);
+  });
+
+  it("rebuilds CarPlay's root when a feature is turned on or off", async () => {
+    await startSession();
+    mockClearListings.mockClear();
+    mockRefreshCarPlay.mockClear();
+
+    mockFeaturesListener?.();
 
     expect(mockClearListings).toHaveBeenCalled();
     expect(mockRefreshCarPlay).toHaveBeenCalledTimes(1);

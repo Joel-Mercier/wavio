@@ -81,6 +81,7 @@ import {
 } from "@/hooks/useRadioFavorites";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { isNetworkNoise } from "@/services/errorReporting";
+import { useEnabledFeatures } from "@/services/features";
 import type {
   AlbumID3,
   ArtistID3,
@@ -94,6 +95,7 @@ import useAuth from "@/stores/auth";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import usePodcasts from "@/stores/podcasts";
 import { COVER_GRID, gridColumnCount } from "@/utils/grid";
+import { visibleLibraryFilters } from "@/utils/libraryFilters";
 import {
   availableLibrarySortFields,
   DEFAULT_LIBRARY_SORT,
@@ -162,15 +164,26 @@ export default function LibraryScreen() {
   const sortSpecs = useMemo(() => librarySortSpecs(shuffleSeed), [shuffleSeed]);
   const { layout, toggle: handleLayoutPress } =
     useAlbumScreenLayout("library-index");
-  const filter = useApp((store) => store.libraryFilter);
+  const savedFilter = useApp((store) => store.libraryFilter);
   const setFilter = useApp((store) => store.setLibraryFilter);
   const taddyPodcastsApiKey = usePodcasts((store) => store.taddyPodcastsApiKey);
   const taddyPodcastsUserId = usePodcasts((store) => store.taddyPodcastsUserId);
   const favoritePodcasts = useScopedPodcastFavorites();
-  const podcastsEnabled = Boolean(taddyPodcastsApiKey && taddyPodcastsUserId);
+  const taddyConfigured = Boolean(taddyPodcastsApiKey && taddyPodcastsUserId);
+  const features = useEnabledFeatures();
   // Show the Podcasts bucket when Taddy is configured OR the server hosts
   // podcast channels (opensubsonic capability).
-  const showPodcasts = podcastsEnabled || capabilities.podcasts;
+  const showPodcasts =
+    features.podcasts && (taddyConfigured || capabilities.podcasts);
+  const showRadioStations = features.internetRadio;
+  const filter = useMemo(
+    () =>
+      visibleLibraryFilters(savedFilter, {
+        podcasts: showPodcasts,
+        radioStations: showRadioStations,
+      }),
+    [savedFilter, showPodcasts, showRadioStations],
+  );
   const favoriteRadioStations = useScopedRadioFavorites();
   useSyncServerRadioFavorites();
   useSyncServerPodcastFavorites();
@@ -212,22 +225,23 @@ export default function LibraryScreen() {
   // useful filter with no server), last when online. The sort is stable, so
   // badges keep their relative order within the active / inactive groups.
   const orderedFilters = useMemo(() => {
-    const options = LIBRARY_FILTERS.filter(
-      (option) => option !== "podcasts" || showPodcasts,
-    );
+    const options = visibleLibraryFilters(LIBRARY_FILTERS, {
+      podcasts: showPodcasts,
+      radioStations: showRadioStations,
+    });
     const withDownloaded: LibraryFilter[] = isOnline
       ? [...options, "downloaded"]
       : ["downloaded", ...options];
     return withDownloaded.sort(
       (a, b) => Number(filter.includes(b)) - Number(filter.includes(a)),
     );
-  }, [filter, isOnline, showPodcasts]);
+  }, [filter, isOnline, showPodcasts, showRadioStations]);
 
   const handleFilterPress = (type: LibraryFilter) => {
     setFilter(
-      filter.includes(type)
-        ? filter.filter((f) => f !== type)
-        : [...filter, type],
+      savedFilter.includes(type)
+        ? savedFilter.filter((f) => f !== type)
+        : [...savedFilter, type],
     );
   };
 
@@ -386,7 +400,7 @@ export default function LibraryScreen() {
         })),
       );
     }
-    if (showBucket("radioStations")) {
+    if (showRadioStations && showBucket("radioStations")) {
       add(
         "radioStations",
         favoriteRadioStations.map((r) => ({
@@ -455,6 +469,7 @@ export default function LibraryScreen() {
     sort,
     sortSpecs,
     showPodcasts,
+    showRadioStations,
     favoritePodcasts,
     favoriteRadioStations,
     musicFoldersData,

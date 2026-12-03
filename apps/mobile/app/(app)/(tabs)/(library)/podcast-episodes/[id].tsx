@@ -1,5 +1,8 @@
+import { withFeatureGate } from "@/components/FeatureGate";
 import ServerPodcastEpisodeScreen from "@/components/podcasts/ServerPodcastEpisodeScreen";
 
-export default function PodcastEpisodeScreen() {
+function PodcastEpisodeScreen() {
   return <ServerPodcastEpisodeScreen />;
 }
+
+export default withFeatureGate("podcasts", PodcastEpisodeScreen);

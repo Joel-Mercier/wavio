@@ -43,6 +43,8 @@ const reset = () =>
       librarySort: "addedAtAsc",
       favoritesSort: "addedAtAsc",
       libraryFilter: [],
+      hiddenFeatures: [],
+      radioBrowserEnabled: true,
       maxBitRate: null,
       cellularMaxBitRate: null,
       downloadsWifiOnly: false,
@@ -297,6 +299,27 @@ describe("app store", () => {
     const persisted = JSON.parse(raw as string);
     expect(persisted.state).not.toHaveProperty("showDrawer");
     expect(persisted.state.showAddTab).toBe(true);
+  });
+
+  it("turns features off and back on without touching their settings", () => {
+    const { setFeatureEnabled } = useAppBase.getState();
+    useAppBase.setState({ radioBrowserEnabled: false });
+
+    setFeatureEnabled("internetRadio", false);
+    setFeatureEnabled("podcasts", false);
+    setFeatureEnabled("internetRadio", false);
+    expect(useAppBase.getState().hiddenFeatures).toEqual([
+      "internetRadio",
+      "podcasts",
+    ]);
+
+    setFeatureEnabled("internetRadio", true);
+    expect(useAppBase.getState().hiddenFeatures).toEqual(["podcasts"]);
+    expect(useAppBase.getState().radioBrowserEnabled).toBe(false);
+  });
+
+  it("shows every feature by default", () => {
+    expect(useAppBase.getInitialState().hiddenFeatures).toEqual([]);
   });
 
   it("clamps homeShortcutsCount to an even number between 2 and 20", () => {

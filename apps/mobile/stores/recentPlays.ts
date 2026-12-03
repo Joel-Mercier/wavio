@@ -35,6 +35,26 @@ export const setFavoritesPinned = (pinned: boolean) => {
   favoritesPinned = pinned;
 };
 
+// Entries of a hidden feature (radio turned off) don't count toward the cap,
+// so the shortcuts stay full and the hidden ones survive until it's back on.
+let hiddenTypes: readonly RecentPlay["type"][] = [];
+
+export const setHiddenRecentPlayTypes = (
+  types: readonly RecentPlay["type"][],
+) => {
+  hiddenTypes = types;
+};
+
+const capVisible = (items: RecentPlay[]): RecentPlay[] => {
+  let visible = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (hiddenTypes.includes(items[i].type)) continue;
+    visible++;
+    if (visible > MAX_HOME_SHORTCUTS) return items.slice(0, i);
+  }
+  return items;
+};
+
 // The entry to move to the top so Favorites leads the list, or null when it
 // already does.
 const favoritesToPin = (items: RecentPlay[]): RecentPlay | null =>
@@ -112,9 +132,7 @@ const useRecentPlaysBase = create<RecentPlaysStore>()(
                 ...items.slice(favIndex + 1),
               ]
             : items;
-        return pinned.length > MAX_HOME_SHORTCUTS
-          ? pinned.slice(0, MAX_HOME_SHORTCUTS)
-          : pinned;
+        return capVisible(pinned);
       };
       return {
         recentPlays: [],

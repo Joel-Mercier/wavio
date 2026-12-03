@@ -26,6 +26,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useEnabledFeatures } from "@/services/features";
 import useAudioMuse, {
   selectAiProvider,
   selectFingerprintAvailable,
@@ -45,6 +46,7 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const [gray200] = Uniwind.getCSSVariable(["--color-gray-200"]) as string[];
   const serverVersion = useAuth((s) => s.serverVersion);
   const capabilities = useCapabilities();
+  const features = useEnabledFeatures();
   const isOnline = useIsOnline();
   // Any configured downloader surfaces the entry; it leads to the downloaders
   // list so the user picks which one to add from.
@@ -290,7 +292,7 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
                 </HStack>
               </FadeOutScaleDown>
             )}
-            {capabilities.internetRadio && (
+            {capabilities.internetRadio && features.internetRadio && (
               <FadeOutScaleDown
                 onPress={handleCreateInternetRadioStationPress}
                 disabled={!isOnline}
@@ -308,7 +310,7 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
                 </HStack>
               </FadeOutScaleDown>
             )}
-            {capabilities.podcasts && (
+            {capabilities.podcasts && features.podcasts && (
               <FadeOutScaleDown
                 onPress={handleCreatePodcastChannelPress}
                 disabled={!isOnline}

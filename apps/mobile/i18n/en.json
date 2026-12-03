@@ -1848,6 +1848,15 @@
 						"addToPlaylist": "Add to playlist"
 					}
 				},
+				"featureSettings": {
+					"title": "Features",
+					"podcastsLabel": "Podcasts",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "Internet radio",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "Audiobooks",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
+				},
 				"libraryDisplaySettings": {
 					"title": "Library",
 					"playlistFoldersLabel": "Group playlists by name",
@@ -2659,6 +2668,14 @@
 					"enable": "Turn on",
 					"decline": "No thanks"
 				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "Turn on",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {

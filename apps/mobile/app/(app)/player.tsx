@@ -71,6 +71,7 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { useKeepScreenAwake } from "@/hooks/useKeepScreenAwake";
 import { useTrackArtwork } from "@/hooks/useTrackArtwork";
 import { indexPastAudiobook } from "@/services/audiobookPlayback";
+import { useEnabledFeatures } from "@/services/features";
 import {
   PODCAST_SEEK_BACKWARD_SECONDS,
   PODCAST_SEEK_FORWARD_SECONDS,
@@ -182,6 +183,11 @@ export default function PlayerScreen() {
   const isRadio = !!playingTrack?.isRadio;
   const isPodcast = playingTrack?.source === "podcast";
   const isAudiobook = playingTrack?.source === "audiobook";
+  const features = useEnabledFeatures();
+  const titleOpensScreen = isAudiobook
+    ? features.audiobooks
+    : !isPodcast || features.podcasts;
+  const artistOpensScreen = !isPodcast || features.podcasts;
   const isSpokenWord = isSpokenWordTrack(playingTrack);
   const podcastSeries = isPodcast ? playingTrack?.podcastSeries : null;
   const showSource = !!source && !isSpokenWord && !isRadio;
@@ -566,6 +572,83 @@ export default function PlayerScreen() {
     setShuffle(enabled);
   };
 
+  const handleTitlePress = () => {
+    if (isAudiobook) {
+      if (!playingTrack?.audiobookItemId) return;
+      router.replace({
+        pathname: "/audiobooks/[id]",
+        params: { id: playingTrack.audiobookItemId },
+      });
+      return;
+    }
+    if (isPodcast) {
+      if (!playingTrack?.id) return;
+      router.replace({
+        pathname: "/podcasts/[id]",
+        params: {
+          id: playingTrack.id,
+          uuid: playingTrack.id,
+          name: playingTrack.title,
+          description: playingTrack.description,
+          imageUrl: playingTrack.artwork,
+          datePublished: playingTrack.datePublished,
+          duration: playingTrack.duration,
+          audioUrl: playingTrack.url,
+          websiteUrl: playingTrack.websiteUrl,
+          podcastSeries: JSON.stringify(playingTrack.podcastSeries),
+        },
+      });
+      return;
+    }
+    if (!playingTrack?.albumId) return;
+    router.replace(`/albums/${playingTrack.albumId}`);
+  };
+
+  const handleArtistPress = () => {
+    if (isAudiobook) {
+      chaptersSheetRef.current?.present();
+      return;
+    }
+    if (isPodcast) {
+      if (!podcastSeries?.uuid) return;
+      router.replace({
+        pathname: "/podcast-series/[id]",
+        params: {
+          id: podcastSeries.uuid,
+          uuid: podcastSeries.uuid,
+          name: podcastSeries.name,
+          description: podcastSeries.description,
+          imageUrl: podcastSeries.imageUrl,
+          authorName: podcastSeries.authorName,
+          genres: podcastSeries.genres?.join(","),
+        },
+      });
+      return;
+    }
+    if (!playingTrack?.artistId) return;
+    router.replace(`/artists/${playingTrack.artistId}`);
+  };
+
+  const titleLine = (
+    <MovingText animate={isPlaying}>
+      <Text className="text-white text-2xl font-bold font-heading">
+        {isAudiobook
+          ? playingTrack?.album || playingTrack?.title
+          : playingTrack?.title}
+      </Text>
+    </MovingText>
+  );
+
+  const artistLine = (
+    <MovingText animate={isPlaying}>
+      <Text className="text-white/80 text-lg">
+        {(isAudiobook && chapterTitle) ||
+          playingTrack?.artist ||
+          (!isSpokenWord && !isRadio ? t("app.shared.unknownArtist") : "")}
+      </Text>
+    </MovingText>
+  );
+
   return (
     <LinearGradient
       colors={[topColor, "#191A1F"]}
@@ -734,85 +817,16 @@ export default function PlayerScreen() {
             <VStack className="px-6">
               <HStack className="items-center justify-between gap-x-4">
                 <VStack className="mb-2 flex-1">
-                  <FadeOut
-                    onPress={() => {
-                      if (isAudiobook) {
-                        if (!playingTrack?.audiobookItemId) return;
-                        router.replace({
-                          pathname: "/audiobooks/[id]",
-                          params: { id: playingTrack.audiobookItemId },
-                        });
-                        return;
-                      }
-                      if (isPodcast) {
-                        if (!playingTrack?.id) return;
-                        router.replace({
-                          pathname: "/podcasts/[id]",
-                          params: {
-                            id: playingTrack.id,
-                            uuid: playingTrack.id,
-                            name: playingTrack.title,
-                            description: playingTrack.description,
-                            imageUrl: playingTrack.artwork,
-                            datePublished: playingTrack.datePublished,
-                            duration: playingTrack.duration,
-                            audioUrl: playingTrack.url,
-                            websiteUrl: playingTrack.websiteUrl,
-                            podcastSeries: JSON.stringify(
-                              playingTrack.podcastSeries,
-                            ),
-                          },
-                        });
-                        return;
-                      }
-                      if (!playingTrack?.albumId) return;
-                      router.replace(`/albums/${playingTrack.albumId}`);
-                    }}
-                  >
-                    <MovingText animate={isPlaying}>
-                      <Text className="text-white text-2xl font-bold font-heading">
-                        {isAudiobook
-                          ? playingTrack?.album || playingTrack?.title
-                          : playingTrack?.title}
-                      </Text>
-                    </MovingText>
-                  </FadeOut>
-                  <FadeOut
-                    onPress={() => {
-                      if (isAudiobook) {
-                        chaptersSheetRef.current?.present();
-                        return;
-                      }
-                      if (isPodcast) {
-                        if (!podcastSeries?.uuid) return;
-                        router.replace({
-                          pathname: "/podcast-series/[id]",
-                          params: {
-                            id: podcastSeries.uuid,
-                            uuid: podcastSeries.uuid,
-                            name: podcastSeries.name,
-                            description: podcastSeries.description,
-                            imageUrl: podcastSeries.imageUrl,
-                            authorName: podcastSeries.authorName,
-                            genres: podcastSeries.genres?.join(","),
-                          },
-                        });
-                        return;
-                      }
-                      if (!playingTrack?.artistId) return;
-                      router.replace(`/artists/${playingTrack.artistId}`);
-                    }}
-                  >
-                    <MovingText animate={isPlaying}>
-                      <Text className="text-white/80 text-lg">
-                        {(isAudiobook && chapterTitle) ||
-                          playingTrack?.artist ||
-                          (!isSpokenWord && !isRadio
-                            ? t("app.shared.unknownArtist")
-                            : "")}
-                      </Text>
-                    </MovingText>
-                  </FadeOut>
+                  {titleOpensScreen ? (
+                    <FadeOut onPress={handleTitlePress}>{titleLine}</FadeOut>
+                  ) : (
+                    titleLine
+                  )}
+                  {artistOpensScreen ? (
+                    <FadeOut onPress={handleArtistPress}>{artistLine}</FadeOut>
+                  ) : (
+                    artistLine
+                  )}
                 </VStack>
                 {!isRadio && isPodcast && podcastSeries && (
                   <AnimatedHeart

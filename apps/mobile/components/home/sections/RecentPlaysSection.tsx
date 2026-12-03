@@ -8,6 +8,7 @@ import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { useIsPlaying } from "@/hooks/player";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
+import { useEnabledFeatures, visibleRecentPlays } from "@/services/features";
 import useApp from "@/stores/app";
 import useQueue from "@/stores/queue";
 import useRecentPlays, { type RecentPlay } from "@/stores/recentPlays";
@@ -46,7 +47,12 @@ function shortcutTitle(
 
 function RecentPlaysSection() {
   const { t } = useTranslation();
-  const recentPlays = useRecentPlays((store) => store.recentPlays);
+  const allRecentPlays = useRecentPlays((store) => store.recentPlays);
+  const features = useEnabledFeatures();
+  const recentPlays = useMemo(
+    () => visibleRecentPlays(allRecentPlays, features),
+    [allRecentPlays, features],
+  );
   const homeShortcutsCount = useApp((store) => store.homeShortcutsCount);
   const showShuffleLibrary = useApp(
     (store) => store.showShuffleLibraryShortcut,

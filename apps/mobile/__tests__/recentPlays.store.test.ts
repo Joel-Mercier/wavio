@@ -30,6 +30,7 @@ jest.mock("@/stores/auth", () => ({
 import useRecentPlays, {
   type RecentPlay,
   setFavoritesPinned,
+  setHiddenRecentPlayTypes,
 } from "@/stores/recentPlays";
 
 const get = () => useRecentPlays.getState();
@@ -48,6 +49,7 @@ const favorites: RecentPlay = {
 
 beforeEach(() => {
   setFavoritesPinned(true);
+  setHiddenRecentPlayTypes([]);
   useRecentPlays.setState({ recentPlays: [] }, false);
 });
 
@@ -136,6 +138,46 @@ describe("recentPlays store - addRecentPlay", () => {
     get().addRecentPlay(make("a"));
     get().addRecentPlay(make("b"));
     expect(get().recentPlays.map((p) => p.id)).toEqual(["b", "a", "favorites"]);
+  });
+
+  it("doesn't count hidden entries toward the cap", () => {
+    for (let i = 0; i < 8; i++) {
+      get().addRecentPlay(make(`st${i}`, "internetRadioStation"));
+    }
+    setHiddenRecentPlayTypes(["internetRadioStation"]);
+    for (let i = 0; i < 20; i++) {
+      get().addRecentPlay(make(`p${i}`));
+    }
+    const plays = get().recentPlays;
+    expect(plays.filter((p) => p.type === "album")).toHaveLength(20);
+    expect(plays.filter((p) => p.type === "internetRadioStation")).toHaveLength(
+      8,
+    );
+  });
+
+  it("drops hidden entries older than the 20 newest visible ones", () => {
+    get().addRecentPlay(make("st0", "internetRadioStation"));
+    setHiddenRecentPlayTypes(["internetRadioStation"]);
+    for (let i = 0; i < 21; i++) {
+      get().addRecentPlay(make(`p${i}`));
+    }
+    const ids = get().recentPlays.map((p) => p.id);
+    expect(ids).toHaveLength(20);
+    expect(ids).not.toContain("st0");
+  });
+
+  it("caps everything again once the type is visible", () => {
+    setHiddenRecentPlayTypes(["internetRadioStation"]);
+    for (let i = 0; i < 5; i++) {
+      get().addRecentPlay(make(`st${i}`, "internetRadioStation"));
+    }
+    for (let i = 0; i < 20; i++) {
+      get().addRecentPlay(make(`p${i}`));
+    }
+    expect(get().recentPlays).toHaveLength(25);
+    setHiddenRecentPlayTypes([]);
+    get().addRecentPlay(make("next"));
+    expect(get().recentPlays).toHaveLength(20);
   });
 
   it("lets an unpinned favorites entry fall past the cap", () => {

@@ -1,6 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useTranslation } from "react-i18next";
 import EmptyDisplay from "@/components/EmptyDisplay";
+import { withFeatureGate } from "@/components/FeatureGate";
 import HomeTabsNav from "@/components/home/HomeTabsNav";
 import InternetRadioStationListItem, {
   favoriteToItem,
@@ -15,7 +16,7 @@ import {
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import type { FavoriteRadioStation } from "@/stores/radioStations";
 
-export default function FavoriteInternetRadioStationsScreen() {
+function FavoriteInternetRadioStationsScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
   const favoriteRadioStations = useScopedRadioFavorites();
@@ -60,3 +61,8 @@ export default function FavoriteInternetRadioStationsScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate(
+  "internetRadio",
+  FavoriteInternetRadioStationsScreen,
+);

@@ -47,6 +47,13 @@ export const AUTO_BACKUP_KEEP_DEFAULT = 7;
 
 export type TrackCacheCount = (typeof TRACK_CACHE_COUNTS)[number];
 
+export const APP_FEATURES = [
+  "podcasts",
+  "internetRadio",
+  "audiobooks",
+] as const;
+export type AppFeature = (typeof APP_FEATURES)[number];
+
 export const TRACK_CACHE_BUDGETS_MB = [250, 500, 1000, 2000] as const;
 export type TrackCacheBudgetMb = (typeof TRACK_CACHE_BUDGETS_MB)[number];
 
@@ -178,6 +185,10 @@ interface AppStore {
   // order (sections shipped after it was saved) keep their built position.
   homeSectionOrder: string[];
   setHomeSectionOrder: (homeSectionOrder: string[]) => void;
+  // Hiding never touches the feature's own stores, so turning it back on
+  // restores it as it was.
+  hiddenFeatures: AppFeature[];
+  setFeatureEnabled: (feature: AppFeature, enabled: boolean) => void;
   pinFavoritesShortcut: boolean;
   setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => void;
   showShuffleLibraryShortcut: boolean;
@@ -435,6 +446,17 @@ export const useAppBase = create<AppStore>()(
       homeSectionOrder: [],
       setHomeSectionOrder: (homeSectionOrder: string[]) => {
         set({ homeSectionOrder });
+      },
+      hiddenFeatures: [],
+      setFeatureEnabled: (feature: AppFeature, enabled: boolean) => {
+        set((state) => {
+          if (state.hiddenFeatures.includes(feature) !== enabled) return state;
+          return {
+            hiddenFeatures: enabled
+              ? state.hiddenFeatures.filter((f) => f !== feature)
+              : [...state.hiddenFeatures, feature],
+          };
+        });
       },
       pinFavoritesShortcut: true,
       setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => {

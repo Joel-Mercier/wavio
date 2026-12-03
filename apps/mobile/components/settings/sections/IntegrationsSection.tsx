@@ -12,6 +12,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { isIndexBackedType } from "@/services/backend/serverTraits";
+import { useFeatureEnabled } from "@/services/features";
 import useAudiobookshelf from "@/stores/audiobookshelf";
 import useAudioMuse from "@/stores/audioMuse";
 import { useAuthBase } from "@/stores/auth";
@@ -84,6 +85,7 @@ export default function IntegrationsSection() {
   const isAudiobookshelfConnected = useAudiobookshelf(
     (store) => store.isConnected,
   );
+  const audiobooksEnabled = useFeatureEnabled("audiobooks");
   const listenBrainzUserName = useListenBrainz((store) => store.userName);
   const lastFmUserName = useLastFm((store) => store.userName);
 
@@ -109,14 +111,16 @@ export default function IntegrationsSection() {
             isConfigured={isAudioMuseConnected}
           />
         )}
-        <IntegrationRow
-          title={t("app.settings.integrations.audiobookshelf.title")}
-          description={t(
-            "app.settings.integrations.audiobookshelf.description",
-          )}
-          href="/integrations/audiobookshelf"
-          isConfigured={isAudiobookshelfConnected}
-        />
+        {audiobooksEnabled && (
+          <IntegrationRow
+            title={t("app.settings.integrations.audiobookshelf.title")}
+            description={t(
+              "app.settings.integrations.audiobookshelf.description",
+            )}
+            href="/integrations/audiobookshelf"
+            isConfigured={isAudiobookshelfConnected}
+          />
+        )}
         {/* Offered on every backend, local library included: the app submits
             listens itself, so it needs nothing from the server — and a local
             library is the one setup where no server could be scrobbling. */}

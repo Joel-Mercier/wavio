@@ -31,6 +31,7 @@ import {
   useToast,
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
+import { useFeatureEnabled } from "@/services/features";
 import type { PodcastSeries } from "@/services/taddyPodcasts/types";
 import usePodcasts from "@/stores/podcasts";
 import { TOAST_DURATION } from "@/utils/toastDuration";
@@ -77,6 +78,7 @@ export function PodcastEpisodeActionsProvider({
     (store) => store.removeFavoritePodcast,
   );
   const favoritePodcasts = usePodcasts((store) => store.favoritePodcasts);
+  const podcastsEnabled = useFeatureEnabled("podcasts");
 
   const [episode, setEpisode] = useState<PodcastEpisodeActionsTarget | null>(
     null,
@@ -193,7 +195,7 @@ export function PodcastEpisodeActionsProvider({
                 </VStack>
               </HStack>
               <VStack className="mt-6 gap-y-8">
-                {series && (
+                {series && podcastsEnabled && (
                   <FadeOutScaleDown onPress={handleGoToPodcastSeriesPress}>
                     <HStack className="items-center">
                       <Podcast size={24} color={gray200} />

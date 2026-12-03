@@ -37,6 +37,7 @@ let mockAuthenticated = true;
 let mockAuthListener: ((state: object, prev: object) => void) | undefined;
 let mockAbsListener: ((state: object, prev: object) => void) | undefined;
 const mockInvalidateListings = jest.fn();
+let mockFeaturesListener: (() => void) | undefined;
 
 jest.mock("react-native", () => ({
   Platform: { OS: "android" },
@@ -178,6 +179,12 @@ jest.mock("@/stores/audiobookshelf", () => ({
 }));
 jest.mock("@/stores/carAuto", () => ({
   useCarAutoBase: { subscribe: jest.fn() },
+}));
+jest.mock("@/services/features", () => ({
+  subscribeEnabledFeatures: (listener: () => void) => {
+    mockFeaturesListener = listener;
+    return () => {};
+  },
 }));
 jest.mock("@/stores/offline", () => ({
   __esModule: true,
@@ -458,6 +465,21 @@ describe("requests from the car", () => {
 
     expect(mockNative.clearChildren).toHaveBeenCalledTimes(1);
     expect(mockNative.invalidateChildren).not.toHaveBeenCalled();
+  });
+
+  it("drops the stored car tree when a feature is turned on or off", async () => {
+    mockCarConnected = true;
+    mockGetChildren.mockResolvedValue([]);
+    await startSession();
+    mockGetChildren.mockClear();
+    mockNative.invalidateChildren.mockClear();
+
+    mockFeaturesListener?.();
+    await flush();
+
+    expect(mockNative.clearChildren).toHaveBeenCalledTimes(1);
+    expect(mockNative.invalidateChildren).not.toHaveBeenCalled();
+    expect(mockGetChildren).toHaveBeenCalledWith("root");
   });
 
   it("maps a queue tap in the windowed queue back to the real index", async () => {

@@ -21,6 +21,7 @@ import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import ErrorDisplay from "@/components/ErrorDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import { handleFieldBlur, showFieldError } from "@/components/forms/FieldError";
 import PodcastSeriesListItem from "@/components/podcasts/PodcastSeriesListItem";
 import PodcastSeriesListItemSkeleton from "@/components/podcasts/PodcastSeriesListItemSkeleton";
@@ -88,7 +89,7 @@ const minutesToSeconds = (value: number | undefined) =>
     ? Math.round(value * 60)
     : undefined;
 
-export default function PodcastsSearchScreen() {
+function PodcastsSearchScreen() {
   const [primary50, primary100, white, gray500, emerald500] =
     Uniwind.getCSSVariable([
       "--color-primary-50",
@@ -768,3 +769,5 @@ export default function PodcastsSearchScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate("podcasts", PodcastsSearchScreen);

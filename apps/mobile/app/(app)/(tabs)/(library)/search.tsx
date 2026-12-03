@@ -29,6 +29,7 @@ import { usePlaylists } from "@/hooks/backend/usePlaylists";
 import useDebounce from "@/hooks/useDebounce";
 import { useScopedRadioFavorites } from "@/hooks/useRadioFavorites";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useFeatureEnabled } from "@/services/features";
 import type {
   AlbumID3,
   ArtistID3,
@@ -36,6 +37,7 @@ import type {
 } from "@/services/openSubsonic/types";
 import { createSearchIndex } from "@/services/searchIndex";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
+import { visibleLibraryFilters } from "@/utils/libraryFilters";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
@@ -65,7 +67,16 @@ export default function LibrarySearchScreen() {
   const debounce = useDebounce(150);
   const musicFolderIds = useCurrentMusicFolderIds();
   const favoriteRadioStations = useScopedRadioFavorites();
-  const [filter, setFilter] = useState<SearchFilter[]>([]);
+  const radioEnabled = useFeatureEnabled("internetRadio");
+  const [selectedFilter, setFilter] = useState<SearchFilter[]>([]);
+  const filter = useMemo(
+    () =>
+      visibleLibraryFilters(selectedFilter, {
+        podcasts: false,
+        radioStations: radioEnabled,
+      }),
+    [selectedFilter, radioEnabled],
+  );
 
   useEffect(() => {
     debounce(() => setDebouncedQuery(query));
@@ -93,9 +104,9 @@ export default function LibrarySearchScreen() {
 
   const handleFilterPress = (type: SearchFilter) => {
     setFilter(
-      filter.includes(type)
-        ? filter.filter((f) => f !== type)
-        : [...filter, type],
+      selectedFilter.includes(type)
+        ? selectedFilter.filter((f) => f !== type)
+        : [...selectedFilter, type],
     );
   };
 
@@ -133,6 +144,7 @@ export default function LibrarySearchScreen() {
       );
     }
     if (
+      radioEnabled &&
       (noFilter || filter.includes("radioStations")) &&
       favoriteRadioStations.length > 0
     ) {
@@ -166,6 +178,7 @@ export default function LibrarySearchScreen() {
     playlistsData,
     musicFoldersData,
     favoriteRadioStations,
+    radioEnabled,
     filter,
   ]);
 
@@ -251,17 +264,21 @@ export default function LibrarySearchScreen() {
               </BadgeText>
             </Badge>
           </FadeOutScaleDown>
-          <FadeOutScaleDown onPress={() => handleFilterPress("radioStations")}>
-            <Badge
-              className={cn("rounded-full bg-primary-500 px-4 py-1 mr-2", {
-                "bg-emerald-500": filter.includes("radioStations"),
-              })}
+          {radioEnabled && (
+            <FadeOutScaleDown
+              onPress={() => handleFilterPress("radioStations")}
             >
-              <BadgeText className="normal-case text-md text-white">
-                {t("app.shared.filters.radioStations")}
-              </BadgeText>
-            </Badge>
-          </FadeOutScaleDown>
+              <Badge
+                className={cn("rounded-full bg-primary-500 px-4 py-1 mr-2", {
+                  "bg-emerald-500": filter.includes("radioStations"),
+                })}
+              >
+                <BadgeText className="normal-case text-md text-white">
+                  {t("app.shared.filters.radioStations")}
+                </BadgeText>
+              </Badge>
+            </FadeOutScaleDown>
+          )}
           <FadeOutScaleDown onPress={() => handleFilterPress("folders")}>
             <Badge
               className={cn("rounded-full bg-primary-500 px-4 py-1", {

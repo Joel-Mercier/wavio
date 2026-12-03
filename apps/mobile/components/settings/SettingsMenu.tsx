@@ -23,6 +23,8 @@ import { VStack } from "@/components/ui/vstack";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import type { BackendCapabilities } from "@/services/backend/capabilities";
 import { filesAreOnDeviceType } from "@/services/backend/serverTraits";
+import { useEnabledFeatures } from "@/services/features";
+import type { AppFeature } from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 
 type IconProps = { size?: number; color?: string };
@@ -36,6 +38,7 @@ const MENU_ENTRIES: {
   // Hidden unless the active backend advertises this capability, so a section
   // never opens onto features the server can't honour.
   requiresCapability?: keyof BackendCapabilities;
+  requiresFeature?: AppFeature;
   androidOnly?: boolean;
 }[] = [
   { key: "playback", icon: AudioLines },
@@ -43,8 +46,8 @@ const MENU_ENTRIES: {
   { key: "library", icon: Library },
   { key: "downloads", icon: Download, hideWhenFilesOnDevice: true },
   { key: "appearance", icon: Palette },
-  { key: "podcasts", icon: Podcast },
-  { key: "radio", icon: Radio },
+  { key: "podcasts", icon: Podcast, requiresFeature: "podcasts" },
+  { key: "radio", icon: Radio, requiresFeature: "internetRadio" },
   { key: "storage", icon: HardDrive },
   { key: "downloaders", icon: CloudDownload, hideWhenFilesOnDevice: true },
   // Always offered: the section gates MusicBrainz and AudioMuse-AI per backend,
@@ -66,6 +69,7 @@ export default function SettingsMenu() {
     filesAreOnDeviceType(store.serverType),
   );
   const capabilities = useCapabilities();
+  const enabledFeatures = useEnabledFeatures();
 
   return (
     <SettingsScreenScaffold title={t("app.settings.title")}>
@@ -75,7 +79,8 @@ export default function SettingsMenu() {
             !(entry.hideWhenFilesOnDevice && filesOnDevice) &&
             !(entry.androidOnly && Platform.OS !== "android") &&
             (!entry.requiresCapability ||
-              capabilities[entry.requiresCapability]),
+              capabilities[entry.requiresCapability]) &&
+            (!entry.requiresFeature || enabledFeatures[entry.requiresFeature]),
         ).map((entry) => {
           const Icon = entry.icon;
           return (

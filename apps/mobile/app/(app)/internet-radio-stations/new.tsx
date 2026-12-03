@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import * as z from "zod";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import FieldError, {
   handleFieldBlur,
   showFieldError,
@@ -37,7 +38,7 @@ const newInternetRadioStationSchema = z.object({
   streamUrl: z.url().trim(),
   homePageUrl: z.url().trim().or(z.literal("")).optional(),
 });
-export default function NewInternetRadioStationScreen() {
+function NewInternetRadioStationScreen() {
   const [gray300, gray400, primary800] = Uniwind.getCSSVariable([
     "--color-gray-300",
     "--color-gray-400",
@@ -235,3 +236,5 @@ export default function NewInternetRadioStationScreen() {
     </LinearGradient>
   );
 }
+
+export default withFeatureGate("internetRadio", NewInternetRadioStationScreen);

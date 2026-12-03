@@ -5,6 +5,10 @@ import {
   subscribePlaybackState,
 } from "@/hooks/player/playbackSnapshot";
 import {
+  subscribeEnabledFeatures,
+  visibleRecentPlays,
+} from "@/services/features";
+import {
   cachedArtworkUri,
   ensureArtworkCached,
 } from "@/services/lockScreenArtwork";
@@ -206,7 +210,10 @@ let lastRecentToken = 0;
 async function pushRecent() {
   if (!Native) return;
   const token = ++lastRecentToken;
-  const plays = useRecentPlays.getState().recentPlays.slice(0, 5);
+  const plays = visibleRecentPlays(useRecentPlays.getState().recentPlays).slice(
+    0,
+    5,
+  );
   const remoteCovers = plays.map((play) =>
     play.type === "internetRadioStation"
       ? (play.coverArt ?? null)
@@ -292,6 +299,9 @@ export function initWidget() {
   });
 
   useRecentPlays.subscribe(() => {
+    void pushRecent();
+  });
+  subscribeEnabledFeatures(() => {
     void pushRecent();
   });
 

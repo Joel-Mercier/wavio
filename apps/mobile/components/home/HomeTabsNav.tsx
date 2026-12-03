@@ -20,6 +20,7 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { useCanCast } from "@/hooks/player/useCanCast";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useAnyFeatureEnabled, useEnabledFeatures } from "@/services/features";
 import useApp from "@/stores/app";
 import useAuth from "@/stores/auth";
 import useCast from "@/stores/cast";
@@ -70,6 +71,8 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
   // empty queue.
   const canCast = useCanCast();
   const hasOutputs = capabilities.jukebox || canCast;
+  const features = useEnabledFeatures();
+  const showChips = useAnyFeatureEnabled();
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     persistedScrollX = e.nativeEvent.contentOffset.x;
@@ -115,183 +118,189 @@ export default function HomeTabsNav({ active }: HomeTabsNavProps) {
           <Cast size={24} color={playingRemotely ? emerald500 : white} />
         </FadeOutScaleDown>
       )}
-      <HStack className="flex-1 items-center relative">
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentOffset={{ x: persistedScrollX, y: 0 }}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={{ paddingRight: 32 }}
-        >
-          <HStack className="items-center ml-4">
-            <FadeOutScaleDown
-              onPress={() => router.navigate("/(app)/(tabs)/(home)")}
-            >
-              <Badge
-                className={`rounded-full ${active === "music" ? "bg-emerald-500" : "bg-primary-500"} px-4 py-1 mr-2`}
+      {showChips && (
+        <HStack className="flex-1 items-center relative">
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentOffset={{ x: persistedScrollX, y: 0 }}
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
+            contentContainerStyle={{ paddingRight: 32 }}
+          >
+            <HStack className="items-center ml-4">
+              <FadeOutScaleDown
+                onPress={() => router.navigate("/(app)/(tabs)/(home)")}
               >
-                <BadgeText className="normal-case text-md text-white">
-                  {t("app.home.tabs.music")}
-                </BadgeText>
-              </Badge>
-            </FadeOutScaleDown>
-            {showPodcastsSplit ? (
-              <Badge className="p-0 bg-transparent">
+                <Badge
+                  className={`rounded-full ${active === "music" ? "bg-emerald-500" : "bg-primary-500"} px-4 py-1 mr-2`}
+                >
+                  <BadgeText className="normal-case text-md text-white">
+                    {t("app.home.tabs.music")}
+                  </BadgeText>
+                </Badge>
+              </FadeOutScaleDown>
+              {!features.podcasts ? null : showPodcastsSplit ? (
+                <Badge className="p-0 bg-transparent">
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate("/(app)/(tabs)/(home)/podcasts")
+                    }
+                  >
+                    <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.podcasts")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate("/(app)/(tabs)/(home)/favorite-podcasts")
+                    }
+                  >
+                    <Badge
+                      className={`rounded-full rounded-l-none ${active === "favoritePodcasts" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+                    >
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.favoritePodcasts")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
+                </Badge>
+              ) : (
                 <FadeOutScaleDown
                   onPress={() =>
                     router.navigate("/(app)/(tabs)/(home)/podcasts")
                   }
                 >
-                  <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                  <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.podcasts")}
                     </BadgeText>
                   </Badge>
                 </FadeOutScaleDown>
-                <FadeOutScaleDown
-                  onPress={() =>
-                    router.navigate("/(app)/(tabs)/(home)/favorite-podcasts")
-                  }
-                >
-                  <Badge
-                    className={`rounded-full rounded-l-none ${active === "favoritePodcasts" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+              )}
+              {!features.internetRadio ? null : showRadioSplit ? (
+                <Badge className="p-0 bg-transparent">
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate(
+                        "/(app)/(tabs)/(home)/internet-radio-stations",
+                      )
+                    }
                   >
-                    <BadgeText className="normal-case text-md text-white">
-                      {t("app.home.tabs.favoritePodcasts")}
-                    </BadgeText>
-                  </Badge>
-                </FadeOutScaleDown>
-              </Badge>
-            ) : (
-              <FadeOutScaleDown
-                onPress={() => router.navigate("/(app)/(tabs)/(home)/podcasts")}
-              >
-                <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
-                  <BadgeText className="normal-case text-md text-white">
-                    {t("app.home.tabs.podcasts")}
-                  </BadgeText>
+                    <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.internetRadioStations")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate(
+                        "/(app)/(tabs)/(home)/internet-radio-stations/favorites",
+                      )
+                    }
+                  >
+                    <Badge
+                      className={`rounded-full rounded-l-none ${active === "internetRadioStationsFavorites" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+                    >
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.radioFavorites")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
                 </Badge>
-              </FadeOutScaleDown>
-            )}
-            {showRadioSplit ? (
-              <Badge className="p-0 bg-transparent">
+              ) : (
                 <FadeOutScaleDown
+                  testID="home-radio-tab"
                   onPress={() =>
                     router.navigate(
                       "/(app)/(tabs)/(home)/internet-radio-stations",
                     )
                   }
                 >
-                  <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                  <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.internetRadioStations")}
                     </BadgeText>
                   </Badge>
                 </FadeOutScaleDown>
-                <FadeOutScaleDown
-                  onPress={() =>
-                    router.navigate(
-                      "/(app)/(tabs)/(home)/internet-radio-stations/favorites",
-                    )
-                  }
-                >
-                  <Badge
-                    className={`rounded-full rounded-l-none ${active === "internetRadioStationsFavorites" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+              )}
+              {!features.audiobooks ? null : showAudiobooksSplit ? (
+                <Badge className="p-0 bg-transparent">
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate("/(app)/(tabs)/(home)/audiobooks")
+                    }
                   >
-                    <BadgeText className="normal-case text-md text-white">
-                      {t("app.home.tabs.radioFavorites")}
-                    </BadgeText>
-                  </Badge>
-                </FadeOutScaleDown>
-              </Badge>
-            ) : (
-              <FadeOutScaleDown
-                testID="home-radio-tab"
-                onPress={() =>
-                  router.navigate(
-                    "/(app)/(tabs)/(home)/internet-radio-stations",
-                  )
-                }
-              >
-                <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
-                  <BadgeText className="normal-case text-md text-white">
-                    {t("app.home.tabs.internetRadioStations")}
-                  </BadgeText>
+                    <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.audiobooks")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
+                  <FadeOutScaleDown
+                    onPress={() =>
+                      router.navigate(
+                        "/(app)/(tabs)/(home)/audiobooks/favorites",
+                      )
+                    }
+                  >
+                    <Badge
+                      className={`rounded-full rounded-l-none ${active === "audiobookFavorites" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
+                    >
+                      <BadgeText className="normal-case text-md text-white">
+                        {t("app.home.tabs.audiobookFavorites")}
+                      </BadgeText>
+                    </Badge>
+                  </FadeOutScaleDown>
                 </Badge>
-              </FadeOutScaleDown>
-            )}
-            {showAudiobooksSplit ? (
-              <Badge className="p-0 bg-transparent">
+              ) : (
                 <FadeOutScaleDown
+                  testID="home-audiobooks-tab"
                   onPress={() =>
                     router.navigate("/(app)/(tabs)/(home)/audiobooks")
                   }
                 >
-                  <Badge className="rounded-full rounded-r-none bg-emerald-500 px-4 py-1 pr-4">
+                  <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
                     <BadgeText className="normal-case text-md text-white">
                       {t("app.home.tabs.audiobooks")}
                     </BadgeText>
                   </Badge>
                 </FadeOutScaleDown>
-                <FadeOutScaleDown
-                  onPress={() =>
-                    router.navigate("/(app)/(tabs)/(home)/audiobooks/favorites")
-                  }
-                >
-                  <Badge
-                    className={`rounded-full rounded-l-none ${active === "audiobookFavorites" ? "bg-emerald-600" : "bg-primary-500"} text-primary-800 px-4 py-1 mr-2`}
-                  >
-                    <BadgeText className="normal-case text-md text-white">
-                      {t("app.home.tabs.audiobookFavorites")}
-                    </BadgeText>
-                  </Badge>
-                </FadeOutScaleDown>
-              </Badge>
-            ) : (
-              <FadeOutScaleDown
-                testID="home-audiobooks-tab"
-                onPress={() =>
-                  router.navigate("/(app)/(tabs)/(home)/audiobooks")
-                }
-              >
-                <Badge className="rounded-full bg-primary-500 px-4 py-1 mr-2">
-                  <BadgeText className="normal-case text-md text-white">
-                    {t("app.home.tabs.audiobooks")}
-                  </BadgeText>
-                </Badge>
-              </FadeOutScaleDown>
-            )}
-          </HStack>
-        </ScrollView>
-        <LinearGradient
-          colors={[fadeTint, fadeTintTransparent]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 16,
-          }}
-        />
-        <LinearGradient
-          colors={[fadeTintTransparent, fadeTint]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 24,
-          }}
-        />
-      </HStack>
+              )}
+            </HStack>
+          </ScrollView>
+          <LinearGradient
+            colors={[fadeTint, fadeTintTransparent]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 16,
+            }}
+          />
+          <LinearGradient
+            colors={[fadeTintTransparent, fadeTint]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 24,
+            }}
+          />
+        </HStack>
+      )}
     </HStack>
   );
 }

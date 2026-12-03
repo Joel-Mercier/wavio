@@ -1,5 +1,6 @@
 import { AppRegistry, Platform } from "react-native";
 import i18n from "@/config/i18n";
+import { subscribeEnabledFeatures } from "@/services/features";
 import {
   getIsEffectivelyOnline,
   subscribeEffectiveOnline,
@@ -163,6 +164,7 @@ function wireBrowse() {
     }
   });
   useCarAutoBase.subscribe(() => resetBrowse());
+  subscribeEnabledFeatures(() => resetBrowse({ purge: true }));
   i18n.on("languageChanged", () => resetBrowse());
   subscribeEffectiveOnline(() => {
     if (getIsEffectivelyOnline()) resetBrowse();

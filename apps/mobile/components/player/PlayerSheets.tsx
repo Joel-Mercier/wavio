@@ -67,6 +67,7 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { useTrackArtwork } from "@/hooks/useTrackArtwork";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
 import { isTlsTrustFailure } from "@/services/errorReporting";
+import { useEnabledFeatures } from "@/services/features";
 import {
   hideTrack,
   restoreToQueue,
@@ -161,6 +162,7 @@ export default function PlayerSheets({
   const isRadio = !!playingTrack?.isRadio;
   const isPodcast = playingTrack?.source === "podcast";
   const isAudiobook = playingTrack?.source === "audiobook";
+  const features = useEnabledFeatures();
   const { data: songData } = useSong(playingTrack?.id ?? "", {
     enabled: showInfoModal && isLibraryTrack(playingTrack),
   });
@@ -628,28 +630,30 @@ export default function PlayerSheets({
               </InternetRadioStationActions>
             ) : isAudiobook ? (
               <VStack className="mt-6 gap-y-8">
-                <FadeOutScaleDown
-                  onPress={() => {
-                    actionsSheetRef.current?.dismiss();
-                    if (!playingTrack?.audiobookItemId) return;
-                    router.replace({
-                      pathname: "/audiobooks/[id]",
-                      params: { id: playingTrack.audiobookItemId },
-                    });
-                  }}
-                >
-                  <HStack className="items-center">
-                    <BookHeadphones size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {t("app.audiobooks.goToBook")}
-                    </Text>
-                  </HStack>
-                </FadeOutScaleDown>
+                {features.audiobooks && (
+                  <FadeOutScaleDown
+                    onPress={() => {
+                      actionsSheetRef.current?.dismiss();
+                      if (!playingTrack?.audiobookItemId) return;
+                      router.replace({
+                        pathname: "/audiobooks/[id]",
+                        params: { id: playingTrack.audiobookItemId },
+                      });
+                    }}
+                  >
+                    <HStack className="items-center">
+                      <BookHeadphones size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.audiobooks.goToBook")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                )}
                 {sleepTimerRow}
               </VStack>
             ) : isPodcast ? (
               <VStack className="mt-6 gap-y-8">
-                {podcastSeries && (
+                {podcastSeries && features.podcasts && (
                   <FadeOutScaleDown onPress={handleGoToPodcastSeriesPress}>
                     <HStack className="items-center">
                       <PodcastIcon size={24} color={gray200} />

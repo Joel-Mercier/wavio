@@ -1,6 +1,8 @@
 import { playAudiobook } from "@/services/audiobookshelf/play";
 import { getArtistSongs, getSong } from "@/services/backend/browsing";
+import { isFeatureEnabled } from "@/services/features";
 import { playTracks, refuseHiddenPick } from "@/services/player";
+import type { AppFeature } from "@/stores/app";
 import useQueue, { type QueueSource, type QueueTrack } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import { childToTrack } from "@/utils/childToTrack";
@@ -39,7 +41,27 @@ async function artistCollection(id: string): Promise<Collection | null> {
   return { tracks: songs.map(childToTrack), source: listing?.source };
 }
 
+function featureOf(id: MediaId): AppFeature | null {
+  switch (id.kind) {
+    case "radioStation":
+      return "internetRadio";
+    case "podcast":
+    case "episode":
+      return "podcasts";
+    case "book":
+      return "audiobooks";
+    default:
+      return null;
+  }
+}
+
+const isTurnedOff = (id: MediaId) => {
+  const feature = featureOf(id);
+  return !!feature && !isFeatureEnabled(feature);
+};
+
 export async function collectionFor(id: MediaId): Promise<Collection | null> {
+  if (isTurnedOff(id)) return null;
   switch (id.kind) {
     case "artist":
       return artistCollection(id.id);
@@ -141,6 +163,7 @@ async function startMediaId(
     }
     const id = parseMediaId(mediaId);
     if (!id) return false;
+    if (isTurnedOff(id)) return false;
     if (id.kind === "track" || id.kind === "episode") {
       return playLeaf(id.parent, id.id);
     }

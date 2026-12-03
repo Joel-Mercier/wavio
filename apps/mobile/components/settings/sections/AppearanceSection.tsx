@@ -24,7 +24,8 @@ import { MAX_HOME_SHORTCUTS, MIN_HOME_SHORTCUTS } from "@/config/homeShortcuts";
 import { LanguageNames, SupportedLanguages } from "@/config/i18n";
 import { useHighlightedSetting } from "@/hooks/useHighlightedSetting";
 import { useHomeSectionAvailability } from "@/hooks/useHomeSectionAvailability";
-import useApp, { type SwipeAction } from "@/stores/app";
+import { useEnabledFeatures } from "@/services/features";
+import useApp, { APP_FEATURES, type SwipeAction } from "@/stores/app";
 import { availableHomeSections } from "@/utils/homeFeed";
 import { PLAYLIST_FOLDER_SEPARATOR_PRESETS } from "@/utils/playlistFolders";
 
@@ -55,6 +56,8 @@ export default function AppearanceSection() {
   const bottomSheetHomeSectionsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetSeparatorModalRef = useRef<BottomSheetModal>(null);
 
+  const enabledFeatures = useEnabledFeatures();
+  const setFeatureEnabled = useApp((store) => store.setFeatureEnabled);
   const locale = useApp((store) => store.locale);
   const setLocale = useApp((store) => store.setLocale);
   const showAddTab = useApp((store) => store.showAddTab);
@@ -258,6 +261,19 @@ export default function AppearanceSection() {
           )}
           onPress={() => bottomSheetSwipeActionModalRef.current?.present()}
         />
+        <Divider className="bg-primary-400" />
+        <SettingsSectionTitle title={t("app.settings.featureSettings.title")} />
+        {APP_FEATURES.map((feature) => (
+          <SettingsToggleRow
+            key={feature}
+            label={t(`app.settings.featureSettings.${feature}Label`)}
+            description={t(
+              `app.settings.featureSettings.${feature}Description`,
+            )}
+            value={enabledFeatures[feature]}
+            onToggle={(value) => setFeatureEnabled(feature, value)}
+          />
+        ))}
         <Divider className="bg-primary-400" />
         <SettingsSectionTitle
           title={t("app.settings.libraryDisplaySettings.title")}

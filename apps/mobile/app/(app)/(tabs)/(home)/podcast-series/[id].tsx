@@ -23,6 +23,7 @@ import CollapsibleTabs, {
   type CollapsibleSceneProps,
 } from "@/components/CollapsibleTabs";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import MarkAllPlayedMenuItems from "@/components/podcasts/MarkAllPlayedMenuItems";
 import PodcastListItem from "@/components/podcasts/PodcastListItem";
 import PodcastListItemSkeleton from "@/components/podcasts/PodcastListItemSkeleton";
@@ -60,7 +61,7 @@ import { TOAST_DURATION } from "@/utils/toastDuration";
 const APP_BAR_ROW_HEIGHT = 56;
 const TAB_BAR_HEIGHT = 48;
 
-export default function PodcastSeriesScreen() {
+function PodcastSeriesScreen() {
   const [white, black] = Uniwind.getCSSVariable([
     "--color-white",
     "--color-black",
@@ -446,3 +447,5 @@ export default function PodcastSeriesScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate("podcasts", PodcastSeriesScreen);

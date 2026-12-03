@@ -21,15 +21,18 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { ROW_KEYS } from "@/services/carAuto/mediaId";
+import { ROW_KEYS, type SectionKey } from "@/services/carAuto/mediaId";
 import type { ItemAction } from "@/services/carAuto/types";
+import { useEnabledFeatures } from "@/services/features";
 import useCarAuto, {
   type CarDisplayTarget,
   type CarPlayerButton,
   LIBRARY_SECTIONS,
   PLAYER_BUTTONS,
+  SECTION_FEATURES,
   TAB_SECTIONS,
 } from "@/stores/carAuto";
+import { keepHiddenKeys } from "@/utils/hiddenKeys";
 import { cn } from "@/utils/tailwind";
 
 const DISPLAY_TARGETS: CarDisplayTarget[] = [
@@ -139,6 +142,12 @@ export default function AndroidAutoSection() {
   const setHomeRows = useCarAuto((s) => s.setHomeRows);
   const libraryEntries = useCarAuto((s) => s.libraryEntries);
   const setLibraryEntries = useCarAuto((s) => s.setLibraryEntries);
+  const features = useEnabledFeatures();
+  const isHiddenSection = (key: SectionKey) => {
+    const feature = SECTION_FEATURES[key];
+    return !!feature && !features[feature];
+  };
+  const isShownSection = (key: SectionKey) => !isHiddenSection(key);
   const displayStyles = useCarAuto((s) => s.displayStyles);
   const setDisplayStyle = useCarAuto((s) => s.setDisplayStyle);
   const collectionTap = useCarAuto((s) => s.collectionTap);
@@ -174,9 +183,11 @@ export default function AndroidAutoSection() {
           {t(`${prefix}.tabsDescription`)}
         </Text>
         <OrderedToggleList
-          all={TAB_SECTIONS}
-          selected={tabs}
-          onChange={setTabs}
+          all={TAB_SECTIONS.filter(isShownSection)}
+          selected={tabs.filter(isShownSection)}
+          onChange={(next) =>
+            setTabs(keepHiddenKeys(next, tabs, isHiddenSection))
+          }
           label={section}
           scroll={scroll}
         />
@@ -192,9 +203,13 @@ export default function AndroidAutoSection() {
 
         <SettingsSectionTitle title={t(`${prefix}.libraryTitle`)} />
         <OrderedToggleList
-          all={LIBRARY_SECTIONS}
-          selected={libraryEntries}
-          onChange={setLibraryEntries}
+          all={LIBRARY_SECTIONS.filter(isShownSection)}
+          selected={libraryEntries.filter(isShownSection)}
+          onChange={(next) =>
+            setLibraryEntries(
+              keepHiddenKeys(next, libraryEntries, isHiddenSection),
+            )
+          }
           label={section}
           scroll={scroll}
         />

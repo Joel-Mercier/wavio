@@ -1,5 +1,11 @@
+import { withFeatureGate } from "@/components/FeatureGate";
 import InternetRadioStationDetail from "@/components/internetRadioStations/InternetRadioStationDetail";
 
-export default function InternetRadioStationDetailScreen() {
+function InternetRadioStationDetailScreen() {
   return <InternetRadioStationDetail />;
 }
+
+export default withFeatureGate(
+  "internetRadio",
+  InternetRadioStationDetailScreen,
+);
