@@ -1,5 +1,9 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { hostnameFromUrl } from "@/modules/ssl-trust";
+import {
+  clearBackgroundTimer,
+  setBackgroundTimeout,
+} from "@/services/backgroundTimer";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { artworkCacheKey } from "@/utils/artworkCacheKey";
 import { looksLikePlatformImage } from "@/utils/imageBytes";
@@ -293,7 +297,10 @@ export function createArtworkMirror(
         // these (the car mirrors a whole browse tree at fixed concurrency), so
         // one cover on a stalled connection would otherwise hold a slot forever.
         const abort = new AbortController();
-        const deadline = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+        const deadline = setBackgroundTimeout(
+          () => abort.abort(),
+          REQUEST_TIMEOUT_MS,
+        );
         let bytes: Uint8Array;
         try {
           const response = await fetch(remoteUrl, {
@@ -305,7 +312,7 @@ export function createArtworkMirror(
           // then trickles the body is the same stalled slot.
           bytes = new Uint8Array(await response.arrayBuffer());
         } finally {
-          clearTimeout(deadline);
+          clearBackgroundTimer(deadline);
         }
         if (bytes.byteLength < MIN_COVER_BYTES) {
           return discard(`only ${bytes.byteLength} bytes`);

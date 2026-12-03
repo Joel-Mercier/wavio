@@ -960,6 +960,8 @@ let lockScreenActive = false;
 // because a remote target (jukebox, UPnP renderer) drives the controls while
 // nothing is loaded on the local engine at all.
 let lockScreenTrackId: string | null = null;
+// The upcoming track whose cover warmNextLockScreenArtwork last mirrored.
+let warmedNextTrackId: string | null = null;
 
 // Empty/undefined fields must be passed as undefined, not "": the native
 // expo-audio Metadata record parses `artworkUrl` into a java.net.URL, and a ""
@@ -1080,6 +1082,24 @@ function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
   if (remoteArtwork && !cached) {
     void upgradeLockScreenArtwork(p, track, remoteArtwork, initialArtwork);
   }
+  warmedNextTrackId = null;
+  warmNextLockScreenArtwork();
+}
+
+// A local cover is decoded in the same session update as the title, a remote
+// one only in a later update. Some car launchers read the session once per
+// track and never see that later update (#305), so the upcoming cover is
+// mirrored ahead of the track change, and again whenever a queue edit
+// changes which track is next.
+function warmNextLockScreenArtwork() {
+  const { currentIndex, queue } = useQueue.getState();
+  if (currentIndex == null) return;
+  const nextIndex = findNextPlayableIndex(currentIndex + 1);
+  const next =
+    nextIndex == null || nextIndex === currentIndex ? null : queue[nextIndex];
+  if (!next || next.id === warmedNextTrackId) return;
+  warmedNextTrackId = next.id;
+  void ensureArtworkCached(lockScreenArtworkUrl(next));
 }
 
 function clearLockScreen(p: AudioPlayer) {
@@ -2058,6 +2078,7 @@ syncQueueModes();
 const queueUnsub = useQueue.subscribe((state) => {
   syncMediaButtons();
   syncQueueModes();
+  if (lockScreenActive) warmNextLockScreenArtwork();
   const current =
     state.currentIndex != null ? state.queue[state.currentIndex] : null;
   const id = current?.id ?? null;
