@@ -22,7 +22,8 @@
 				"becauseYouListened": "Потому что ты прислушался к {{artist}}",
 				"becauseYouListenedFallback": "Рекомендуем вам",
 				"yourPlaylists": "Твои плейлисты",
-				"starred": "Твое избранное",
+				"starredAlbums": "Ваши любимые альбомы",
+				"starredSongs": "Ваши любимые песни",
 				"songsByGenre": "{{genre}} треки",
 				"albumsByGenre": "{{genre}} альбомы",
 				"albumsByDecade": "Альбомы из {{decade}}-х",
@@ -31,6 +32,7 @@
 				"podcasts": "Подкасты",
 				"internetRadioStations": "Интернет-радио",
 				"playErrorMessage": "Не удалось начать воспроизведение",
+				"shuffleLibrary": "Перемешать библиотеку",
 				"customize": {
 					"music": {
 						"title": "Оформите свой дом по своему вкусу",
@@ -62,6 +64,7 @@
 					"frequent": "Популярные",
 					"random": "Вперемешку",
 					"leastPlayed": "Попробуйте что-то новое",
+					"starred": "Избранные альбомы",
 					"nowPlaying": "Сейчас играет"
 				}
 			},
@@ -1793,6 +1796,9 @@
 					"title": "Обновления",
 					"autoCheckLabel": "Проверять автоматически",
 					"autoCheckDescription": "Проверять обновления при запуске приложения",
+					"notifyLabel": "Уведомлять меня о новых версиях",
+					"notifyDescription": "Получать уведомления как только будет выпущена новая версия Wavio, даже когда приложение будет закрыто",
+					"notifyPermissionDenied": "Уведомления отключены для Wavio. Разрешите им в настройках вашего телефона, чтобы услышать о новых версиях.",
 					"checkNowLabel": "Проверить сейчас",
 					"checkNowDescription": "Поиск обновления вручную",
 					"checkNowAction": "Проверить",
@@ -1911,8 +1917,10 @@
 					"homeSectionsResetOrder": "Сбросить заказ",
 					"pinFavoritesShortcutLabel": "Закрепить ярлык «Избранное»",
 					"pinFavoritesShortcutDescription": "Установите «Избранное» на первое место в списке ярлыков на главном экране. Если эта функция отключена, ярлык перемещается так же, как и любой другой ярлык",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Показать ярлык на главном экране, который проигрывает всю вашу библиотеку перемешивается",
 					"homeShortcutsCountLabel": "Количество ярлыков",
-					"homeShortcutsCountDescription": "Сколько последних плейлистов отображать в виде ярлыков на главном экране",
+					"homeShortcutsCountDescription": "Сколько ярлыков показывать на главном экране, включен ярлык в библиотеку Shuffle",
 					"homeSections": {
 						"recentPlays": "Ярлыки",
 						"moreFromArtist": "Больше от исполнителя",
@@ -1947,6 +1955,15 @@
 					"homeSectionsCount_few": "{{count}} показано",
 					"homeSectionsCount_many": "{{count}} показано",
 					"homeSectionsCount_other": "{{count}} показано"
+				},
+				"featureSettings": {
+					"title": "Возможности",
+					"podcastsLabel": "Подкасты",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "Интернет-радио",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "Аудиокниги",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
 				},
 				"libraryDisplaySettings": {
 					"title": "Моя медиатека",
@@ -2019,6 +2036,21 @@
 						"favorite": "Избранное",
 						"shuffle": "Перемешать",
 						"repeat": "Повторить"
+					},
+					"floatingPlayerControlsLabel": "Мини-кнопки плеера",
+					"floatingPlayerControlsDescription": "Выберите две кнопки, показанные перед воспроизведением/паузой в мини-плеере. Кнопка скрыта, когда она не применяется к тому, что проигрывается: радиостанции сохраняют в эфире, подкасты и аудиокниги скрывают перемешивание и повтор, а аудиокниги скрывают любимое. Подкасты и аудиокниги ищут 15 секунд и вперед 30 секунд, как полноправный игрок.",
+					"floatingPlayerAction1Label": "Первая кнопка",
+					"floatingPlayerAction2Label": "Вторая кнопка",
+					"floatingPlayerActions": {
+						"none": "Нет",
+						"cast": "Сдача",
+						"favorite": "Избранное",
+						"shuffle": "Перемешать",
+						"repeat": "Повторить",
+						"skipPrevious": "Предыдущий",
+						"skipNext": "Следующий",
+						"seekBackward": "Назад на 10 с",
+						"seekForward": "Перейти на 10 секунд вперед"
 					},
 					"waveformSeekbarLabel": "Полоса прокрутки формы сигнала",
 					"waveformSeekbarDescription": "Отображать график сигнала трека вместо обычной полосы прогресса. Каждый график сигнала анализируется один раз — через несколько секунд после начала воспроизведения трека — и затем используется повторно. Для потоковых треков в целях реализации этой функции загружается дополнительная копия низкого качества, поэтому при этом расходуется больше данных — но никогда через сотовую сеть. Эта функция не применяется к подкастам, радиопередачам и трекам продолжительностью более 15 минут.",
@@ -2559,9 +2591,12 @@
 					"sourceUnavailable": "Не удалось воспроизвести этот трек — файл недоступен. Убедитесь, что ваш сервер включен и находится в той же сети.",
 					"formatUnsupported": "Это устройство не поддерживает воспроизведение аудиоформата «{{track}}».",
 					"remoteTrackRefused": "{{name}} Не удалось воспроизвести «{{track}}». Выберите другой трек или воспроизведите его на этом устройстве.",
+					"remoteTailnetUnreachable": "{{name}} не может войти в хвостовой шкалу вашего сервера. В настройках сервера установите свой локальный сетевой адрес как URL-адрес сервера и Tailscale один как URL-адрес резервного сервера.",
+					"remoteRelayUnreached": "{{name}} не удалось подключиться к этому телефону для воспроизведения “{{track}}”. Убедитесь, что оба находятся в одной и той же сети Wi-Fi, а не в гостевой сети, которая поддерживает другие устройства.",
 					"remoteLost": "Потеряна связь с {{name}}. На этом устройстве воспроизведение снова работает.",
 					"allTracksHidden": "Каждая песня здесь скрыта или у художника, которую вы выбрали не играть.",
-					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть."
+					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть.",
+					"shuffleLibraryFailed": "Не удалось перемешать библиотеку. Проверьте подключение или скачайте музыку, чтобы перемешать её оффлайн."
 				},
 				"original": "Оригинал",
 				"playingFrom": {
@@ -2577,6 +2612,7 @@
 					"audiomuse": "Воспроизведение из AudioMuse-AI",
 					"listenbrainz": "Воспроизведение с ListenBrainz",
 					"mix": "Воспроизведение из микса",
+					"shuffleLibrary": "Воспроизведение из вашей библиотеки",
 					"albumList": "Из альбомов",
 					"playlistList": "Из плейлистов"
 				},
@@ -2631,6 +2667,8 @@
 				"playbackSpeedNormal": "Нормальный",
 				"seekBackward": "Назад {{seconds}} секунд",
 				"seekForward": "Переслать {{seconds}} секунд",
+				"skipPrevious": "Предыдущий",
+				"skipNext": "Следующий",
 				"jukebox": "Jukebox",
 				"jukeboxOn": "Вкл.",
 				"jukeboxOff": "Выкл.",
@@ -2659,6 +2697,10 @@
 				"outputAddRooms": "Также играйте в",
 				"outputGroupVolume": "Объем группы",
 				"outputGroupErrorMessage": "Не удалось изменить группу на сайте {{name}}.",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "Динамики и телевизоры в вашей сети",
+				"outputCastingUnavailable": "Chromecast и сетевые динамики пока не могут воспроизвести эту библиотеку с этого устройства.",
+				"outputCastingUseAirPlay": "Используйте AirPlay для воспроизведения на динамике или телевизоре.",
 				"sleepTimerMinutes_one": "{{count}} минута",
 				"sleepTimerMinutes_few": "{{count}} минуты",
 				"sleepTimerMinutes_many": "{{count}} минут",
@@ -2759,7 +2801,26 @@
 				"installing": "Открываем установщик...…",
 				"errorDescription": "Не удалось загрузить обновление. Проверь соединение с интернетом и попробуй позже. Или скачай новую версию с Github.",
 				"retry": "Повторить",
-				"openBrowser": "Открыть в браузере"
+				"openBrowser": "Открыть в браузере",
+				"notification": {
+					"title": "Доступно Wavio {{version}}",
+					"body": "Нажмите, чтобы увидеть, что нового и обновления",
+					"channelName": "Обновления приложения"
+				},
+				"notificationsPrompt": {
+					"title": "Услышать о новых версиях?",
+					"description": "Wavio может отправлять вам уведомление, как только новая версия закончится, так что вы никогда не пропустите исправление или новую функцию. Вы можете отключить это в любое время в Настройки → Обновления.",
+					"enable": "Включить",
+					"decline": "Нет благодарности"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "Включить",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {
@@ -3134,6 +3195,31 @@
 				"ssoActiveDescription": "Вы войдете на {{host}}. Пароль сервера не требуется.",
 				"ssoActiveDescriptionGeneric": "Вы войдете через своего провайдера идентификации сервера. Пароль сервера не требуется.",
 				"ssoUsePassword": "Использовать пароль вместо этого",
+				"apiKeyUse": "Вместо этого используйте API ключ",
+				"apiKeyPlaceholder": "Введите ключ API",
+				"apiKeyTitle": "API-ключ",
+				"apiKeyDescription": "Войти с помощью API-ключа созданного на сервере вместо пароля. Сервер сообщает Вавио о том, к какому аккаунту принадлежит ключ, и вы можете отозвать его на сервере в любое время.",
+				"apiKeyNavidromeHowTo": "Нужна Navidrome 0.65 или более поздняя. В Navidrome, откройте Players из вашего меню, создайте игрока для Wavio и скопируйте его API ключ перед сохранением: он больше не отображается.",
+				"apiKeyOpenSubsonicHowTo": "Ваш сервер должен поддерживать OpenSubsonic API ключи. Проверьте документацию для его создания.",
+				"apiKeyLimitsTitle": "Недоступно с API ключом",
+				"apiKeyLimitsIntro": "Navidrome принимает ключи API только на Subsonic API. Эти функции опираются на свой собственный API, поэтому Wavio скрывает их, пока вы входите с помощью ключа:",
+				"apiKeyLimits": {
+					"smartPlaylists": "Умные плейлисты: создание и редактирование правил",
+					"mostPlayedTracks": "Самые воспроизведенные треки на домашнем экране",
+					"songListSorting": "Сортировка полного списка песен",
+					"albumListOrder": "Отмена порядка списков альбомов, например, старейших добавленных",
+					"shareTranscoding": "Опции «Поделиться»: позволяйте людям загружать файлы или конвертировать музыку в другой формат",
+					"serverScrobbleLinkStatus": "Проверка того, отправляет ли Navidrome ваши игры на ListenBrainz, который предупреждает вас о дублировании скробблингов",
+					"serverLastFmLinkStatus": "Проверяет, играет ли Navidrome на Last.fm, что предупреждает вас о дублировании скробблингов",
+					"libraryGenres": "Список жанров ограничен выбранными библиотеками: вместо них перечислен каждый жанр"
+				},
+				"apiKeyPlayerSettings": "Ключ принадлежит одному игроку Navidrome, так что настройки перекодирования, битрейта и скробблинга применимы ко всему, с чем вы играете. Войдите с помощью пароля, чтобы сохранить все возможности.",
+				"apiKeyUsePassword": "Использовать пароль вместо этого",
+				"apiKeyUnsupported": "Этот сервер не принимает ключи API. Navidrome поддерживает их из версии 0. 5; на других серверах проверьте поддержку OpenSubsonic API или войдите в систему с вашим паролем.",
+				"apiKeyUsernameUnknown": "Сервер принял API-ключ, но не говорил, какую учетную запись он принадлежат. Вместо этого войдите в свой пароль.",
+				"apiKeyRequired": "Этот сервер не принимает пароли из приложений. Создайте API-ключ в его настройках и войдите в него с помощью этого пароля.",
+				"apiKeyServerHelp": "Как получить API ключ на этом сервере",
+				"apiKeyPastedAsPassword": "Похоже, что ключ API, а не пароль. Вавио переключился на вход с API: нажмите «Войти», чтобы использовать его.",
 				"oidcToggle": "Единый вход (OpenID Connect)",
 				"oidcToggleHelp": "Войдите через поставщика идентификации перед сервером, а не с помощью пароля. Включается автоматически, когда сервер рекламирует его.",
 				"oidcIssuerPlaceholder": "URL эмитента (обнаружен автоматически, когда пусто)",

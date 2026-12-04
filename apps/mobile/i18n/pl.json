@@ -22,7 +22,8 @@
 				"becauseYouListened": "Ponieważ słuchałeś {{artist}}",
 				"becauseYouListenedFallback": "Polecane dla Ciebie",
 				"yourPlaylists": "Twoje playlisty",
-				"starred": "Twoje ulubione",
+				"starredAlbums": "Twoje ulubione albumy",
+				"starredSongs": "Twoje ulubione utwory",
 				"songsByGenre": "Utwory {{genre}}",
 				"albumsByGenre": "Albumy {{genre}}",
 				"albumsByDecade": "Albumy z {{decade}}s",
@@ -31,6 +32,7 @@
 				"podcasts": "Podcasty",
 				"internetRadioStations": "Internetowe stacje radiowe",
 				"playErrorMessage": "Wystąpił błąd podczas uruchamiania odtwarzania",
+				"shuffleLibrary": "Losuj bibliotekę",
 				"customize": {
 					"music": {
 						"title": "Dostosuj stronę domową",
@@ -62,6 +64,7 @@
 					"frequent": "Najczęściej odtwarzane",
 					"random": "Losowo",
 					"leastPlayed": "Wypróbuj coś nowego",
+					"starred": "Ulubione albumy",
 					"nowPlaying": "Słuchaj teraz"
 				}
 			},
@@ -1793,6 +1796,9 @@
 					"title": "Aktualizacje",
 					"autoCheckLabel": "Automatycznie sprawdzaj aktualizacje",
 					"autoCheckDescription": "Sprawdź nową wersję przy uruchomieniu i daj znać kiedy będzie dostępna",
+					"notifyLabel": "Powiadom mnie o nowych wersjach",
+					"notifyDescription": "Otrzymuj powiadomienie jak tylko nowa wersja Wavio zostanie wydana, nawet gdy aplikacja zostanie zamknięta",
+					"notifyPermissionDenied": "Powiadomienia są wyłączone dla Wavio. Pozwól im usłyszeć o nowych wersjach w ustawieniach telefonu.",
 					"checkNowLabel": "Sprawdź aktualizacje",
 					"checkNowDescription": "Szukaj nowszej wersji",
 					"checkNowAction": "Sprawdzanie",
@@ -1911,8 +1917,10 @@
 					"homeSectionsResetOrder": "Zresetuj kolejność",
 					"pinFavoritesShortcutLabel": "Przypnij skrót Ulubionych",
 					"pinFavoritesShortcutDescription": "Zachowaj ulubione najpierw w skrótach domowych. Gdy wyłączone, porusza się tak jak każdy inny skrót",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Pokaż skrót na ekranie głównym, który odtwarza całą twoją bibliotekę losowo",
 					"homeShortcutsCountLabel": "Liczba skrótów",
-					"homeShortcutsCountDescription": "Ile ostatnio odtwarzaczy pokazywać jako skróty na ekranie głównym",
+					"homeShortcutsCountDescription": "Ile skrótów wyświetlać na ekranie głównym, wbudowany skrót do biblioteki",
 					"homeSections": {
 						"recentPlays": "Skróty",
 						"moreFromArtist": "Więcej od artysty",
@@ -1947,6 +1955,15 @@
 					"homeSectionsCount_few": "{{count}} pokazany",
 					"homeSectionsCount_many": "{{count}} pokazany",
 					"homeSectionsCount_other": "{{count}} pokazany"
+				},
+				"featureSettings": {
+					"title": "Funkcje",
+					"podcastsLabel": "Podcasty",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "Radio internetowe",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "Audiobooki",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
 				},
 				"libraryDisplaySettings": {
 					"title": "Biblioteka",
@@ -2019,6 +2036,21 @@
 						"favorite": "Ulubione",
 						"shuffle": "Losuj",
 						"repeat": "Powtórz"
+					},
+					"floatingPlayerControlsLabel": "Przyciski minigracza",
+					"floatingPlayerControlsDescription": "Wybierz dwa przyciski pokazane przed odtwarzaniem/wstrzymaniem w miniodtwarzaczu. Przycisk jest ukryty, gdy nie odnosi się do tego, co gra: stacje radiowe zachowują nadanie, podcasty i audiobooki ukrywają losowe i powtarzające się, a audiobooki ukrywają ulubione. Podcasty i audiobooki szukają wstecz 15 s i przekażą 30 s, podobnie jak pełny gracz.",
+					"floatingPlayerAction1Label": "Pierwszy przycisk",
+					"floatingPlayerAction2Label": "Drugi przycisk",
+					"floatingPlayerActions": {
+						"none": "Brak",
+						"cast": "Sztaby i pręty ze stali nierdzewnej",
+						"favorite": "Ulubione",
+						"shuffle": "Losuj",
+						"repeat": "Powtórz",
+						"skipPrevious": "Poprzedni",
+						"skipNext": "Następny",
+						"seekBackward": "Tył 10 s",
+						"seekForward": "Przekierowanie 10 s"
 					},
 					"waveformSeekbarLabel": "Pasek wyszukiwania Formy Faveform",
 					"waveformSeekbarDescription": "Pokaż formularz falowy toru zamiast zwykłego paska postępu. Każda fala jest analizowana raz, kilka sekund po rozpoczęciu toru, a następnie ponownie używana. Strumieniowane utwory pobierają dodatkową, niską jakość kopii, więc wykorzystuje więcej danych — nigdy przez komórkę. Pominięto dla podcastów, radia i śladów dłużej niż 15 minut.",
@@ -2559,9 +2591,12 @@
 					"sourceUnavailable": "Nie można odtworzyć tej ścieżki — plik nie jest osiągalny. Sprawdź, czy serwer jest włączony i w tej samej sieci.",
 					"formatUnsupported": "To urządzenie nie może odtwarzać dźwięku w formacie “{{track}}”.",
 					"remoteTrackRefused": "{{name}} nie mógł odtworzyć \"{{track}}\". Wybierz inny utwór lub odtwórz go na tym urządzeniu.",
+					"remoteTailnetUnreachable": "{{name}} nie może dotrzeć do Twojego serwera w skali ogonowej. W ustawieniach serwera ustaw jego adres sieci lokalnej jako adres URL serwera i skalę przerywaną jako adres URL serwera zastępczego.",
+					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "Utracono kontakt z {{name}}. Odtwarzanie jest z powrotem na tym urządzeniu.",
 					"allTracksHidden": "Każda piosenka tutaj jest ukryta lub przez artystę, którego nie wybrałeś.",
-					"trackHidden": "Ta piosenka jest ukryta lub przez artystę, którego nie wybrałeś."
+					"trackHidden": "Ta piosenka jest ukryta lub przez artystę, którego nie wybrałeś.",
+					"shuffleLibraryFailed": "Nie można przetasować twojej biblioteki. Sprawdź swoje połączenie lub pobierz muzykę, aby przetasować offline."
 				},
 				"original": "Oryginał",
 				"playingFrom": {
@@ -2577,6 +2612,7 @@
 					"audiomuse": "Odtwarzanie z AudioMuse-AI",
 					"listenbrainz": "Gra z ListenBrainz",
 					"mix": "Odtwarzanie z mieszaniny",
+					"shuffleLibrary": "Odtwarzanie z biblioteki",
 					"albumList": "Odtwarzanie z albumów",
 					"playlistList": "Odtwarzanie z playlist"
 				},
@@ -2631,6 +2667,8 @@
 				"playbackSpeedNormal": "Normalny",
 				"seekBackward": "Powrót {{seconds}} sekund",
 				"seekForward": "Przekaż {{seconds}} sekund",
+				"skipPrevious": "Poprzedni",
+				"skipNext": "Następny",
 				"jukebox": "Szafa",
 				"jukeboxOn": "Włączone",
 				"jukeboxOff": "Wyłączony",
@@ -2659,6 +2697,10 @@
 				"outputAddRooms": "Graj również na",
 				"outputGroupVolume": "Głośność grupy",
 				"outputGroupErrorMessage": "Nie można zmienić grupy na {{name}}.",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "Głośniki i telewizory w Twojej sieci",
+				"outputCastingUnavailable": "Chromecast i głośniki sieciowe nie mogą jeszcze odtworzyć tej biblioteki z tego urządzenia.",
+				"outputCastingUseAirPlay": "Użyj AirPlay, aby grać na głośniku lub telewizorze.",
 				"sleepTimerMinutes_one": "{{count}} minuta",
 				"sleepTimerMinutes_few": "{{count}} minut",
 				"sleepTimerMinutes_many": "{{count}} minut",
@@ -2759,7 +2801,26 @@
 				"installing": "Otwieranie instalatora…",
 				"errorDescription": "Aktualizacja nie mogła zostać pobrana. Sprawdź połączenie i spróbuj ponownie, lub pobierz ją ze strony wydań.",
 				"retry": "Ponów próbę",
-				"openBrowser": "Otwórz w przeglądarce"
+				"openBrowser": "Otwórz w przeglądarce",
+				"notification": {
+					"title": "Wavio {{version}} jest dostępne",
+					"body": "Dotknij, aby zobaczyć co nowego i zaktualizować",
+					"channelName": "Aktualizacje aplikacji"
+				},
+				"notificationsPrompt": {
+					"title": "Słyszysz o nowych wersjach?",
+					"description": "Wavio może wysłać Ci powiadomienie, gdy tylko nowa wersja się skończy i nigdy nie przegapisz poprawki lub nowej funkcji. Możesz to wyłączyć w dowolnym momencie w Ustawieniach → Aktualizacje.",
+					"enable": "Włącz",
+					"decline": "Nie, dziękuję"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "Włącz",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {
@@ -3134,6 +3195,31 @@
 				"ssoActiveDescription": "Zaloguj się do {{host}}. Hasło serwera nie jest wymagane.",
 				"ssoActiveDescriptionGeneric": "Zaloguj się przez dostawcę tożsamości serwera. Hasło serwera nie jest wymagane.",
 				"ssoUsePassword": "Zamiast tego użyj hasła",
+				"apiKeyUse": "Użyj klucza API",
+				"apiKeyPlaceholder": "Wprowadź klucz API",
+				"apiKeyTitle": "Klucz API",
+				"apiKeyDescription": "Zaloguj się za pomocą klucza API utworzonego na serwerze zamiast hasła. Serwer mówi Wavio, do którego konta należy klucz i możesz go cofnąć na serwerze w dowolnym momencie.",
+				"apiKeyNavidromeHowTo": "Potrzebuje nawigacji 0.65 lub nowszej. W Navidrome, otwórz graczy z menu użytkownika, utwórz gracza dla Wavio i skopiuj jego klucz API przed zapisaniem: nie jest on ponownie wyświetlany.",
+				"apiKeyOpenSubsonicHowTo": "Twój serwer musi obsługiwać klucze API OpenSubsonic. Sprawdź jego dokumentację, gdzie go utworzyć.",
+				"apiKeyLimitsTitle": "Niedostępne z kluczem API",
+				"apiKeyLimitsIntro": "Navidrome akceptuje tylko klucze API na swoim subsonicznym API. Te funkcje zależą od własnego API, więc Wavio ukrywa je podczas logowania za pomocą klucza:",
+				"apiKeyLimits": {
+					"smartPlaylists": "Inteligentne playlisty: tworzenie ich i edytowanie ich reguł",
+					"mostPlayedTracks": "Najczęściej odtwarzane utwory na stronie głównej",
+					"songListSorting": "Sortowanie pełnej listy utworów",
+					"albumListOrder": "Przywracanie kolejności list albumów, na przykład najstarsze najpierw dodane",
+					"shareTranscoding": "Opcje udostępniania: pozwalanie ludziom pobierania plików lub konwersja muzyki do innego formatu",
+					"serverScrobbleLinkStatus": "Sprawdzając, czy Navidrome już wysyła twoje gry do ListenBrainz, który ostrzega Cię przed duplikatami scrobbles",
+					"serverLastFmLinkStatus": "Sprawdzając, czy Navidrome już scrobbles twoich odtwarzania do Last.fm, który ostrzega Cię przed duplikatami scrobbles",
+					"libraryGenres": "Listy gatunków ograniczone do wybranych biblioteki: każdy gatunek jest wymieniony"
+				},
+				"apiKeyPlayerSettings": "Klucz należy do jednego odtwarzacza Navidrome, więc ustawienia transkodowania, przepływności i scrobbingu gracza dotyczą wszystkiego, co z nim grasz. Zaloguj się przy użyciu hasła, aby zachować każdą funkcję.",
+				"apiKeyUsePassword": "Zamiast tego użyj hasła",
+				"apiKeyUnsupported": "Ten serwer nie akceptuje kluczy API. Navidrome obsługuje je z wersji 0. 5, na innych serwerach, sprawdź czy nie ma obsługi klucza API OpenSubsonic lub zaloguj się przy użyciu hasła.",
+				"apiKeyUsernameUnknown": "Serwer zaakceptował klucz API, ale nie powiedział, do którego konta należy. Zaloguj się przy użyciu hasła.",
+				"apiKeyRequired": "Ten serwer nie akceptuje haseł z aplikacji. Utwórz klucz API w ustawieniach i zaloguj się za pomocą tego.",
+				"apiKeyServerHelp": "Jak uzyskać klucz API na tym serwerze",
+				"apiKeyPastedAsPassword": "Wygląda to jak klucz API, a nie hasło. Wavio przełączył się na logowanie do klucza API: naciśnij Zaloguj się, aby go użyć.",
 				"oidcToggle": "Pojedynczy podpis (OpenID Connect)",
 				"oidcToggleHelp": "Zaloguj się przez dostawcę tożsamości przed serwerem zamiast hasłem. Włączony automatycznie, gdy serwer go reklamuje.",
 				"oidcIssuerPlaceholder": "Adres URL wystawcy (znaleziony automatycznie, gdy pusty)",

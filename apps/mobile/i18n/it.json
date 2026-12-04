@@ -22,7 +22,8 @@
 				"becauseYouListened": "Perché hai ascoltato {{artist}}",
 				"becauseYouListenedFallback": "Consigliati per te",
 				"yourPlaylists": "Le tue playlist",
-				"starred": "I tuoi preferiti",
+				"starredAlbums": "I tuoi album preferiti",
+				"starredSongs": "Le tue canzoni preferite",
 				"songsByGenre": "{{genre}} canzoni",
 				"albumsByGenre": "{{genre}} album",
 				"albumsByDecade": "Album degli anni ' {{decade}}",
@@ -31,6 +32,7 @@
 				"podcasts": "Podcast",
 				"internetRadioStations": "Web Radio",
 				"playErrorMessage": "Si è verificato un errore durante l'avvio della riproduzione",
+				"shuffleLibrary": "Libreria casuale",
 				"customize": {
 					"music": {
 						"title": "Personalizza la tua Home",
@@ -62,6 +64,7 @@
 					"frequent": "I più riprodotti",
 					"random": "Casuale",
 					"leastPlayed": "Prova qualcosa di nuovo",
+					"starred": "Album preferiti",
 					"nowPlaying": "In ascolto"
 				}
 			},
@@ -1687,6 +1690,9 @@
 					"title": "Aggiornamenti",
 					"autoCheckLabel": "Verifica automaticamente la disponibilità di aggiornamenti",
 					"autoCheckDescription": "Verificherà la presenza di una nuova versione all'avvio e ti avviserà quando ne sarà disponibile una",
+					"notifyLabel": "Informatemi sulle nuove versioni",
+					"notifyDescription": "Ricevi una notifica non appena viene rilasciata una nuova versione di Wavio, anche quando l'app viene chiusa",
+					"notifyPermissionDenied": "Le notifiche sono disattivate per Wavio. Consenti loro nelle impostazioni del telefono di sentire le nuove versioni.",
 					"checkNowLabel": "Verifica la disponibilità di aggiornamenti",
 					"checkNowDescription": "Cerca subito una versione più recente",
 					"checkNowAction": "Controlla",
@@ -1805,8 +1811,10 @@
 					"homeSectionsResetOrder": "Reimposta l'ordine",
 					"pinFavoritesShortcutLabel": "Collegamento ai preferiti",
 					"pinFavoritesShortcutDescription": "Mantieni i Preferiti al primo posto tra i collegamenti della schermata iniziale. Se questa opzione è disattivata, il collegamento si comporta come qualsiasi altro collegamento",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Mostra una scorciatoia nella schermata iniziale che riproduce l'intera libreria mescolata",
 					"homeShortcutsCountLabel": "Numero di scorciatoie",
-					"homeShortcutsCountDescription": "Quanti brani ascoltati di recente visualizzare come collegamenti sulla schermata iniziale",
+					"homeShortcutsCountDescription": "Quante scorciatoie mostrare nella schermata iniziale, la scorciatoia della libreria Shuffle inclusa",
 					"homeSections": {
 						"recentPlays": "Scorciatoie",
 						"moreFromArtist": "Altro da un artista",
@@ -1839,6 +1847,15 @@
 					},
 					"homeSectionsCount_one": "{{count}} mostrato",
 					"homeSectionsCount_other": "{{count}} mostrato"
+				},
+				"featureSettings": {
+					"title": "Caratteristiche",
+					"podcastsLabel": "Podcast",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "Web Radio",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "Audiolibri",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
 				},
 				"libraryDisplaySettings": {
 					"title": "Libreria",
@@ -1909,6 +1926,21 @@
 						"favorite": "Preferiti",
 						"shuffle": "Riproduzione casuale",
 						"repeat": "Ripeti"
+					},
+					"floatingPlayerControlsLabel": "Pulsanti mini player",
+					"floatingPlayerControlsDescription": "Scegli i due pulsanti mostrati prima di giocare/mettere in pausa nel mini giocatore. Un pulsante è nascosto quando non si applica a quello che sta giocando: le stazioni radio mantengono solo il lancio, podcast e audiolibri nascondere mescolare e ripetere, e audiolibri nascondere preferito. Podcast e audiolibri cercano indietro 15 s e avanti 30 s, come il lettore completo.",
+					"floatingPlayerAction1Label": "Primo pulsante",
+					"floatingPlayerAction2Label": "Secondo pulsante",
+					"floatingPlayerActions": {
+						"none": "Nessuno",
+						"cast": "Trasmetti",
+						"favorite": "Preferiti",
+						"shuffle": "Riproduzione casuale",
+						"repeat": "Ripeti",
+						"skipPrevious": "Precedente",
+						"skipNext": "Successivo",
+						"seekBackward": "Indietro di 10 secondi",
+						"seekForward": "Avanti di 10 secondi"
 					},
 					"waveformSeekbarLabel": "Barra di ricerca della forma d'onda",
 					"waveformSeekbarDescription": "Mostra la forma d'onda del brano invece di una semplice barra di avanzamento. Ogni forma d'onda viene analizzata una sola volta, pochi secondi dopo l'inizio del brano, e poi riutilizzata. Per farlo, i brani in streaming scaricano una copia aggiuntiva a bassa qualità, quindi questa funzione consuma più dati — ma mai tramite rete mobile. Questa funzione viene disattivata per i podcast, la radio e i brani di durata superiore a 15 minuti.",
@@ -2419,9 +2451,12 @@
 					"sourceUnavailable": "Non è stato possibile riprodurre quel brano: il file non era accessibile. Verifica che il tuo server sia acceso e che si trovi sulla stessa rete.",
 					"formatUnsupported": "Questo dispositivo non è in grado di riprodurre il formato audio “{{track}}”.",
 					"remoteTrackRefused": "{{name}} Non è stato possibile riprodurre “{{track}}”. Scegli un altro brano oppure riproducilo su questo dispositivo.",
+					"remoteTailnetUnreachable": "{{name}} non può raggiungere l'indirizzo Tailscale del tuo server. Nelle impostazioni del server, impostare il suo indirizzo di rete locale come l'URL del server e la scala su misura come l'URL del server di riserva.",
+					"remoteRelayUnreached": "{{name}} non è riuscito a connettersi a questo telefono per riprodurre «{{track}}». Assicurarsi che entrambi siano sulla stessa rete Wi-Fi e non su una rete ospite che mantiene i dispositivi separati.",
 					"remoteLost": "Il contatto con {{name}}è stato perso. La riproduzione è nuovamente attiva su questo dispositivo.",
 					"allTracksHidden": "Ogni canzone qui è nascosta o da un artista che hai scelto di non suonare.",
-					"trackHidden": "Questa canzone è nascosta o da un artista che hai scelto di non suonare."
+					"trackHidden": "Questa canzone è nascosta o da un artista che hai scelto di non suonare.",
+					"shuffleLibraryFailed": "Impossibile mischiare la tua libreria. Controlla la tua connessione, o scarica musica per mischiare offline."
 				},
 				"original": "Originale",
 				"playingFrom": {
@@ -2437,6 +2472,7 @@
 					"audiomuse": "Riproduzione da AudioMuse-AI",
 					"listenbrainz": "Riproduzione da ListenBrainz",
 					"mix": "Riproduzione da mix",
+					"shuffleLibrary": "Riproduzione dalla tua libreria",
 					"albumList": "Riproduzione dagli album",
 					"playlistList": "Riproduzione dalla playlist"
 				},
@@ -2491,6 +2527,8 @@
 				"playbackSpeedNormal": "Normale",
 				"seekBackward": "Indietro {{seconds}} secondi",
 				"seekForward": "Avanti {{seconds}} secondi",
+				"skipPrevious": "Precedente",
+				"skipNext": "Successivo",
 				"jukebox": "Jukebox",
 				"jukeboxOn": "Il",
 				"jukeboxOff": "Spento",
@@ -2519,6 +2557,10 @@
 				"outputAddRooms": "Gioca anche su",
 				"outputGroupVolume": "Volume del gruppo",
 				"outputGroupErrorMessage": "Impossibile modificare il gruppo su {{name}}.",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "Altoparlanti e TV sulla rete",
+				"outputCastingUnavailable": "Chromecast e altoparlanti di rete non possono ancora riprodurre questa libreria da questo dispositivo.",
+				"outputCastingUseAirPlay": "Usa AirPlay per riprodurlo su un altoparlante o una TV.",
 				"sleepTimerMinutes_one": "{{count}} minuto",
 				"sleepTimerMinutes_other": "{{count}} minuti"
 			},
@@ -2613,7 +2655,26 @@
 				"installing": "Aprire il programma di installazione…",
 				"errorDescription": "Non è stato possibile scaricare l'aggiornamento. Verifica la connessione e riprova, oppure scaricalo dalla pagina delle versioni.",
 				"retry": "Riprova",
-				"openBrowser": "Apri nel browser"
+				"openBrowser": "Apri nel browser",
+				"notification": {
+					"title": "Wavio {{version}} è disponibile",
+					"body": "Tocca per vedere cosa c'è di nuovo e aggiornare",
+					"channelName": "Aggiornamenti app"
+				},
+				"notificationsPrompt": {
+					"title": "Hai voglia di nuove versioni?",
+					"description": "Wavio può inviare una notifica non appena una nuova versione è uscita, quindi non si perde mai una correzione o una nuova funzionalità. È possibile disattivare questo in qualsiasi momento in Impostazioni → Aggiornamenti.",
+					"enable": "Attiva",
+					"decline": "No grazie"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "Attiva",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {
@@ -2946,6 +3007,31 @@
 				"ssoActiveDescription": "Accederai a {{host}}. Nessuna password del server richiesta.",
 				"ssoActiveDescriptionGeneric": "Accederai tramite il provider di identità del server. Non è necessaria alcuna password del server.",
 				"ssoUsePassword": "Usa invece una password",
+				"apiKeyUse": "Usa invece una chiave API",
+				"apiKeyPlaceholder": "Inserisci chiave API",
+				"apiKeyTitle": "Chiave API",
+				"apiKeyDescription": "Accedi con una chiave API creata sul tuo server invece della password. Il server dice a Wavio quale account appartiene la chiave, e puoi revocarlo sul server in qualsiasi momento.",
+				"apiKeyNavidromeHowTo": "Serve Navidrome 0.65 o successivo. In Navidrome, apri i giocatori dal menu utente, crea un giocatore per Wavio e copia la sua chiave API prima di salvare: non è mostrato di nuovo.",
+				"apiKeyOpenSubsonicHowTo": "Il tuo server deve supportare le chiavi API OpenSubsonic. Controlla dove crearne una.",
+				"apiKeyLimitsTitle": "Non disponibile con una chiave API",
+				"apiKeyLimitsIntro": "Navidrome accetta solo chiavi API sulla sua API Subsonic. Queste funzionalità si basano sulla propria API, così Wavio le nasconde mentre sei entrato con una chiave:",
+				"apiKeyLimits": {
+					"smartPlaylists": "Playlist intelligenti: crearle e modificare le loro regole",
+					"mostPlayedTracks": "Tracce più riprodotte su Home",
+					"songListSorting": "Ordinare l'elenco completo delle canzoni",
+					"albumListOrder": "Invertire l'ordine delle liste degli album, ad esempio i più vecchi aggiunti prima",
+					"shareTranscoding": "Condividi le opzioni di link: permettere alle persone di scaricare i file, o convertire la musica in un altro formato",
+					"serverScrobbleLinkStatus": "Controllando se Navidrome invia già le tue riproduzioni a ListenBrainz, che ti avvisa sui duplicati scrobbles",
+					"serverLastFmLinkStatus": "Controllando se Navidrome scrobbling già le tue riproduzioni su Last.fm, che ti avvisa sui duplicati scrobbles",
+					"libraryGenres": "Le liste di genere limitate alle librerie selezionate: ogni genere è invece elencato"
+				},
+				"apiKeyPlayerSettings": "La chiave appartiene a un giocatore Navidrome, in modo che le impostazioni di transcodifica, bitrate e scrobbling del giocatore si applicano a tutto ciò che si gioca con esso. Accedi con la tua password per mantenere ogni funzionalità.",
+				"apiKeyUsePassword": "Usa invece una password",
+				"apiKeyUnsupported": "Questo server non accetta chiavi API. Navidrome le supporta dalla versione 0. 5; su altri server, controlla il supporto per le chiavi API OpenSubsonic o accedi con la password.",
+				"apiKeyUsernameUnknown": "Il server ha accettato la chiave API, ma non ha detto a quale account appartiene. Accedi invece con la password.",
+				"apiKeyRequired": "Questo server non accetta le password dalle app. Crea una chiave API nelle sue impostazioni e accedi con essa.",
+				"apiKeyServerHelp": "Come ottenere una chiave API su questo server",
+				"apiKeyPastedAsPassword": "Sembra una chiave API, non una password. Wavio è passato a chiave API sign-in: tocca Login per usarla.",
 				"oidcToggle": "Single sign-on (OpenID Connect)",
 				"oidcToggleHelp": "Accedi tramite il provider di identità davanti al tuo server invece che con una password. Attivato automaticamente quando il server lo pubblicizza.",
 				"oidcIssuerPlaceholder": "URL dell'emittente (trovato automaticamente quando vuoto)",

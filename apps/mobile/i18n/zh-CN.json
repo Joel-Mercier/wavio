@@ -22,7 +22,8 @@
 				"becauseYouListened": "因为你听了 {{artist}}",
 				"becauseYouListenedFallback": "为您推荐",
 				"yourPlaylists": "歌单",
-				"starred": "收藏",
+				"starredAlbums": "您最喜欢的专辑",
+				"starredSongs": "您最喜欢的歌曲",
 				"songsByGenre": "{{genre}} 歌曲",
 				"albumsByGenre": "{{genre}} 专辑",
 				"albumsByDecade": "{{decade}}年代专辑",
@@ -31,6 +32,7 @@
 				"podcasts": "播客",
 				"internetRadioStations": "网络电台",
 				"playErrorMessage": "开始播放时发生错误",
+				"shuffleLibrary": "随机媒体库",
 				"customize": {
 					"music": {
 						"title": "打造专属家居",
@@ -62,6 +64,7 @@
 					"frequent": "最常播放",
 					"random": "随机播放",
 					"leastPlayed": "尝试新功能",
+					"starred": "最喜欢的专辑",
 					"nowPlaying": "正在听"
 				}
 			},
@@ -1634,6 +1637,9 @@
 					"title": "更新",
 					"autoCheckLabel": "自动检查更新",
 					"autoCheckDescription": "启动时检查是否有新版本，如有新版本将通知您",
+					"notifyLabel": "通知我新版本",
+					"notifyDescription": "Wavio新版本发布后立即获得通知，即使应用程序已关闭",
+					"notifyPermissionDenied": "Wavio通知被关闭。允许他们在手机设置中听到新版本的消息。",
 					"checkNowLabel": "检查是否有更新",
 					"checkNowDescription": "现在就查找更新版本吧",
 					"checkNowAction": "检查",
@@ -1752,8 +1758,10 @@
 					"homeSectionsResetOrder": "重置订单",
 					"pinFavoritesShortcutLabel": "固定“收藏”快捷方式",
 					"pinFavoritesShortcutDescription": "将“收藏夹”置于主页快捷方式的首位。关闭此功能后，其移动方式与其他快捷方式相同",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "在主屏幕上显示播放您整个知识库的快捷方式",
 					"homeShortcutsCountLabel": "快捷方式的数量",
-					"homeShortcutsCountDescription": "在主屏幕上显示多少个最近播放的剧目作为快捷方式",
+					"homeShortcutsCountDescription": "主屏幕显示多少个快捷键，随机媒体库快捷方式包含",
 					"homeSections": {
 						"recentPlays": "快捷方式",
 						"moreFromArtist": "来自某位艺术家的更多内容",
@@ -1785,6 +1793,15 @@
 						"addToPlaylist": "加入歌单"
 					},
 					"homeSectionsCount_other": "{{count}} 显示"
+				},
+				"featureSettings": {
+					"title": "功能",
+					"podcastsLabel": "播客",
+					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"internetRadioLabel": "网络电台",
+					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"audiobooksLabel": "音频书",
+					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
 				},
 				"libraryDisplaySettings": {
 					"title": "音乐库",
@@ -1854,6 +1871,21 @@
 						"favorite": "收藏",
 						"shuffle": "随机播放",
 						"repeat": "重复"
+					},
+					"floatingPlayerControlsLabel": "最小播放器按钮",
+					"floatingPlayerControlsDescription": "选择在小玩家播放/暂停之前显示的两个按钮。 当按钮不适用于播放什么时隐藏：无线电台只保留播客， 播客和音频图书隐藏随机播放和重复，音频图书隐藏收藏。 播客和音频书籍回溯15秒并转发30秒，就像整个播放器一样。",
+					"floatingPlayerAction1Label": "第一个按钮",
+					"floatingPlayerAction2Label": "第二个按钮",
+					"floatingPlayerActions": {
+						"none": "无",
+						"cast": "过去的",
+						"favorite": "收藏",
+						"shuffle": "随机播放",
+						"repeat": "重复",
+						"skipPrevious": "上一个",
+						"skipNext": "下一个",
+						"seekBackward": "返回 10 秒前",
+						"seekForward": "快进 10 秒"
 					},
 					"waveformSeekbarLabel": "波形寻址条",
 					"waveformSeekbarDescription": "显示歌曲的波形，而非普通的进度条。每个波形会在歌曲开始后几秒钟内分析一次，之后会重复使用。流媒体歌曲会为此额外下载一份低质量副本，因此会消耗更多数据——但绝不会通过蜂窝网络下载。播客、广播以及时长超过15分钟的歌曲将跳过此步骤。",
@@ -2349,9 +2381,12 @@
 					"sourceUnavailable": "无法播放该音轨——无法访问该文件。请检查您的服务器是否已开启，并且是否处于同一网络中。",
 					"formatUnsupported": "该设备无法播放“{{track}} ”格式的音频。",
 					"remoteTrackRefused": "{{name}} 无法播放“{{track}}”。请选择另一首歌曲，或在此设备上播放。",
+					"remoteTailnetUnreachable": "{{name}} can't reach your server's Tailscale address. In the server settings, set its local network address as the server URL and the Tailscale one as the fallback server URL.",
+					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
 					"remoteLost": "已与 {{name}}失去联系。该设备已恢复播放功能。",
 					"allTracksHidden": "这里的每一首歌都是隐藏的，或者是您选择不播放的艺术家。",
-					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。"
+					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。",
+					"shuffleLibraryFailed": "无法随机播放您的库。请检查您的连接，或下载一些音乐使其脱机运行。"
 				},
 				"original": "原始",
 				"playingFrom": {
@@ -2367,6 +2402,7 @@
 					"audiomuse": "正在播放来自 AudioMuse-AI 的内容",
 					"listenbrainz": "正在播放来自 ListenBrainz 的音乐",
 					"mix": "从混音中播放",
+					"shuffleLibrary": "正在从您的知识库播放",
 					"albumList": "从专辑中播放",
 					"playlistList": "从播放列表中播放"
 				},
@@ -2421,6 +2457,8 @@
 				"playbackSpeedNormal": "正常",
 				"seekBackward": "返回 {{seconds}} 秒",
 				"seekForward": "快进 {{seconds}} 秒",
+				"skipPrevious": "上一个",
+				"skipNext": "下一个",
 				"jukebox": "点唱机",
 				"jukeboxOn": "开启",
 				"jukeboxOff": "关闭",
@@ -2449,6 +2487,10 @@
 				"outputAddRooms": "还可以继续玩",
 				"outputGroupVolume": "组交易量",
 				"outputGroupErrorMessage": "无法更改 {{name}} 上的组。",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "在您的网络上的演讲者和 TV",
+				"outputCastingUnavailable": "Chromecast和网络扬声器尚无法在此设备上播放此库。",
+				"outputCastingUseAirPlay": "使用 AirPlay 在扬声器或电视上播放。",
 				"sleepTimerMinutes_other": "{{count}}分钟"
 			},
 			"shares": {
@@ -2540,7 +2582,26 @@
 				"installing": "打开安装程序…",
 				"errorDescription": "无法下载该更新。请检查您的网络连接并重试，或者从发布页面下载。",
 				"retry": "重试",
-				"openBrowser": "在浏览器中打开"
+				"openBrowser": "在浏览器中打开",
+				"notification": {
+					"title": "Wavio {{version}} is available",
+					"body": "点击查看新内容和更新",
+					"channelName": "应用更新"
+				},
+				"notificationsPrompt": {
+					"title": "听到新版本吗？",
+					"description": "Wavio 可以在新版本关闭后立即向您发送通知，所以您永远不会错过修复或新功能。 您可以随时在“设置 -> 更新”中关闭此功能。",
+					"enable": "打开",
+					"decline": "不要谢谢。"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts are turned off",
+				"internetRadio": "Internet radio is turned off",
+				"audiobooks": "Audiobooks are turned off",
+				"description": "You can turn this back on here or in Settings > Appearance.",
+				"turnOn": "打开",
+				"goBack": "Go back"
 			},
 			"shared": {
 				"sort": {
@@ -2852,6 +2913,31 @@
 				"ssoActiveDescription": "You'll sign in at {{host}}. No server password needed.",
 				"ssoActiveDescriptionGeneric": "您将通过服务器的身份提供商登录。无需服务器密码。",
 				"ssoUsePassword": "改用密码",
+				"apiKeyUse": "使用 API 密钥",
+				"apiKeyPlaceholder": "输入 API 密钥",
+				"apiKeyTitle": "API密钥",
+				"apiKeyDescription": "使用服务器上创建的 API 密钥而不是密码登录。 服务器告诉Wavio 密钥属于哪个账户，您可以随时在服务器上撤销。",
+				"apiKeyNavidromeHowTo": "需要 Navidrome 0.65 或更高版本。 在 Navidrome 中，从您的用户菜单打开玩家。创建一个Wavio玩家并在保存前复制它的 API 密钥：它不再显示。",
+				"apiKeyOpenSubsonicHowTo": "您的服务器需要支持 OpenSubsonic API 密钥。请检查其文档在哪里创建一个。",
+				"apiKeyLimitsTitle": "API密钥不可用",
+				"apiKeyLimitsIntro": "Navidrome只接受其子声纳API上的 API 密钥。 这些功能依赖于它自己的 API，所以Wavio在你使用密钥登录时隐藏它们：",
+				"apiKeyLimits": {
+					"smartPlaylists": "智能播放列表：创建并编辑其规则",
+					"mostPlayedTracks": "主屏幕上播放次数最多的曲目",
+					"songListSorting": "排序歌曲的完整列表",
+					"albumListOrder": "重置相册列表的顺序，例如先添加最老的列表",
+					"shareTranscoding": "共享链接选项：让人们下载文件，或者将音乐转换为另一种格式",
+					"serverScrobbleLinkStatus": "检查Navidrome是否已经将您的播放发送到ListenBrainz, 后者警告您重复的播放记录",
+					"serverLastFmLinkStatus": "检查Navidrome是否已经将您的播放记录到 Last.fm, 后者警告您重复的播放记录",
+					"libraryGenres": "流派列表仅限您选择的库：每个流派都会被列出。"
+				},
+				"apiKeyPlayerSettings": "该密钥属于一个 Navidrome 玩家，因此玩家的转码、比特率和滚动设置适用于您与它一起玩的一切。 使用您的密码登录以保持所有功能。",
+				"apiKeyUsePassword": "改用密码",
+				"apiKeyUnsupported": "此服务器不接受 API 密钥。Navidrome 从 0 版本支持它们。 5; 在其他服务器上，检查OpenSubsonic API 密钥支持，或使用您的密码登录。",
+				"apiKeyUsernameUnknown": "服务器接受了API密钥，但没有说它属于哪个帐户。请用您的密码登录。",
+				"apiKeyRequired": "此服务器不接受应用程序的密码。在其设置中创建 API 密钥并使用它登录。",
+				"apiKeyServerHelp": "如何在此服务器上获取 API 密钥",
+				"apiKeyPastedAsPassword": "这看起来像一个 API 密钥，而不是密码：Wavio 已切换到 API 密钥：点击登录来使用它。",
 				"oidcToggle": "单点登录 (OpenID 连接)",
 				"oidcToggleHelp": "通过您的服务器前面的身份提供者而不是密码登录。当服务器发布密码时自动启用。",
 				"oidcIssuerPlaceholder": "发行商URL (空时自动找到)",
