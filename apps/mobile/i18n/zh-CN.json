@@ -1158,14 +1158,17 @@
 							"enabledLabel": "将我的播放记录同步到Scrobble",
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
-							"nowPlayingDescription": "在歌曲播放时，更新您 ListenBrainz 个人资料中的“正在播放”条目。"
+							"nowPlayingDescription": "在歌曲播放时，更新您 ListenBrainz 个人资料中的“正在播放”条目。",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "等待发送",
 							"pendingDescriptionEmpty": "您玩过的所有游戏都已发送。",
 							"syncAction": "立即发送",
 							"syncingAction": "发送…",
-							"pendingDescription_other": "{{count}} 这些播放记录尚未同步到 ListenBrainz。"
+							"pendingDescription_other": "{{count}} 这些播放记录尚未同步到 ListenBrainz。",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "您的收听",
@@ -1246,7 +1249,9 @@
 							"enabledLabel": "将我的播放记录同步到Scrobble",
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
-							"nowPlayingDescription": "在歌曲播放时，更新您 Last.fm 个人资料中的“正在记录”条目。"
+							"nowPlayingDescription": "在歌曲播放时，更新您 Last.fm 个人资料中的“正在记录”条目。",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "喜欢的歌曲",
@@ -1300,7 +1305,8 @@
 							"pendingDescriptionEmpty": "您玩过的所有游戏都已发送。",
 							"syncAction": "立即发送",
 							"syncingAction": "发送…",
-							"pendingDescription_other": "{{count}} 这些歌曲尚未在Last.fm上架。"
+							"pendingDescription_other": "{{count}} 这些歌曲尚未在Last.fm上架。",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
