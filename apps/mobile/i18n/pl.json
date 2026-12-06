@@ -1215,7 +1215,9 @@
 							"enabledLabel": "Scrobbluj moje gry",
 							"enabledDescription": "Po wysłuchaniu połowy toru lub czterech minut, w zależności od tego, co nastąpi wcześniej. Gry wykonane offline są wysyłane następnym razem, gdy masz połączenie.",
 							"nowPlayingLabel": "Pokaż co gram",
-							"nowPlayingDescription": "Aktualizuje wpis \"odtwarzać\" w twoim profilu ListenBrainz, gdy odtwarzany jest utwór."
+							"nowPlayingDescription": "Aktualizuje wpis \"odtwarzać\" w twoim profilu ListenBrainz, gdy odtwarzany jest utwór.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "Oczekiwanie na wysłanie",
@@ -1225,7 +1227,11 @@
 							"pendingDescription_one": "Gra {{count}} nie dotarła jeszcze do nasłuchiwania.",
 							"pendingDescription_few": "{{count}} gra jeszcze nie dotarła do ListenBrainza.",
 							"pendingDescription_many": "{{count}} gra jeszcze nie dotarła do ListenBrainza.",
-							"pendingDescription_other": "{{count}} gra jeszcze nie dotarła do ListenBrainza."
+							"pendingDescription_other": "{{count}} gra jeszcze nie dotarła do ListenBrainza.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "Twoje słuchanie",
@@ -1327,7 +1333,9 @@
 							"enabledLabel": "Scrobbluj moje gry",
 							"enabledDescription": "Po wysłuchaniu połowy toru lub czterech minut, w zależności od tego, co nastąpi wcześniej. Gry wykonane offline są wysyłane następnym razem, gdy masz połączenie.",
 							"nowPlayingLabel": "Pokaż co gram",
-							"nowPlayingDescription": "Aktualizuje wpis \"scrobbling teraz\" na twoim profilu Last.fm, gdy odtwarzany jest utwór."
+							"nowPlayingDescription": "Aktualizuje wpis \"scrobbling teraz\" na twoim profilu Last.fm, gdy odtwarzany jest utwór.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Ulubione utwory",
@@ -1408,7 +1416,11 @@
 							"pendingDescription_one": "Gra {{count}} nie osiągnęła jeszcze Last.fm.",
 							"pendingDescription_few": "{{count}} odtwarzaczy jeszcze nie dotarł do Last.fm.",
 							"pendingDescription_many": "{{count}} odtwarzaczy jeszcze nie dotarł do Last.fm.",
-							"pendingDescription_other": "{{count}} odtwarzaczy jeszcze nie dotarł do Last.fm."
+							"pendingDescription_other": "{{count}} odtwarzaczy jeszcze nie dotarł do Last.fm.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
