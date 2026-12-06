@@ -1177,7 +1177,9 @@
 							"enabledLabel": "Registrar minhas músicas reproduzidas",
 							"enabledDescription": "Uma faixa é enviada assim que você ouvir metade dela ou quatro minutos, o que ocorrer primeiro. As reproduções feitas offline são enviadas na próxima vez que você tiver conexão.",
 							"nowPlayingLabel": "Mostrar o que estou jogando",
-							"nowPlayingDescription": "Atualiza a entrada “reproduzindo agora” no seu perfil do ListenBrainz enquanto uma faixa está sendo reproduzida."
+							"nowPlayingDescription": "Atualiza a entrada “reproduzindo agora” no seu perfil do ListenBrainz enquanto uma faixa está sendo reproduzida.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "Aguardando envio",
@@ -1185,7 +1187,9 @@
 							"syncAction": "Enviar agora",
 							"syncingAction": "Enviando…",
 							"pendingDescription_one": "{{count}} A música ainda não foi adicionada ao ListenBrainz.",
-							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao ListenBrainz."
+							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao ListenBrainz.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "Sua escuta",
@@ -1273,7 +1277,9 @@
 							"enabledLabel": "Registrar minhas músicas reproduzidas",
 							"enabledDescription": "Uma faixa é enviada assim que você ouvir metade dela ou quatro minutos, o que ocorrer primeiro. As reproduções feitas offline são enviadas na próxima vez que você tiver conexão.",
 							"nowPlayingLabel": "Mostrar o que estou jogando",
-							"nowPlayingDescription": "Atualiza a entrada “scrobbling agora” no seu perfil do Last.fm enquanto uma faixa está sendo reproduzida."
+							"nowPlayingDescription": "Atualiza a entrada “scrobbling agora” no seu perfil do Last.fm enquanto uma faixa está sendo reproduzida.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Músicas favoritas",
@@ -1336,7 +1342,9 @@
 							"syncAction": "Enviar agora",
 							"syncingAction": "Enviando…",
 							"pendingDescription_one": "{{count}} A música ainda não foi adicionada ao Last.fm.",
-							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao Last.fm."
+							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao Last.fm.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
