@@ -1177,7 +1177,9 @@
 							"enabledLabel": "Meine Wiedergaben scrobbeln",
 							"enabledDescription": "Ein Titel wird übermittelt, sobald Sie die Hälfte davon gehört haben oder vier Minuten verstrichen sind – je nachdem, was zuerst eintritt. Offline abgespielte Titel werden übermittelt, sobald Sie wieder eine Verbindung haben.",
 							"nowPlayingLabel": "Zeige, was ich gerade spiele",
-							"nowPlayingDescription": "Aktualisiert den Eintrag „Wird gerade abgespielt“ in deinem ListenBrainz-Profil, während ein Titel abgespielt wird."
+							"nowPlayingDescription": "Aktualisiert den Eintrag „Wird gerade abgespielt“ in deinem ListenBrainz-Profil, während ein Titel abgespielt wird.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "Wartet auf den Versand",
@@ -1185,7 +1187,9 @@
 							"syncAction": "Jetzt senden",
 							"syncingAction": "… versenden",
 							"pendingDescription_one": "{{count}} Der Titel ist bei ListenBrainz noch nicht verfügbar.",
-							"pendingDescription_other": "{{count}} Die Titel sind noch nicht bei ListenBrainz verfügbar."
+							"pendingDescription_other": "{{count}} Die Titel sind noch nicht bei ListenBrainz verfügbar.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "Ihr Hörerlebnis",
@@ -1273,7 +1277,9 @@
 							"enabledLabel": "Meine Wiedergaben scrobbeln",
 							"enabledDescription": "Ein Titel wird übermittelt, sobald Sie die Hälfte davon gehört haben oder vier Minuten verstrichen sind – je nachdem, was zuerst eintritt. Offline abgespielte Titel werden übermittelt, sobald Sie wieder eine Verbindung haben.",
 							"nowPlayingLabel": "Zeige, was ich gerade spiele",
-							"nowPlayingDescription": "Aktualisiert den Eintrag „Scrobbeln gerade“ in deinem Last.fm-Profil, während ein Titel abgespielt wird."
+							"nowPlayingDescription": "Aktualisiert den Eintrag „Scrobbeln gerade“ in deinem Last.fm-Profil, während ein Titel abgespielt wird.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Lieblingssongs",
@@ -1336,7 +1342,9 @@
 							"syncAction": "Jetzt senden",
 							"syncingAction": "… versenden",
 							"pendingDescription_one": "{{count}} Der Titel ist noch nicht bei Last.fm verfügbar.",
-							"pendingDescription_other": "{{count}} Die Wiedergaben sind noch nicht bei Last.fm eingegangen."
+							"pendingDescription_other": "{{count}} Die Wiedergaben sind noch nicht bei Last.fm eingegangen.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
