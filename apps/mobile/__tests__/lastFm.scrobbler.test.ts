@@ -31,14 +31,23 @@ jest.mock("@/stores/auth", () => ({
 // music server is unreachable.
 let mockDeviceOnline = true;
 let onlineListener: (() => void) | null = null;
+let mockConnectionType = "wifi";
+let typeListener: ((type: string) => void) | null = null;
 
 jest.mock("@/services/network", () => ({
   getIsOnline: () => mockDeviceOnline,
   getIsEffectivelyOnline: () => true,
+  getConnectionType: () => mockConnectionType,
   subscribeIsOnline: (cb: () => void) => {
     onlineListener = cb;
     return () => {
       onlineListener = null;
+    };
+  },
+  subscribeConnectionType: (cb: (type: string) => void) => {
+    typeListener = cb;
+    return () => {
+      typeListener = null;
     };
   },
 }));
@@ -130,6 +139,8 @@ const flush = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockDeviceOnline = true;
+  mockConnectionType = "wifi";
+  typeListener = null;
   mockSubmit.mockResolvedValue(OK);
   mockNowPlaying.mockResolvedValue(undefined);
   mockLove.mockResolvedValue(undefined);
@@ -527,5 +538,62 @@ describe("drain gating", () => {
     await drainLastFmQueue();
     await flush();
     expect(mockSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("wifi only", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    connect({ submitOnWifiOnly: true });
+    mockConnectionType = "cellular";
+  });
+
+  afterEach(() => {
+    stopLastFmScrobbler();
+    jest.useRealTimers();
+  });
+
+  it("holds scrobbles and loves on cellular without backing off", async () => {
+    enqueueScrobble(track(), Date.now());
+    enqueueLove("Artist", "Song", true);
+    await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+
+    expect(mockSubmit).not.toHaveBeenCalled();
+    expect(mockLove).not.toHaveBeenCalled();
+    expect(useLastFmBase.getState().queue).toHaveLength(1);
+    expect(useLastFmBase.getState().loveQueue).toHaveLength(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("drains both queues on arriving on wifi", async () => {
+    enqueueScrobble(track(), Date.now());
+    enqueueLove("Artist", "Song", true);
+    initLastFmScrobbler();
+    await flush();
+    expect(mockSubmit).not.toHaveBeenCalled();
+
+    mockConnectionType = "wifi";
+    typeListener?.("wifi");
+    await flush();
+
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    expect(mockLove).toHaveBeenCalledTimes(1);
+    expect(useLastFmBase.getState().queue).toHaveLength(0);
+    expect(useLastFmBase.getState().loveQueue).toHaveLength(0);
+  });
+
+  it("lets a manual sync send over cellular", async () => {
+    enqueueScrobble(track(), Date.now());
+    await drainLastFmQueue({ ignoreWifiOnly: true });
+    await flush();
+
+    expect(mockSubmit).toHaveBeenCalledTimes(1);
+    expect(useLastFmBase.getState().queue).toHaveLength(0);
+  });
+
+  it("skips now playing on cellular", async () => {
+    submitNowPlaying(track());
+    await flush();
+    expect(mockNowPlaying).not.toHaveBeenCalled();
   });
 });

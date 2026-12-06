@@ -32,14 +32,23 @@ jest.mock("@/stores/auth", () => ({
 let mockDeviceOnline = true;
 let mockEffectiveOnline = true;
 let onlineListener: (() => void) | null = null;
+let mockConnectionType = "wifi";
+let typeListener: ((type: string) => void) | null = null;
 
 jest.mock("@/services/network", () => ({
   getIsOnline: () => mockDeviceOnline,
   getIsEffectivelyOnline: () => mockEffectiveOnline,
+  getConnectionType: () => mockConnectionType,
   subscribeIsOnline: (cb: () => void) => {
     onlineListener = cb;
     return () => {
       onlineListener = null;
+    };
+  },
+  subscribeConnectionType: (cb: (type: string) => void) => {
+    typeListener = cb;
+    return () => {
+      typeListener = null;
     };
   },
 }));
@@ -119,12 +128,15 @@ beforeEach(() => {
   mockDeviceOnline = true;
   mockEffectiveOnline = true;
   onlineListener = null;
+  mockConnectionType = "wifi";
+  typeListener = null;
   stopListenBrainzScrobbler();
   useListenBrainzBase.setState({
     token: "lb-token",
     userName: "joel",
     scrobblingEnabled: true,
     submitNowPlaying: true,
+    submitOnWifiOnly: false,
     queue: [],
   });
   submitListensMock.mockResolvedValue(undefined);
@@ -389,5 +401,117 @@ describe("now playing", () => {
     useListenBrainzBase.setState({ submitNowPlaying: false });
     submitNowPlaying(track());
     expect(postNowPlayingMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("wifi only", () => {
+  beforeEach(() => {
+    useListenBrainzBase.setState({ submitOnWifiOnly: true });
+    mockConnectionType = "cellular";
+  });
+
+  it("holds plays on cellular without backing off", async () => {
+    enqueueListen(track(), 1_700_000_000_000);
+    await jest.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
+
+    expect(submitListensMock).not.toHaveBeenCalled();
+    expect(queue()).toHaveLength(1);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it("sends on cellular when the setting is off", async () => {
+    useListenBrainzBase.setState({ submitOnWifiOnly: false });
+    enqueueListen(track(), 1_700_000_000_000);
+    await drain();
+
+    expect(submitListensMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("drains on arriving on wifi without going offline", async () => {
+    enqueueListen(track(), 1_700_000_000_000);
+    initListenBrainzScrobbler();
+    expect(submitListensMock).not.toHaveBeenCalled();
+
+    mockConnectionType = "wifi";
+    typeListener?.("wifi");
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(submitListensMock).toHaveBeenCalledTimes(1);
+    expect(queue()).toHaveLength(0);
+  });
+
+  it("is released by ethernet but not by a vpn", async () => {
+    enqueueListen(track(), 1_700_000_000_000);
+    initListenBrainzScrobbler();
+    mockConnectionType = "vpn";
+    typeListener?.("vpn");
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(submitListensMock).not.toHaveBeenCalled();
+
+    mockConnectionType = "ethernet";
+    typeListener?.("ethernet");
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(submitListensMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the backoff alone on arriving on wifi when the setting is off", async () => {
+    useListenBrainzBase.setState({ submitOnWifiOnly: false });
+    submitListensMock.mockRejectedValue(httpError(500));
+    enqueueListen(track(), 1_700_000_000_000);
+    initListenBrainzScrobbler();
+    await jest.advanceTimersByTimeAsync(0);
+    const attempts = submitListensMock.mock.calls.length;
+
+    mockConnectionType = "wifi";
+    typeListener?.("wifi");
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(submitListensMock).toHaveBeenCalledTimes(attempts);
+  });
+
+  it("settles a manual sync only once its own pass has run", async () => {
+    mockConnectionType = "wifi";
+    let release: () => void = () => {};
+    submitListensMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    enqueueListen(track(), 1_700_000_000_000);
+    await jest.advanceTimersByTimeAsync(0);
+    mockConnectionType = "cellular";
+    enqueueListen(track({ id: "t2" }), 1_700_000_100_000);
+
+    let settled = false;
+    const manual = drainListenQueue({ ignoreWifiOnly: true }).then(() => {
+      settled = true;
+    });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+
+    release();
+    await manual;
+    expect(submitListensMock).toHaveBeenCalledTimes(2);
+    expect(queue()).toHaveLength(0);
+  });
+
+  it("lets a manual sync send over cellular", async () => {
+    enqueueListen(track(), 1_700_000_000_000);
+    const promise = drainListenQueue({ ignoreWifiOnly: true });
+    await jest.advanceTimersByTimeAsync(10_000);
+    await promise;
+
+    expect(submitListensMock).toHaveBeenCalledTimes(1);
+    expect(queue()).toHaveLength(0);
+  });
+
+  it("skips now playing on cellular", () => {
+    submitNowPlaying(track());
+    expect(postNowPlayingMock).not.toHaveBeenCalled();
+
+    mockConnectionType = "wifi";
+    submitNowPlaying(track());
+    expect(postNowPlayingMock).toHaveBeenCalledTimes(1);
   });
 });

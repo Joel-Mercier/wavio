@@ -11,6 +11,7 @@ import {
 import useApp from "@/stores/app";
 import useLibrarySync from "@/stores/librarySync";
 import useOffline from "@/stores/offline";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 
 export type LibrarySyncUiStatus =
   | "off"
@@ -61,7 +62,7 @@ export function useLibrarySyncStatus() {
     status = "cachingArtwork";
   } else if (!isOnline) {
     status = "pausedOffline";
-  } else if (downloadsWifiOnly && connectionType !== "wifi") {
+  } else if (downloadsWifiOnly && !isUnmeteredConnection(connectionType)) {
     status = "pausedWifi";
   } else if (lastError === "diskFull") {
     status = "pausedDisk";

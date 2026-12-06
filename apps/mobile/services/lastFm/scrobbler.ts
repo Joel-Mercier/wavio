@@ -28,6 +28,11 @@ import {
 import type { LastFmParams } from "@/services/lastFm/signature";
 import { getIsOnline, subscribeIsOnline } from "@/services/network";
 import {
+  canSubmitScrobbles,
+  isHeldForWifi,
+  subscribeUnmeteredArrival,
+} from "@/services/scrobbling/network";
+import {
   isLastFmConnected,
   isLastFmScrobblingEnabled,
   type QueuedLove,
@@ -58,9 +63,10 @@ const BACKOFF_STEPS_MS = [30_000, 60_000, 120_000, 300_000, 900_000, 1_800_000];
 
 let started = false;
 let unsubscribeOnline: (() => void) | null = null;
+let unsubscribeWifi: (() => void) | null = null;
 let lastOnline = false;
-let draining = false;
 let drainRequested = false;
+let forcedDrainRequested = false;
 let generation = 0;
 let backoffTimer: BackgroundTimer | null = null;
 let backoffLevel = 0;
@@ -105,8 +111,9 @@ export function enqueueScrobble(track: QueueTrack, startedAt: number): void {
  */
 export function submitNowPlaying(track: QueueTrack): void {
   if (!isLastFmScrobblingEnabled()) return;
-  if (!useLastFmBase.getState().submitNowPlaying) return;
-  if (!getIsOnline()) return;
+  const { submitNowPlaying, submitOnWifiOnly } = useLastFmBase.getState();
+  if (!submitNowPlaying) return;
+  if (!canSubmitScrobbles(submitOnWifiOnly)) return;
   const queued = toQueuedScrobble(track, 0);
   if (!queued) return;
   void updateNowPlaying(toNowPlayingParams(queued)).catch((error) => {
@@ -224,8 +231,11 @@ async function submitScrobbleBatch(batch: QueuedScrobble[]): Promise<void> {
   }
 }
 
-async function drainScrobbles(gen: number): Promise<boolean> {
-  while (getIsOnline()) {
+async function drainScrobbles(
+  gen: number,
+  holdForWifi: boolean,
+): Promise<boolean> {
+  while (canSubmitScrobbles(holdForWifi)) {
     if (gen !== generation) return false;
     // Cached scrobbles must reach Last.fm before newer ones, so the queue is
     // always drained from the front.
@@ -258,9 +268,9 @@ async function drainScrobbles(gen: number): Promise<boolean> {
   return false;
 }
 
-async function drainLoves(gen: number): Promise<boolean> {
+async function drainLoves(gen: number, holdForWifi: boolean): Promise<boolean> {
   let accepted = false;
-  while (getIsOnline()) {
+  while (canSubmitScrobbles(holdForWifi)) {
     if (gen !== generation) return false;
     // track.love has no batch form, so these go one at a time.
     const next: QueuedLove | undefined = useLastFmBase.getState().loveQueue[0];
@@ -294,11 +304,45 @@ async function drainLoves(gen: number): Promise<boolean> {
   return false;
 }
 
-export async function drainLastFmQueue(): Promise<void> {
-  if (draining) {
+const holdsForWifi = (ignoreWifiOnly: boolean) =>
+  !ignoreWifiOnly && useLastFmBase.getState().submitOnWifiOnly;
+
+let activeDrain: Promise<void> | null = null;
+
+export function drainLastFmQueue({
+  ignoreWifiOnly = false,
+}: {
+  ignoreWifiOnly?: boolean;
+} = {}): Promise<void> {
+  if (activeDrain) {
     drainRequested = true;
-    return;
+    if (ignoreWifiOnly) forcedDrainRequested = true;
+    return activeDrain;
   }
+  activeDrain = runDrains(ignoreWifiOnly);
+  return activeDrain;
+}
+
+// A drain requested mid-flight re-runs before the caller's promise settles, and
+// regardless of the generation: it is usually the incoming scope's init() after
+// a server switch (which bumps the generation), and dropping it would leave
+// that scope's plays waiting for the next one.
+async function runDrains(ignoreWifiOnly: boolean): Promise<void> {
+  let next = ignoreWifiOnly;
+  try {
+    for (;;) {
+      await drainPass(next);
+      if (!drainRequested) return;
+      next = forcedDrainRequested;
+      drainRequested = false;
+      forcedDrainRequested = false;
+    }
+  } finally {
+    activeDrain = null;
+  }
+}
+
+async function drainPass(ignoreWifiOnly: boolean): Promise<void> {
   // Gated on the connection alone, not on the scrobbling toggle: plays already
   // in the queue were earned while it was on, and turning it off must stop new
   // ones being recorded (see enqueueScrobble), not strand the pending ones. A
@@ -306,31 +350,18 @@ export async function drainLastFmQueue(): Promise<void> {
   // in again — so hold rather than burn attempts.
   if (!isLastFmConnected()) return;
   if (useLastFmBase.getState().sessionInvalid) return;
-  draining = true;
   const gen = generation;
   clearBackoffTimer();
-  try {
-    // Keyed off *device* connectivity, not getIsEffectivelyOnline(): that also
-    // requires the user's music server to answer, and Last.fm has nothing to do
-    // with it. A local library has no server at all, and a Navidrome that is
-    // down must not hold plays hostage.
-    const scrobblesDrained = await drainScrobbles(gen);
-    if (gen !== generation) return;
-    // Loves only after the scrobbles: a stuck love must not block playback
-    // history, which is the part a user notices missing.
-    if (scrobblesDrained) await drainLoves(gen);
-  } finally {
-    draining = false;
-  }
-  // Before the generation check: a drain requested mid-flight is usually the
-  // incoming scope's init() after a server switch (which bumps the generation),
-  // and dropping it would leave that scope's plays waiting for the next one.
-  if (drainRequested) {
-    drainRequested = false;
-    void drainLastFmQueue();
-    return;
-  }
+  const scrobblesDrained = await drainScrobbles(
+    gen,
+    holdsForWifi(ignoreWifiOnly),
+  );
   if (gen !== generation) return;
+  // Loves only after the scrobbles: a stuck love must not block playback
+  // history, which is the part a user notices missing.
+  if (scrobblesDrained) await drainLoves(gen, holdsForWifi(ignoreWifiOnly));
+  if (drainRequested || gen !== generation) return;
+  if (isHeldForWifi(holdsForWifi(false))) return;
   const { queue, loveQueue } = useLastFmBase.getState();
   if (queue.length > 0 || loveQueue.length > 0) scheduleBackoff();
 }
@@ -349,16 +380,22 @@ export function initLastFmScrobbler(): void {
     if (online && !lastOnline) void drainLastFmQueue();
     lastOnline = online;
   });
+  unsubscribeWifi = subscribeUnmeteredArrival(() => {
+    if (useLastFmBase.getState().submitOnWifiOnly) void drainLastFmQueue();
+  });
   if (lastOnline) void drainLastFmQueue();
 }
 
 export function stopLastFmScrobbler(): void {
   unsubscribeOnline?.();
   unsubscribeOnline = null;
+  unsubscribeWifi?.();
+  unsubscribeWifi = null;
   clearBackoffTimer();
   backoffLevel = 0;
   generation++;
   drainRequested = false;
+  forcedDrainRequested = false;
   started = false;
 }
 

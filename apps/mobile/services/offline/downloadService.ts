@@ -47,6 +47,7 @@ import useOffline, {
   type OfflineTrack,
   type QueuedTrack,
 } from "@/stores/offline";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { logError } from "@/utils/log";
 import type { Child } from "../openSubsonic/types";
 
@@ -246,12 +247,12 @@ export class OfflineDownloadService {
 
   private constructor() {
     subscribeConnectionType((type) => {
-      if (type === "wifi") this.resumeAfterFailures();
+      if (isUnmeteredConnection(type)) this.resumeAfterFailures();
     });
     // Connectivity alone isn't enough: a cellular→offline→cellular round trip
-    // never reports type "wifi", and a server that stops answering while the
-    // device stays online doesn't change the connection type at all. Both leave
-    // a queue that only the effective-online signal can restart.
+    // never reports an unmetered type, and a server that stops answering while
+    // the device stays online doesn't change the connection type at all. Both
+    // leave a queue that only the effective-online signal can restart.
     subscribeEffectiveOnline(() => {
       if (getIsEffectivelyOnline()) this.resumeAfterFailures();
     });
@@ -550,7 +551,7 @@ export class OfflineDownloadService {
     // by a drain kicked from executeDownload's finally.
     if (this.retryTimer) return;
 
-    if (downloadsWifiOnly && getConnectionType() !== "wifi") {
+    if (downloadsWifiOnly && !isUnmeteredConnection(getConnectionType())) {
       this.pauseQueued();
       return;
     }

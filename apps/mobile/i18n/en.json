@@ -1177,12 +1177,16 @@
 							"enabledLabel": "Scrobble my plays",
 							"enabledDescription": "A track is submitted once you've heard half of it, or four minutes, whichever comes first. Plays made offline are sent the next time you have a connection.",
 							"nowPlayingLabel": "Show what I'm playing",
-							"nowPlayingDescription": "Updates the “playing now” entry on your ListenBrainz profile while a track plays."
+							"nowPlayingDescription": "Updates the “playing now” entry on your ListenBrainz profile while a track plays.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "Waiting to be sent",
 							"pendingDescription_one": "{{count}} play hasn't reached ListenBrainz yet.",
 							"pendingDescription_other": "{{count}} plays haven't reached ListenBrainz yet.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
 							"pendingDescriptionEmpty": "Everything you've played has been sent.",
 							"syncAction": "Send now",
 							"syncingAction": "Sending…"
@@ -1273,7 +1277,9 @@
 							"enabledLabel": "Scrobble my plays",
 							"enabledDescription": "A track is submitted once you've heard half of it, or four minutes, whichever comes first. Plays made offline are sent the next time you have a connection.",
 							"nowPlayingLabel": "Show what I'm playing",
-							"nowPlayingDescription": "Updates the “scrobbling now” entry on your Last.fm profile while a track plays."
+							"nowPlayingDescription": "Updates the “scrobbling now” entry on your Last.fm profile while a track plays.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Loved tracks",
@@ -1334,6 +1340,8 @@
 							"pendingLabel": "Waiting to be sent",
 							"pendingDescription_one": "{{count}} play hasn't reached Last.fm yet.",
 							"pendingDescription_other": "{{count}} plays haven't reached Last.fm yet.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
 							"pendingDescriptionEmpty": "Everything you've played has been sent.",
 							"syncAction": "Send now",
 							"syncingAction": "Sending…"

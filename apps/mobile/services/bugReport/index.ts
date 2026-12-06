@@ -36,7 +36,9 @@ import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useCapabilityOverrides, {
   activeOverrides,
 } from "@/stores/capabilityOverrides";
+import { carAutoSettings } from "@/stores/carAuto";
 import { useCastBase } from "@/stores/cast";
+import { useHiddenTracksBase } from "@/stores/hiddenTracks";
 import useJukebox from "@/stores/jukebox";
 import useLastFm from "@/stores/lastFm";
 import { useLibrarySyncBase } from "@/stores/librarySync";
@@ -85,6 +87,12 @@ const ageOf = (timestamp: number | string | null | undefined) => {
     ? `${Math.round(hours)} h ago`
     : `${Math.round(hours / 24)} d ago`;
 };
+
+const enabledKeys = (flags: Record<string, boolean>) =>
+  Object.entries(flags)
+    .filter(([, on]) => on)
+    .map(([key]) => key)
+    .join(", ") || "none";
 
 const safely = (title: string, read: () => ReportSection): ReportSection => {
   try {
@@ -253,9 +261,31 @@ function networkSection(): ReportSection {
 }
 
 function settingsSection(): ReportSection {
+  const hidden = useHiddenTracksBase.getState();
   return {
     title: "Settings",
-    rows: describeAppSettings(useAppBase.getState()),
+    rows: [
+      ...describeAppSettings(useAppBase.getState()),
+      ["hidden songs", Object.keys(hidden.tracks).length],
+      ["blocked artists", Object.keys(hidden.artists).length],
+      ["allowed despite artist block", Object.keys(hidden.allowed).length],
+    ],
+  };
+}
+
+function carSection(): ReportSection {
+  const car = carAutoSettings();
+  return {
+    title: "Android Auto / CarPlay",
+    rows: [
+      ["tabs", car.tabs.join(", ") || "none"],
+      ["home rows", car.homeRows.join(", ") || "none"],
+      ["library entries", car.libraryEntries.join(", ") || "none"],
+      ["display styles", JSON.stringify(car.displayStyles)],
+      ["collection tap", car.collectionTap],
+      ["player buttons", enabledKeys(car.playerButtons)],
+      ["item actions", enabledKeys(car.itemActions)],
+    ],
   };
 }
 
@@ -332,8 +362,10 @@ function integrationsSection(): ReportSection {
       ["last.fm scrobbling", lastFm.scrobblingEnabled],
       ["last.fm now playing", lastFm.submitNowPlaying],
       ["last.fm sync loves", lastFm.syncLoves],
+      ["last.fm send only on wifi", lastFm.submitOnWifiOnly],
       ["last.fm server scrobbling", lastFm.serverIsScrobbling],
       ["last.fm queued scrobbles", lastFm.queue.length],
+      ["last.fm queued loves", lastFm.loveQueue.length],
       ["listenbrainz connected", !!listenBrainz.token],
       [
         "listenbrainz custom instance",
@@ -341,6 +373,7 @@ function integrationsSection(): ReportSection {
       ],
       ["listenbrainz scrobbling", listenBrainz.scrobblingEnabled],
       ["listenbrainz now playing", listenBrainz.submitNowPlaying],
+      ["listenbrainz send only on wifi", listenBrainz.submitOnWifiOnly],
       ["listenbrainz server scrobbling", listenBrainz.serverIsScrobbling],
       ["listenbrainz queued listens", listenBrainz.queue.length],
       ["audiomuse connected", audioMuse.isConnected],
@@ -427,6 +460,7 @@ export function buildBugReport(): string {
     safely("Indexed library", localLibrarySection),
     safely("Downloads & offline", offlineSection),
     safely("Integrations", integrationsSection),
+    safely("Android Auto / CarPlay", carSection),
     safely("Settings", settingsSection),
   ];
   let secrets: string[] = [];

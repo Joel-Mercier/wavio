@@ -49,6 +49,7 @@ import {
 import { useAuthBase } from "@/stores/auth";
 import useLibrarySync, { isIdMigrationFrozen } from "@/stores/librarySync";
 import useOffline, { type OfflineCollection } from "@/stores/offline";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { logError } from "@/utils/log";
 
 // Subsonic error code 10: "required parameter is missing" — what a
@@ -110,7 +111,7 @@ export class LibrarySyncService {
       if (getIsEffectivelyOnline()) this.startIfNeeded();
     });
     subscribeConnectionType((type) => {
-      if (type === "wifi") this.kick();
+      if (isUnmeteredConnection(type)) this.kick();
     });
     // The artwork cache is a separate service now, so the completion check has
     // to be driven from its progress rather than from inside its drain: a

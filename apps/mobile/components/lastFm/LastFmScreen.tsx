@@ -22,7 +22,11 @@ import { VStack } from "@/components/ui/vstack";
 import { STARRED_AFFECTED_KEYS } from "@/hooks/backend/useMediaAnnotation";
 import { useLastFmLovedTracks } from "@/hooks/lastFm/useLastFmLovedTracks";
 import { useCapabilities } from "@/hooks/useCapabilities";
-import { useIsDeviceOnline, useIsOnline } from "@/hooks/useIsOnline";
+import {
+  useConnectionType,
+  useIsDeviceOnline,
+  useIsOnline,
+} from "@/hooks/useIsOnline";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { connectLastFm, disconnectLastFm } from "@/services/lastFm/auth";
 import {
@@ -39,6 +43,7 @@ import { drainLastFmQueue } from "@/services/lastFm/scrobbler";
 import { refreshLastFmServerState } from "@/services/lastFm/serverState";
 import useLastFm from "@/stores/lastFm";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { invalidateKeys } from "@/utils/invalidateKeys";
 import { AbortedError } from "@/utils/rateLimitedQueue";
 import { cn } from "@/utils/tailwind";
@@ -57,9 +62,11 @@ export default function LastFmScreen() {
   const sessionInvalid = useLastFm((store) => store.sessionInvalid);
   const scrobblingEnabled = useLastFm((store) => store.scrobblingEnabled);
   const submitNowPlaying = useLastFm((store) => store.submitNowPlaying);
+  const submitOnWifiOnly = useLastFm((store) => store.submitOnWifiOnly);
   const syncLoves = useLastFm((store) => store.syncLoves);
   const setScrobblingEnabled = useLastFm((store) => store.setScrobblingEnabled);
   const setSubmitNowPlaying = useLastFm((store) => store.setSubmitNowPlaying);
+  const setSubmitOnWifiOnly = useLastFm((store) => store.setSubmitOnWifiOnly);
   const setSyncLoves = useLastFm((store) => store.setSyncLoves);
   const serverIsScrobbling = useLastFm((store) => store.serverIsScrobbling);
   const queuedCount = useLastFm(
@@ -75,6 +82,12 @@ export default function LastFmScreen() {
   );
   const importAbortRef = useRef<AbortController | null>(null);
   const isConnected = sessionKey.length > 0 && userName !== null;
+  const connectionType = useConnectionType();
+  const isDeviceOnline = useIsDeviceOnline();
+  const isWaitingForWifi =
+    submitOnWifiOnly &&
+    isDeviceOnline &&
+    !isUnmeteredConnection(connectionType);
   const canConnect = hasLastFmCredentials();
 
   const queryClient = useQueryClient();
@@ -84,7 +97,6 @@ export default function LastFmScreen() {
   // music server too, and only the effective value knows about that (a local
   // library is always effectively online, which is exactly right here).
   const isServerReachable = useIsOnline();
-  const isDeviceOnline = useIsDeviceOnline();
   const canImport = isServerReachable && isDeviceOnline;
   const lovedTracks = useLastFmLovedTracks({ enabled: isConnected });
 
@@ -130,10 +142,15 @@ export default function LastFmScreen() {
   const handleSyncNow = async () => {
     setIsSyncing(true);
     try {
-      await drainLastFmQueue();
+      await drainLastFmQueue({ ignoreWifiOnly: true });
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  const handleSubmitOnWifiOnly = (enabled: boolean) => {
+    setSubmitOnWifiOnly(enabled);
+    if (!enabled) void drainLastFmQueue();
   };
 
   const handleDisconnect = () => {
@@ -328,6 +345,13 @@ export default function LastFmScreen() {
               disabled={!scrobblingEnabled}
             />
 
+            <SettingsToggleRow
+              label={t(`${KEY}.scrobbling.wifiOnlyLabel`)}
+              description={t(`${KEY}.scrobbling.wifiOnlyDescription`)}
+              value={submitOnWifiOnly}
+              onToggle={handleSubmitOnWifiOnly}
+            />
+
             <Box className="h-px bg-primary-500 my-2" />
 
             <SettingsSectionTitle title={t(`${KEY}.loves.title`)} />
@@ -452,7 +476,12 @@ export default function LastFmScreen() {
               description={
                 queuedCount === 0
                   ? t(`${KEY}.queue.pendingDescriptionEmpty`)
-                  : t(`${KEY}.queue.pendingDescription`, { count: queuedCount })
+                  : t(
+                      isWaitingForWifi
+                        ? `${KEY}.queue.pendingWaitingForWifi`
+                        : `${KEY}.queue.pendingDescription`,
+                      { count: queuedCount },
+                    )
               }
               actionLabel={t(
                 isSyncing

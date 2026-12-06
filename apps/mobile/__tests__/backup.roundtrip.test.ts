@@ -314,9 +314,13 @@ describe("backup credentials", () => {
         sessionKey: "SECRET-lfm",
         userName: "alice",
         scrobblingEnabled: true,
+        submitOnWifiOnly: true,
       }),
     );
-    mockMem.set(`${NEW}:listenBrainzStore`, authBlob({ token: "SECRET-lb" }));
+    mockMem.set(
+      `${NEW}:listenBrainzStore`,
+      authBlob({ token: "SECRET-lb", submitOnWifiOnly: true }),
+    );
     mockMem.set(
       `${NEW}:lidarrStore`,
       authBlob({
@@ -341,6 +345,10 @@ describe("backup credentials", () => {
     expect(stateOf(values.lastFmStore)).toEqual({
       userName: "alice",
       scrobblingEnabled: true,
+      submitOnWifiOnly: true,
+    });
+    expect(stateOf(values.listenBrainzStore)).toEqual({
+      submitOnWifiOnly: true,
     });
     expect(stateOf(values.lidarrStore)).toEqual({ serverUrl: "http://lidarr" });
   });

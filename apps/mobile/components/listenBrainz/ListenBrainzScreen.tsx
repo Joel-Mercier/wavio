@@ -27,6 +27,7 @@ import { Input, InputField } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { useConnectionType, useIsDeviceOnline } from "@/hooks/useIsOnline";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { validateToken } from "@/services/listenBrainz/client";
 import { drainListenQueue } from "@/services/listenBrainz/scrobbler";
@@ -35,6 +36,7 @@ import useListenBrainz, {
   isListenBrainzConnected,
   LISTENBRAINZ_DEFAULT_BASE_URL,
 } from "@/stores/listenBrainz";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { cn } from "@/utils/tailwind";
 
 const LISTENBRAINZ_SETTINGS_URL = "https://listenbrainz.org/settings/";
@@ -56,6 +58,7 @@ export default function ListenBrainzScreen() {
   const userName = useListenBrainz((store) => store.userName);
   const scrobblingEnabled = useListenBrainz((store) => store.scrobblingEnabled);
   const submitNowPlaying = useListenBrainz((store) => store.submitNowPlaying);
+  const submitOnWifiOnly = useListenBrainz((store) => store.submitOnWifiOnly);
   const serverIsScrobbling = useListenBrainz(
     (store) => store.serverIsScrobbling,
   );
@@ -68,11 +71,20 @@ export default function ListenBrainzScreen() {
   const setSubmitNowPlaying = useListenBrainz(
     (store) => store.setSubmitNowPlaying,
   );
+  const setSubmitOnWifiOnly = useListenBrainz(
+    (store) => store.setSubmitOnWifiOnly,
+  );
   const clearConfig = useListenBrainz((store) => store.clearConfig);
 
   const [isTesting, setIsTesting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const isConnected = storedToken.length > 0 && userName !== null;
+  const connectionType = useConnectionType();
+  const isDeviceOnline = useIsDeviceOnline();
+  const isWaitingForWifi =
+    submitOnWifiOnly &&
+    isDeviceOnline &&
+    !isUnmeteredConnection(connectionType);
 
   // Ask the server whether it is already scrobbling, so the warning below is
   // current rather than whatever the last visit recorded.
@@ -143,10 +155,15 @@ export default function ListenBrainzScreen() {
   const handleSyncNow = async () => {
     setIsSyncing(true);
     try {
-      await drainListenQueue();
+      await drainListenQueue({ ignoreWifiOnly: true });
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  const handleSubmitOnWifiOnly = (enabled: boolean) => {
+    setSubmitOnWifiOnly(enabled);
+    if (!enabled) void drainListenQueue();
   };
 
   return (
@@ -334,6 +351,17 @@ export default function ListenBrainzScreen() {
               disabled={!scrobblingEnabled}
             />
 
+            <SettingsToggleRow
+              label={t(
+                "app.settings.integrations.listenbrainz.scrobbling.wifiOnlyLabel",
+              )}
+              description={t(
+                "app.settings.integrations.listenbrainz.scrobbling.wifiOnlyDescription",
+              )}
+              value={submitOnWifiOnly}
+              onToggle={handleSubmitOnWifiOnly}
+            />
+
             <SettingsActionRow
               label={t(
                 "app.settings.integrations.listenbrainz.queue.pendingLabel",
@@ -344,7 +372,9 @@ export default function ListenBrainzScreen() {
                       "app.settings.integrations.listenbrainz.queue.pendingDescriptionEmpty",
                     )
                   : t(
-                      "app.settings.integrations.listenbrainz.queue.pendingDescription",
+                      isWaitingForWifi
+                        ? "app.settings.integrations.listenbrainz.queue.pendingWaitingForWifi"
+                        : "app.settings.integrations.listenbrainz.queue.pendingDescription",
                       { count: queuedCount },
                     )
               }
