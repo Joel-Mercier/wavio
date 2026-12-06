@@ -18,6 +18,9 @@ import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { Input, InputField, InputIcon, InputSlot } from "@/components/ui/input";
 import { usePlaylist } from "@/hooks/backend/usePlaylists";
+import { useSmartPlaylist } from "@/hooks/navidrome/useSmartPlaylists";
+import { useCapabilities } from "@/hooks/useCapabilities";
+import { useRemoveFromPlaylist } from "@/hooks/useRemoveFromPlaylist";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { useTrackSort } from "@/hooks/useTrackSort";
@@ -26,6 +29,7 @@ import { createSearchIndex } from "@/services/searchIndex";
 import usePlaylists from "@/stores/playlists";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
+import { playlistEditing } from "@/utils/playlistEditing";
 import { playlistTracks } from "@/utils/playlistOrder";
 
 export default function PlaylistDetailSearch() {
@@ -46,6 +50,17 @@ export default function PlaylistDetailSearch() {
   const screenBottomPadding = useScreenBottomPadding();
   const { data: playlistData, isLoading, error } = usePlaylist(id);
   const { activeSort } = useTrackSort(playlistData?.playlist?.entry, sort);
+  const isPlaylistDeleted = usePlaylists(
+    (store) => !!store.deletedPlaylists[id],
+  );
+  const capabilities = useCapabilities();
+  const { data: ndPlaylist } = useSmartPlaylist(
+    capabilities.smartPlaylists && !isPlaylistDeleted ? id : null,
+  );
+  const { editTracks: tracksEditable } = playlistEditing(
+    playlistData?.playlist,
+    !!ndPlaylist?.rules,
+  );
   const form = useForm({
     defaultValues: {
       query: "",
@@ -91,6 +106,15 @@ export default function PlaylistDetailSearch() {
       playTrack(index, track);
     },
     [playTrack],
+  );
+  const removeFromPlaylist = useRemoveFromPlaylist(
+    id,
+    playlistData?.playlist?.entry,
+  );
+  const handleRemoveFromPlaylist = useCallback(
+    (displayIndex: string) =>
+      removeFromPlaylist(trackList?.[Number(displayIndex)]),
+    [trackList, removeFromPlaylist],
   );
 
   return (
@@ -149,6 +173,9 @@ export default function PlaylistDetailSearch() {
                 track={item.item}
                 index={index}
                 onPress={handleTrackPress}
+                handleRemoveFromPlaylist={
+                  tracksEditable ? handleRemoveFromPlaylist : undefined
+                }
               />
             )}
           </Box>

@@ -82,11 +82,7 @@ import {
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
 import { forgetPlaylistQueries } from "@/hooks/backend/forgetPlaylistQueries";
-import {
-  useDeletePlaylist,
-  usePlaylist,
-  useUpdatePlaylist,
-} from "@/hooks/backend/usePlaylists";
+import { useDeletePlaylist, usePlaylist } from "@/hooks/backend/usePlaylists";
 import { useCreateShare } from "@/hooks/backend/useSharing";
 import { useCanTranscodeShares } from "@/hooks/navidrome/useShares";
 import { useSmartPlaylist } from "@/hooks/navidrome/useSmartPlaylists";
@@ -101,6 +97,7 @@ import { useCapabilities } from "@/hooks/useCapabilities";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useRefreshRecentPlay } from "@/hooks/useRefreshRecentPlay";
+import { useRemoveFromPlaylist } from "@/hooks/useRemoveFromPlaylist";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
@@ -219,7 +216,6 @@ export default function PlaylistDetail() {
     editTracks: tracksEditable,
   } = playlistEditing(playlistData?.playlist, !!ndPlaylist?.rules);
   const doDeletePlaylist = useDeletePlaylist();
-  const doUpdatePlaylist = useUpdatePlaylist();
   const doShare = useCreateShare();
   const canTranscodeShares = useCanTranscodeShares();
   const isOnline = useIsOnline();
@@ -629,58 +625,13 @@ export default function PlaylistDetail() {
   }, [playlistData, activeSort, id, getPlaylistTrackOrder]);
   const hasPlayableTracks = useHasPlayableTracks(data);
 
+  const removeFromPlaylist = useRemoveFromPlaylist(
+    id,
+    playlistData?.playlist?.entry,
+  );
   const handleDeleteFromPlaylistPress = useCallback(
-    (displayIndex: string) => {
-      const entries = playlistData?.playlist?.entry ?? [];
-      const item = data?.[Number(displayIndex)];
-      const serverIndex = item ? entries.indexOf(item) : -1;
-      if (serverIndex < 0) return;
-      doUpdatePlaylist.mutate(
-        { id, songIndexToRemove: [String(serverIndex)] },
-        {
-          onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["playlist", id] });
-            queryClient.invalidateQueries({ queryKey: ["playlists"] });
-            toast.show({
-              placement: "top",
-              duration: TOAST_DURATION.default,
-              render: () => (
-                <Toast action="success">
-                  <ToastTitle>{t("app.shared.toastSuccessTitle")}</ToastTitle>
-                  <ToastDescription>
-                    {t("app.playlists.removeTrackSuccessMessage")}
-                  </ToastDescription>
-                </Toast>
-              ),
-            });
-          },
-          onError: (error) => {
-            logError(error);
-            toast.show({
-              placement: "top",
-              duration: TOAST_DURATION.default,
-              render: () => (
-                <Toast action="error">
-                  <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
-                  <ToastDescription>
-                    {t("app.playlists.removeTrackErrorMessage")}
-                  </ToastDescription>
-                </Toast>
-              ),
-            });
-          },
-        },
-      );
-    },
-    [
-      data,
-      playlistData?.playlist?.entry,
-      doUpdatePlaylist.mutate,
-      id,
-      queryClient,
-      toast,
-      t,
-    ],
+    (displayIndex: string) => removeFromPlaylist(data?.[Number(displayIndex)]),
+    [data, removeFromPlaylist],
   );
 
   const queueSource = useQueue((store) => store.source);
