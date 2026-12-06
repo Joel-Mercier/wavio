@@ -1215,7 +1215,9 @@
 							"enabledLabel": "Добавьте мои прослушивания в Scrobble",
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
-							"nowPlayingDescription": "Обновляет запись «Сейчас играет» в вашем профиле ListenBrainz во время воспроизведения трека."
+							"nowPlayingDescription": "Обновляет запись «Сейчас играет» в вашем профиле ListenBrainz во время воспроизведения трека.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "Ожидает отправки",
@@ -1225,7 +1227,11 @@
 							"pendingDescription_one": "{{count}} Эта композиция ещё не появилась на ListenBrainz.",
 							"pendingDescription_few": "{{count}} Эти композиции пока не появились на ListenBrainz.",
 							"pendingDescription_many": "{{count}} Эти композиции пока не появились на ListenBrainz.",
-							"pendingDescription_other": "{{count}} Эти композиции пока не появились на ListenBrainz."
+							"pendingDescription_other": "{{count}} Эти композиции пока не появились на ListenBrainz.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "Ваше прослушивание",
@@ -1327,7 +1333,9 @@
 							"enabledLabel": "Добавьте мои прослушивания в Scrobble",
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
-							"nowPlayingDescription": "Обновляет запись «Скробблинг в процессе» в вашем профиле на Last.fm во время воспроизведения трека."
+							"nowPlayingDescription": "Обновляет запись «Скробблинг в процессе» в вашем профиле на Last.fm во время воспроизведения трека.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Понравившиеся треки",
@@ -1408,7 +1416,11 @@
 							"pendingDescription_one": "{{count}} Эта композиция пока не появилась на Last.fm.",
 							"pendingDescription_few": "{{count}} прослушивания пока не появились на Last.fm.",
 							"pendingDescription_many": "{{count}} прослушивания пока не появились на Last.fm.",
-							"pendingDescription_other": "{{count}} прослушивания пока не поступили на Last.fm."
+							"pendingDescription_other": "{{count}} прослушивания пока не поступили на Last.fm.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
