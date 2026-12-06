@@ -1177,7 +1177,9 @@
 							"enabledLabel": "Enregistrer mes écoutes",
 							"enabledDescription": "Un morceau est envoyé dès que vous en avez écouté la moitié ou quatre minutes, selon la première éventualité. Les écoutes effectuées hors ligne sont envoyées dès que vous vous reconnectez.",
 							"nowPlayingLabel": "Afficher ce que j'écoute",
-							"nowPlayingDescription": "Met à jour la rubrique « En cours de lecture » de votre profil ListenBrainz pendant la lecture d'une piste."
+							"nowPlayingDescription": "Met à jour la rubrique « En cours de lecture » de votre profil ListenBrainz pendant la lecture d'une piste.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
 						"queue": {
 							"pendingLabel": "En attente d'envoi",
@@ -1185,7 +1187,9 @@
 							"syncAction": "Envoyer maintenant",
 							"syncingAction": "Envoi...",
 							"pendingDescription_one": "L'écoute n'est pas encore disponible sur ListenBrainz.",
-							"pendingDescription_other": "{{count}} écoutes ne sont pas encore disponibles sur ListenBrainz."
+							"pendingDescription_other": "{{count}} écoutes ne sont pas encore disponibles sur ListenBrainz.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "Votre écoute",
@@ -1273,7 +1277,9 @@
 							"enabledLabel": "Enregistrer mes écoutes",
 							"enabledDescription": "Un morceau est envoyé dès que vous en avez écouté la moitié ou quatre minutes, selon la première éventualité. Les écoutes effectuées hors ligne sont envoyées dès que vous vous reconnectez.",
 							"nowPlayingLabel": "Afficher ce que j'écoute",
-							"nowPlayingDescription": "Met à jour la rubrique « En cours de lecture » de votre profil Last.fm pendant la lecture d'une piste."
+							"nowPlayingDescription": "Met à jour la rubrique « En cours de lecture » de votre profil Last.fm pendant la lecture d'une piste.",
+							"wifiOnlyLabel": "Send only on Wi-Fi",
+							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
 						},
 						"loves": {
 							"title": "Coups de cœur",
@@ -1336,7 +1342,9 @@
 							"syncAction": "Envoyer maintenant",
 							"syncingAction": "Envoi...",
 							"pendingDescription_one": "L'écoute n'est pas encore disponible sur Last.fm.",
-							"pendingDescription_other": "{{count}} écoutes ne sont pas encore disponibles sur Last.fm."
+							"pendingDescription_other": "{{count}} écoutes ne sont pas encore disponibles sur Last.fm.",
+							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
