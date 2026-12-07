@@ -161,8 +161,8 @@
 				"desc": "Parcourez et écoutez les livres disponibles sur votre serveur Audiobookshelf, accédez directement à un chapitre et téléchargez-les pour les écouter hors ligne. Votre progression est synchronisée avec le serveur, y compris ce que vous avez écouté hors ligne."
 			},
 			"gpodder": {
-				"role": "Podcast sync",
-				"desc": "Sign in and the podcasts you already follow appear in Wavio. Start an episode here and finish it in AntennaPod, Kasts or any other gPodder app: subscriptions and listening progress sync both ways through gpodder.net, a server you host yourself, or the GPodder Sync app on Nextcloud."
+				"role": "Synchronisation des podcasts",
+				"desc": "Connectez-vous et les podcasts que vous suivez déjà s'afficheront dans Wavio. Commencez un épisode ici et terminez-le dans AntennaPod, Kasts ou toute autre application gPodder : les abonnements et la progression d'écoute se synchronisent dans les deux sens via gpodder.net, un serveur que vous hébergez vous-même ou l'application GPodder Sync sur Nextcloud."
 			}
 		}
 	},
@@ -194,7 +194,7 @@
 		"back": "Retour à l'accueil",
 		"titlePre": "La confidentialité,",
 		"titleEm": "version ennuyeuse.",
-		"updated": "Last updated December 7, 2026",
+		"updated": "Dernière mise à jour : 7 décembre 2026",
 		"readTime": "6 minutes de lecture",
 		"summaryLabel": "En une phrase",
 		"summary": "Wavio fonctionne entièrement sur votre appareil et ne communique qu'avec le serveur de musique et les services tiers que vous configurez. Nous ne collectons, ne vendons ni ne partageons vos données, parce que nous ne les avons pas.",
