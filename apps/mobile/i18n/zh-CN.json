@@ -1159,8 +1159,8 @@
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
 							"nowPlayingDescription": "在歌曲播放时，更新您 ListenBrainz 个人资料中的“正在播放”条目。",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
+							"wifiOnlyLabel": "仅在 Wi-Fi 上发送",
+							"wifiOnlyDescription": "当您使用移动数据时保持您在此设备上的播放，并在您使用Wi-Fi时发送它们。移动数据中不显示“现在播放”。"
 						},
 						"queue": {
 							"pendingLabel": "等待发送",
@@ -1250,8 +1250,8 @@
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
 							"nowPlayingDescription": "在歌曲播放时，更新您 Last.fm 个人资料中的“正在记录”条目。",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
+							"wifiOnlyLabel": "仅在 Wi-Fi 上发送",
+							"wifiOnlyDescription": "当您使用移动数据时，保持您的播放和爱情，并在您使用Wi-Fi时发送。 移动数据中没有显示“立即滚动”。"
 						},
 						"loves": {
 							"title": "喜欢的歌曲",
@@ -1331,45 +1331,45 @@
 						"removeDescription": "您将从此Audiobookshop帐户签出。下载的书籍将保留在这个设备上。"
 					},
 					"gpodder": {
-						"title": "Podcast sync",
-						"description": "Sync podcast subscriptions and listening progress with gPodder or Nextcloud",
-						"longDescription": "Keep your podcasts in step with other apps such as AntennaPod or Kasts through a gPodder sync server or the GPodder Sync app on Nextcloud. Subscriptions and listening progress sync both ways.",
-						"providerLabel": "Sync server",
+						"title": "播客同步",
+						"description": "与 gPodder 或 Nextcloud 同步播客订阅并收听进度",
+						"longDescription": "通过一个 gPodder 同步服务器或 Nextcloud上的 GPodder 同步应用程序与AntennaPod 或 Kasts 等其他应用程序同步您的播客。 订阅和监听进度同步两种方式。",
+						"providerLabel": "同步服务器",
 						"providers": {
-							"nextcloud": "Nextcloud (GPodder Sync app)",
-							"gpodder": "gPodder server"
+							"nextcloud": "下一个云(GPodder 同步应用程序)",
+							"gpodder": "gPodder服务器"
 						},
 						"serverUrlLabel": "服务器网址",
-						"gpodderServerUrlHint": "Leave empty for gpodder.net. Self-hosted servers such as oPodSync, goPodder or PodFetch work too.",
-						"nextcloudServerUrlHint": "The address of your Nextcloud. The GPodder Sync app must be installed on it.",
+						"gpodderServerUrlHint": "为 gpodder.net。自动托管服务器，如oPodSync、goPodder或PodFetch 也可以使用。",
+						"nextcloudServerUrlHint": "您的下次云端地址。必须在它上安装GPodder同步应用程序。",
 						"usernameLabel": "用户名",
 						"passwordLabel": "修改密码",
 						"signInAction": "登录",
-						"deviceLabel": "Device",
-						"deviceHint": "This server keeps subscriptions per device. Pick the device whose podcasts Wavio should share, or start a new one.",
-						"newDevice": "New device for Wavio",
-						"nextcloudSignInAction": "Sign in with Nextcloud",
-						"nextcloudBrowserHint": "Approve access in the browser, then close it to come back.",
-						"connectionSuccess": "Podcast sync connected",
-						"connectionFailed": "Couldn't connect to the sync server",
+						"deviceLabel": "设备",
+						"deviceHint": "此服务器每台设备都有订阅。请选择播客Wavio应共享的设备，或启动一个新的设备。",
+						"newDevice": "Wavio新设备",
+						"nextcloudSignInAction": "使用Nextcloud登录",
+						"nextcloudBrowserHint": "在浏览器中批准访问权限，然后关闭它以返回.",
+						"connectionSuccess": "播客同步已连接",
+						"connectionFailed": "无法连接到同步服务器",
 						"invalidCredentials": "用户名或密码错误",
-						"notFound": "No gPodder sync service answered at this address",
-						"nextcloudAppMissing": "The GPodder Sync app isn't installed on this Nextcloud",
-						"notAuthorized": "Access wasn't granted. Try again and approve it in the browser.",
-						"sessionExpired": "The sync server rejected the saved credentials. Sign in again to resume syncing.",
+						"notFound": "此地址没有回复 gPodder 同步服务",
+						"nextcloudAppMissing": "GPodder 同步应用程序尚未安装在此Nextcloud上",
+						"notAuthorized": "未授予访问权限。请重试并在浏览器中批准。",
+						"sessionExpired": "同步服务器拒绝了保存的凭据。再次登录以恢复同步。",
 						"connectedAs": "Signed in as {{username}} on {{host}}",
 						"syncNowAction": "立即同步",
 						"lastSynced": "Last synced {{time}} ago",
-						"neverSynced": "Not synced yet",
-						"lastSyncFailedNetwork": "Last sync failed: the server couldn't be reached",
-						"lastSyncFailedServer": "Last sync failed: the server returned an error",
-						"syncSuccess": "Podcasts synced",
-						"syncOffline": "You're offline. Podcasts will sync when you're back online.",
-						"syncFailed": "Couldn't sync podcasts",
-						"onDeviceOnlyNote": "Only podcasts you added by feed URL are synced. Podcasts discovered through the Taddy directory aren't.",
-						"removedMessage": "Podcast sync disconnected",
-						"removeTitle": "Disconnect podcast sync",
-						"removeDescription": "Your podcasts and progress stay on this device and on the sync server. They just stop syncing.",
+						"neverSynced": "尚未同步",
+						"lastSyncFailedNetwork": "上次同步失败：服务器无法连接",
+						"lastSyncFailedServer": "最后同步失败：服务器返回了一个错误",
+						"syncSuccess": "播客已同步",
+						"syncOffline": "您处于离线状态。Podcasts会在您返回上线时同步。",
+						"syncFailed": "无法同步播客信息",
+						"onDeviceOnlyNote": "只能同步你通过feedURL添加的播客。在 Taddy 目录范围内发现播客。",
+						"removedMessage": "播客同步断开连接",
+						"removeTitle": "断开播客同步",
+						"removeDescription": "您的播客和进度保持在此设备和同步服务器上。它们只是停止同步。",
 						"deviceSubscriptions_other": "{{caption}} · {{count}} subscriptions"
 					}
 				},
@@ -1845,11 +1845,11 @@
 				"featureSettings": {
 					"title": "功能",
 					"podcastsLabel": "播客",
-					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"podcastsDescription": "在整个应用程序中显示播客。关闭时会保留您的订阅和播客设置。",
 					"internetRadioLabel": "网络电台",
-					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"internetRadioDescription": "在整个应用程序中显示互联网无线电台。关闭此选项可保存您保存的电台和无线电设置。",
 					"audiobooksLabel": "音频书",
-					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
+					"audiobooksDescription": "在整个应用程序中显示音频书籍。关闭此选项会保存您的音频书架账户、进度和下载。"
 				},
 				"libraryDisplaySettings": {
 					"title": "音乐库",
@@ -2644,12 +2644,12 @@
 				}
 			},
 			"featureGate": {
-				"podcasts": "Podcasts are turned off",
-				"internetRadio": "Internet radio is turned off",
-				"audiobooks": "Audiobooks are turned off",
-				"description": "You can turn this back on here or in Settings > Appearance.",
+				"podcasts": "播客已关闭",
+				"internetRadio": "网络无线电台已关闭",
+				"audiobooks": "音频书籍已关闭",
+				"description": "您可以在此处或在“设置 > 外观”中重新启用此功能。",
 				"turnOn": "打开",
-				"goBack": "Go back"
+				"goBack": "后退"
 			},
 			"shared": {
 				"sort": {
