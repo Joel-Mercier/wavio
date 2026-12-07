@@ -1178,8 +1178,8 @@
 							"enabledDescription": "Uma faixa é enviada assim que você ouvir metade dela ou quatro minutos, o que ocorrer primeiro. As reproduções feitas offline são enviadas na próxima vez que você tiver conexão.",
 							"nowPlayingLabel": "Mostrar o que estou jogando",
 							"nowPlayingDescription": "Atualiza a entrada “reproduzindo agora” no seu perfil do ListenBrainz enquanto uma faixa está sendo reproduzida.",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
+							"wifiOnlyLabel": "Enviar somente por Wi-Fi",
+							"wifiOnlyDescription": "Mantém suas jogadas neste dispositivo enquanto você está nos dados móveis e as envia quando você estiver no Wi-Fi. \"Tocando agora\" não é mostrado nos dados móveis."
 						},
 						"queue": {
 							"pendingLabel": "Aguardando envio",
@@ -1188,8 +1188,8 @@
 							"syncingAction": "Enviando…",
 							"pendingDescription_one": "{{count}} A música ainda não foi adicionada ao ListenBrainz.",
 							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao ListenBrainz.",
-							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
+							"pendingWaitingForWifi_one": "A reprodução {{count}} está aguardando por Wi-Fi. Envie agora para usar os dados móveis em vez disso.",
+							"pendingWaitingForWifi_other": "Jogações {{count}} estão esperando por Wi-Fi. Envie agora para usar os dados móveis em vez disso."
 						},
 						"stats": {
 							"title": "Sua escuta",
@@ -1278,8 +1278,8 @@
 							"enabledDescription": "Uma faixa é enviada assim que você ouvir metade dela ou quatro minutos, o que ocorrer primeiro. As reproduções feitas offline são enviadas na próxima vez que você tiver conexão.",
 							"nowPlayingLabel": "Mostrar o que estou jogando",
 							"nowPlayingDescription": "Atualiza a entrada “scrobbling agora” no seu perfil do Last.fm enquanto uma faixa está sendo reproduzida.",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
+							"wifiOnlyLabel": "Enviar somente por Wi-Fi",
+							"wifiOnlyDescription": "Mantém suas jogadas e amantes neste dispositivo enquanto você está nos dados móveis e os envia assim que você estiver no Wi-Fi. \"Scrobbling agora\" não é mostrado nos dados móveis."
 						},
 						"loves": {
 							"title": "Músicas favoritas",
@@ -1343,8 +1343,8 @@
 							"syncingAction": "Enviando…",
 							"pendingDescription_one": "{{count}} A música ainda não foi adicionada ao Last.fm.",
 							"pendingDescription_other": "{{count}} As reproduções ainda não chegaram ao Last.fm.",
-							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
+							"pendingWaitingForWifi_one": "A reprodução {{count}} está aguardando por Wi-Fi. Envie agora para usar os dados móveis em vez disso.",
+							"pendingWaitingForWifi_other": "Jogações {{count}} estão esperando por Wi-Fi. Envie agora para usar os dados móveis em vez disso."
 						}
 					},
 					"audiobookshelf": {
@@ -1369,47 +1369,47 @@
 						"removeDescription": "Você será desconectado desta conta de Audiobookshelf. Livros baixados ficam neste dispositivo."
 					},
 					"gpodder": {
-						"title": "Podcast sync",
-						"description": "Sync podcast subscriptions and listening progress with gPodder or Nextcloud",
-						"longDescription": "Keep your podcasts in step with other apps such as AntennaPod or Kasts through a gPodder sync server or the GPodder Sync app on Nextcloud. Subscriptions and listening progress sync both ways.",
-						"providerLabel": "Sync server",
+						"title": "Sincronização do Podcast",
+						"description": "Sincronize assinaturas de podcast e esteja escutando o progresso com gPodder ou Nextcloud",
+						"longDescription": "Mantenha seus podcasts alinhados com outros aplicativos, como AntennaPod ou Kasts através de um servidor de sincronização gPodder ou o aplicativo GPodder Sync no Nextcloud. Assinaturas e escuta a sincronização de progresso de ambos os lados.",
+						"providerLabel": "Servidor de sincronização",
 						"providers": {
 							"nextcloud": "Nextcloud (GPodder Sync app)",
-							"gpodder": "gPodder server"
+							"gpodder": "Servidor gPodder"
 						},
 						"serverUrlLabel": "URL do servidor",
-						"gpodderServerUrlHint": "Leave empty for gpodder.net. Self-hosted servers such as oPodSync, goPodder or PodFetch work too.",
-						"nextcloudServerUrlHint": "The address of your Nextcloud. The GPodder Sync app must be installed on it.",
+						"gpodderServerUrlHint": "Deixe em branco para gpodder.net. Servidores auto-hospedados, como oPodSync, goPodder ou PodFetch também funcionam.",
+						"nextcloudServerUrlHint": "O endereço da sua Nextcloud. O aplicativo de Sincronização GPodder deve ser instalado nele.",
 						"usernameLabel": "Nome de usuário",
 						"passwordLabel": "Senha",
 						"signInAction": "Entrar",
-						"deviceLabel": "Device",
-						"deviceHint": "This server keeps subscriptions per device. Pick the device whose podcasts Wavio should share, or start a new one.",
-						"newDevice": "New device for Wavio",
-						"nextcloudSignInAction": "Sign in with Nextcloud",
-						"nextcloudBrowserHint": "Approve access in the browser, then close it to come back.",
-						"connectionSuccess": "Podcast sync connected",
-						"connectionFailed": "Couldn't connect to the sync server",
+						"deviceLabel": "Dispositivo",
+						"deviceHint": "Este servidor mantém assinaturas por dispositivo. Escolha o dispositivo do qual os podcasts Wavio devem compartilhar, ou inicie um novo.",
+						"newDevice": "Novo dispositivo para Wavio",
+						"nextcloudSignInAction": "Entrar com a Nextcloud",
+						"nextcloudBrowserHint": "Aprove o acesso no navegador e feche-o para voltar.",
+						"connectionSuccess": "Sincronização do Podcast conectada",
+						"connectionFailed": "Não foi possível conectar-se ao servidor de sincronização",
 						"invalidCredentials": "Nome de usuário ou senha incorretos",
-						"notFound": "No gPodder sync service answered at this address",
-						"nextcloudAppMissing": "The GPodder Sync app isn't installed on this Nextcloud",
-						"notAuthorized": "Access wasn't granted. Try again and approve it in the browser.",
-						"sessionExpired": "The sync server rejected the saved credentials. Sign in again to resume syncing.",
-						"connectedAs": "Signed in as {{username}} on {{host}}",
+						"notFound": "Nenhum serviço de sincronização gPodder foi respondido neste endereço",
+						"nextcloudAppMissing": "O aplicativo GPodder Sync não está instalado nesta Nextcloud",
+						"notAuthorized": "Acesso não foi concedido. Tente novamente e aprove no navegador.",
+						"sessionExpired": "O servidor de sincronização rejeitou as credenciais salvas. Faça o login novamente para retomar a sincronização.",
+						"connectedAs": "Conectado como {{username}} em {{host}}",
 						"syncNowAction": "Sincronizar agora",
 						"lastSynced": "Last synced {{time}} ago",
-						"neverSynced": "Not synced yet",
-						"lastSyncFailedNetwork": "Last sync failed: the server couldn't be reached",
-						"lastSyncFailedServer": "Last sync failed: the server returned an error",
-						"syncSuccess": "Podcasts synced",
-						"syncOffline": "You're offline. Podcasts will sync when you're back online.",
-						"syncFailed": "Couldn't sync podcasts",
-						"onDeviceOnlyNote": "Only podcasts you added by feed URL are synced. Podcasts discovered through the Taddy directory aren't.",
-						"removedMessage": "Podcast sync disconnected",
-						"removeTitle": "Disconnect podcast sync",
-						"removeDescription": "Your podcasts and progress stay on this device and on the sync server. They just stop syncing.",
-						"deviceSubscriptions_one": "{{caption}} · {{count}} subscription",
-						"deviceSubscriptions_other": "{{caption}} · {{count}} subscriptions"
+						"neverSynced": "Não sincronizado ainda",
+						"lastSyncFailedNetwork": "A última sincronização falhou: o servidor não pôde ser atingido",
+						"lastSyncFailedServer": "A última sincronização falhou: o servidor retornou um erro",
+						"syncSuccess": "Podcasts sincronizados",
+						"syncOffline": "Você está offline. Podcasts serão sincronizados quando você estiver online.",
+						"syncFailed": "Impossível sincronizar podcasts",
+						"onDeviceOnlyNote": "Apenas os podcasts adicionados pelo URL do feed são sincronizados. Podcasts descobertos através do diretório do Taddy não são.",
+						"removedMessage": "Sincronização de Podcast desconectada",
+						"removeTitle": "Desconectar sincronização de podcast",
+						"removeDescription": "Seus podcasts e progresso permanecem neste dispositivo e no servidor de sincronização. Eles simplesmente param de sincronizar.",
+						"deviceSubscriptions_one": "{{caption}} · Assinatura {{count}}",
+						"deviceSubscriptions_other": "{{caption}} · Assinaturas {{count}}"
 					}
 				},
 				"downloaders": {
@@ -1902,11 +1902,11 @@
 				"featureSettings": {
 					"title": "Recursos",
 					"podcastsLabel": "Podcasts",
-					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"podcastsDescription": "Mostrar podcasts através do aplicativo. Desativar essa opção mantém suas configurações de assinatura e podcasts.",
 					"internetRadioLabel": "Rádio pela Internet",
-					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"internetRadioDescription": "Mostrar estações de rádio de internet em todo o aplicativo. Desativar esta opção mantém suas estações salvas e configurações de rádio.",
 					"audiobooksLabel": "Audiolivros",
-					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
+					"audiobooksDescription": "Mostrar audiolivros através do aplicativo. Desativando esta opção mantém sua conta do Audiobookshelf, progresso e downloads."
 				},
 				"libraryDisplaySettings": {
 					"title": "Biblioteca",
@@ -2720,12 +2720,12 @@
 				}
 			},
 			"featureGate": {
-				"podcasts": "Podcasts are turned off",
-				"internetRadio": "Internet radio is turned off",
-				"audiobooks": "Audiobooks are turned off",
-				"description": "You can turn this back on here or in Settings > Appearance.",
+				"podcasts": "Podcasts estão desligados",
+				"internetRadio": "Rádio de Internet desativado",
+				"audiobooks": "Os audiolivros estão desligados",
+				"description": "Você pode ativar isto aqui ou em Ajustes > Aparência.",
 				"turnOn": "Ativar agora",
-				"goBack": "Go back"
+				"goBack": "Voltar atrás"
 			},
 			"shared": {
 				"sort": {
