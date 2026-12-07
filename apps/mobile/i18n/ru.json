@@ -1216,8 +1216,8 @@
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
 							"nowPlayingDescription": "Обновляет запись «Сейчас играет» в вашем профиле ListenBrainz во время воспроизведения трека.",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
+							"wifiOnlyLabel": "Отправлять только по Wi-Fi",
+							"wifiOnlyDescription": "Сохраняет ваши воспроизведения на этом устройстве, пока вы находитесь в мобильной сети, и отправляет их после того, как вы в Wi-Fi. «Воспроизведение сейчас» не показано на мобильных данных."
 						},
 						"queue": {
 							"pendingLabel": "Ожидает отправки",
@@ -1228,10 +1228,10 @@
 							"pendingDescription_few": "{{count}} Эти композиции пока не появились на ListenBrainz.",
 							"pendingDescription_many": "{{count}} Эти композиции пока не появились на ListenBrainz.",
 							"pendingDescription_other": "{{count}} Эти композиции пока не появились на ListenBrainz.",
-							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
+							"pendingWaitingForWifi_one": "{{count}} воспроизведение ожидает Wi-Fi. Отправьте это сейчас, чтобы использовать мобильные данные.",
+							"pendingWaitingForWifi_few": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_many": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_other": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные."
 						},
 						"stats": {
 							"title": "Ваше прослушивание",
@@ -1334,8 +1334,8 @@
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
 							"nowPlayingDescription": "Обновляет запись «Скробблинг в процессе» в вашем профиле на Last.fm во время воспроизведения трека.",
-							"wifiOnlyLabel": "Send only on Wi-Fi",
-							"wifiOnlyDescription": "Keeps your plays and loves on this device while you're on mobile data and sends them once you're on Wi-Fi. “Scrobbling now” isn't shown on mobile data."
+							"wifiOnlyLabel": "Отправлять только по Wi-Fi",
+							"wifiOnlyDescription": "Сохраняет ваши игры и любит на этом устройстве, пока вы находитесь в мобильной сети, и отправляет их после подключения к сети Wi-Fi. “Скробблинг сейчас” не отображается на мобильных данных."
 						},
 						"loves": {
 							"title": "Понравившиеся треки",
@@ -1417,10 +1417,10 @@
 							"pendingDescription_few": "{{count}} прослушивания пока не появились на Last.fm.",
 							"pendingDescription_many": "{{count}} прослушивания пока не появились на Last.fm.",
 							"pendingDescription_other": "{{count}} прослушивания пока не поступили на Last.fm.",
-							"pendingWaitingForWifi_one": "{{count}} play is waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_few": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_many": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead.",
-							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
+							"pendingWaitingForWifi_one": "{{count}} воспроизведение ожидает Wi-Fi. Отправьте это сейчас, чтобы использовать мобильные данные.",
+							"pendingWaitingForWifi_few": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_many": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_other": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные."
 						}
 					},
 					"audiobookshelf": {
@@ -1445,49 +1445,49 @@
 						"removeDescription": "Вы будете вышли из этой учетной записи Audiobookshelf. Оставайтесь на этом устройстве."
 					},
 					"gpodder": {
-						"title": "Podcast sync",
-						"description": "Sync podcast subscriptions and listening progress with gPodder or Nextcloud",
-						"longDescription": "Keep your podcasts in step with other apps such as AntennaPod or Kasts through a gPodder sync server or the GPodder Sync app on Nextcloud. Subscriptions and listening progress sync both ways.",
-						"providerLabel": "Sync server",
+						"title": "Синхронизация подкастов",
+						"description": "Синхронизация подкастов и прогресс прослушивания с gPodder или Nextcloud",
+						"longDescription": "Держите свои подкасты в очереди с другими приложениями, такими как AntennaPod или Kasts через синхронизированный сервер gPodder или приложение GPodder Sync на Nextcloud. Подписки и прогресс прослушивания обоих способов.",
+						"providerLabel": "Сервер синхронизации",
 						"providers": {
-							"nextcloud": "Nextcloud (GPodder Sync app)",
-							"gpodder": "gPodder server"
+							"nextcloud": "Следующее облако (GPodder Sync app)",
+							"gpodder": "Сервер gPodder"
 						},
 						"serverUrlLabel": "URL сервера",
-						"gpodderServerUrlHint": "Leave empty for gpodder.net. Self-hosted servers such as oPodSync, goPodder or PodFetch work too.",
-						"nextcloudServerUrlHint": "The address of your Nextcloud. The GPodder Sync app must be installed on it.",
+						"gpodderServerUrlHint": "Оставьте пустым для работы gpodder.net. Собственные серверы, такие как oPodSync, goPodder или PodFetch.",
+						"nextcloudServerUrlHint": "Адрес вашего Nextcloud. Приложение GPodder Sync должно быть установлено в нем.",
 						"usernameLabel": "Имя",
 						"passwordLabel": "Пароль",
 						"signInAction": "Войти",
-						"deviceLabel": "Device",
-						"deviceHint": "This server keeps subscriptions per device. Pick the device whose podcasts Wavio should share, or start a new one.",
-						"newDevice": "New device for Wavio",
-						"nextcloudSignInAction": "Sign in with Nextcloud",
-						"nextcloudBrowserHint": "Approve access in the browser, then close it to come back.",
-						"connectionSuccess": "Podcast sync connected",
-						"connectionFailed": "Couldn't connect to the sync server",
+						"deviceLabel": "Устройство",
+						"deviceHint": "Этот сервер хранит подписки на одно устройство. Выберите устройство, подкасты которого Wavio должны поделиться или начать новое.",
+						"newDevice": "Новое устройство для Wavio",
+						"nextcloudSignInAction": "Войти через Nextcloud",
+						"nextcloudBrowserHint": "Подтвердите доступ в браузере, затем закройте его, чтобы вернуться.",
+						"connectionSuccess": "Синхронизация подкастов подключена",
+						"connectionFailed": "Не удалось подключиться к серверу синхронизации",
 						"invalidCredentials": "Неверное имя пользователя или пароль",
-						"notFound": "No gPodder sync service answered at this address",
-						"nextcloudAppMissing": "The GPodder Sync app isn't installed on this Nextcloud",
-						"notAuthorized": "Access wasn't granted. Try again and approve it in the browser.",
-						"sessionExpired": "The sync server rejected the saved credentials. Sign in again to resume syncing.",
-						"connectedAs": "Signed in as {{username}} on {{host}}",
+						"notFound": "Служба синхронизации gPodder не ответила на этот адрес",
+						"nextcloudAppMissing": "Приложение GPodder Sync не установлено в этом облаке",
+						"notAuthorized": "Доступ не был предоставлен. Попробуйте еще раз и подтвердите его в браузере.",
+						"sessionExpired": "Сервер синхронизации отклонил сохраненные учетные данные. Войдите снова для возобновления синхронизации.",
+						"connectedAs": "Вы вошли как {{username}} на {{host}}",
 						"syncNowAction": "Синхронизировать",
-						"lastSynced": "Last synced {{time}} ago",
-						"neverSynced": "Not synced yet",
-						"lastSyncFailedNetwork": "Last sync failed: the server couldn't be reached",
-						"lastSyncFailedServer": "Last sync failed: the server returned an error",
-						"syncSuccess": "Podcasts synced",
-						"syncOffline": "You're offline. Podcasts will sync when you're back online.",
-						"syncFailed": "Couldn't sync podcasts",
-						"onDeviceOnlyNote": "Only podcasts you added by feed URL are synced. Podcasts discovered through the Taddy directory aren't.",
-						"removedMessage": "Podcast sync disconnected",
-						"removeTitle": "Disconnect podcast sync",
-						"removeDescription": "Your podcasts and progress stay on this device and on the sync server. They just stop syncing.",
-						"deviceSubscriptions_one": "{{caption}} · {{count}} subscription",
-						"deviceSubscriptions_few": "{{caption}} · {{count}} subscriptions",
-						"deviceSubscriptions_many": "{{caption}} · {{count}} subscriptions",
-						"deviceSubscriptions_other": "{{caption}} · {{count}} subscriptions"
+						"lastSynced": "Последняя синхронизация {{time}} назад",
+						"neverSynced": "Еще не синхронизировано",
+						"lastSyncFailedNetwork": "Последняя синхронизация не удалась: сервер не может быть достигнут",
+						"lastSyncFailedServer": "Последняя синхронизация не удалась: сервер вернул ошибку",
+						"syncSuccess": "Подкасты синхронизированы",
+						"syncOffline": "Вы не в сети. Подкасты будут синхронизироваться когда вы вернетесь в сеть.",
+						"syncFailed": "Не удалось синхронизировать подкасты",
+						"onDeviceOnlyNote": "Будут синхронизированы только подкасты, добавленные URL-адресом фида. Подкасты обнаружены через директорию Taddy.",
+						"removedMessage": "Синхронизация подкастов отключена",
+						"removeTitle": "Отключить синхронизацию подкаста",
+						"removeDescription": "Ваши подкасты и прогресс остаются на этом устройстве и на сервере синхронизации. Они просто останавливают синхронизацию.",
+						"deviceSubscriptions_one": "{{caption}} · Подписка на {{count}}",
+						"deviceSubscriptions_few": "{{caption}} · Подписки на {{count}}",
+						"deviceSubscriptions_many": "{{caption}} · Подписки на {{count}}",
+						"deviceSubscriptions_other": "{{caption}} · Подписки на {{count}}"
 					}
 				},
 				"downloaders": {
@@ -2016,11 +2016,11 @@
 				"featureSettings": {
 					"title": "Возможности",
 					"podcastsLabel": "Подкасты",
-					"podcastsDescription": "Show podcasts across the app. Turning this off keeps your subscriptions and podcast settings.",
+					"podcastsDescription": "Показывать подкасты в приложении. Отключение этого режима сохраняет настройки подкастов.",
 					"internetRadioLabel": "Интернет-радио",
-					"internetRadioDescription": "Show internet radio stations across the app. Turning this off keeps your saved stations and radio settings.",
+					"internetRadioDescription": "Отображение интернет-радиостанций через приложение. Отключение этого режима сохраняет ваши сохранённые станции и настройки радио.",
 					"audiobooksLabel": "Аудиокниги",
-					"audiobooksDescription": "Show audiobooks across the app. Turning this off keeps your Audiobookshelf account, progress and downloads."
+					"audiobooksDescription": "Показывайте аудиокниги в приложении. Отключение этого отключает ваш аккаунт Audiobookshelf, прогресс и загрузки."
 				},
 				"libraryDisplaySettings": {
 					"title": "Моя медиатека",
@@ -2872,12 +2872,12 @@
 				}
 			},
 			"featureGate": {
-				"podcasts": "Podcasts are turned off",
-				"internetRadio": "Internet radio is turned off",
-				"audiobooks": "Audiobooks are turned off",
-				"description": "You can turn this back on here or in Settings > Appearance.",
+				"podcasts": "Подкасты отключены",
+				"internetRadio": "Интернет-радио отключено",
+				"audiobooks": "Аудиокниги отключены",
+				"description": "Вы можете снова включить это здесь или в Настройки > Внешний вид.",
 				"turnOn": "Включить",
-				"goBack": "Go back"
+				"goBack": "Вернуться"
 			},
 			"shared": {
 				"sort": {
