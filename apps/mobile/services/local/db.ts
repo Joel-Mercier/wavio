@@ -411,6 +411,8 @@ CREATE TABLE IF NOT EXISTS podcast_episodes (
 );
 CREATE INDEX IF NOT EXISTS idx_podcast_episodes_channel
   ON podcast_episodes(channel_id, publish_date DESC);
+CREATE INDEX IF NOT EXISTS idx_podcast_episodes_guid
+  ON podcast_episodes(guid);
 `;
 
 // MusicBrainz tag corrections. Kept in their own table rather than as columns on

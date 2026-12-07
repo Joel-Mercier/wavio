@@ -34,6 +34,7 @@ import useMusicFolderSelection from "@/hooks/useMusicFolderSelection";
 import { initAudiobookSync } from "@/services/audiobookPlayback";
 import { initAudiobookDownloads } from "@/services/audiobookshelf/downloads";
 import { isIndexBackedType } from "@/services/backend/serverTraits";
+import { initGpodderSync, stopGpodderSync } from "@/services/gpodderSync/sync";
 import { initJukeboxOnLaunch } from "@/services/jukebox";
 import {
   initLastFmScrobbler,
@@ -85,6 +86,7 @@ import useAuth, { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useBookmarks from "@/stores/bookmarks";
 import useCapabilityOverrides from "@/stores/capabilityOverrides";
 import useCarAuto from "@/stores/carAuto";
+import useGpodderSync from "@/stores/gpodderSync";
 import useHiddenTracks from "@/stores/hiddenTracks";
 import useLastFm from "@/stores/lastFm";
 import useLibrarySync from "@/stores/librarySync";
@@ -233,6 +235,8 @@ export default function AppLayout() {
         useListenBrainz.getState().__reset();
         resetLastFmScrobbler();
         useLastFm.getState().__reset();
+        stopGpodderSync();
+        useGpodderSync.getState().__reset();
         // The cache files live under the *outgoing* scope's directory and are
         // re-derivable, so the index is simply dropped rather than migrated.
         // Any download still writing carries the old scope's ids, hence the
@@ -327,6 +331,10 @@ export default function AppLayout() {
       initLastFmScrobbler();
     });
     useLastFm.persist.rehydrate();
+    useGpodderSync.persist.onFinishHydration(() => {
+      initGpodderSync();
+    });
+    useGpodderSync.persist.rehydrate();
     useOfflineMutations.persist.onFinishHydration(() => {
       initOfflineMutationReplay();
     });
@@ -387,6 +395,7 @@ export default function AppLayout() {
     stopOfflineMutationReplay();
     stopListenBrainzScrobbler();
     stopLastFmScrobbler();
+    stopGpodderSync();
   }, [isAuthenticated]);
 
   if (!isAuthenticated) {

@@ -1819,6 +1819,19 @@ function handlePlaybackStatus(status: AudioStatus) {
         force: true,
       });
     } else if (
+      isPodcastTrack(paused) &&
+      paused?.id === positionTrackId &&
+      pendingResumeId !== paused.id
+    ) {
+      recordPodcastProgress(
+        paused,
+        effectivePosition(status.currentTime ?? 0),
+        {
+          duration: status.duration,
+          force: true,
+        },
+      );
+    } else if (
       paused &&
       paused.id === positionTrackId &&
       pendingResumeId !== paused.id &&
@@ -1875,7 +1888,7 @@ function handlePlaybackStatus(status: AudioStatus) {
       });
       markAudiobookTrackFinished(previous);
     } else if (previous && isPodcastTrack(previous)) {
-      markPodcastTrackFinished(previous);
+      markPodcastTrackFinished(previous, status.duration);
     } else {
       clearPodcastProgress(previousId);
     }

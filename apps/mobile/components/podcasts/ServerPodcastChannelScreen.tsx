@@ -380,6 +380,7 @@ export default function ServerPodcastChannelScreen() {
       scrollEventThrottle={16}
       data={episodes}
       keyExtractor={(item) => item.id}
+      extraData={`${playingTrack?.id}:${isPlaying}`}
       renderItem={({ item }) => (
         <PodcastEpisodeRow
           episode={item}

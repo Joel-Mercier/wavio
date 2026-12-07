@@ -16,6 +16,7 @@ import { useFeatureEnabled } from "@/services/features";
 import useAudiobookshelf from "@/stores/audiobookshelf";
 import useAudioMuse from "@/stores/audioMuse";
 import { useAuthBase } from "@/stores/auth";
+import useGpodderSync from "@/stores/gpodderSync";
 import useLastFm from "@/stores/lastFm";
 import useListenBrainz from "@/stores/listenBrainz";
 import useMusicBrainz from "@/stores/musicbrainz";
@@ -86,6 +87,8 @@ export default function IntegrationsSection() {
     (store) => store.isConnected,
   );
   const audiobooksEnabled = useFeatureEnabled("audiobooks");
+  const podcastsEnabled = useFeatureEnabled("podcasts");
+  const isGpodderConnected = useGpodderSync((store) => store.isConnected);
   const listenBrainzUserName = useListenBrainz((store) => store.userName);
   const lastFmUserName = useLastFm((store) => store.userName);
 
@@ -119,6 +122,14 @@ export default function IntegrationsSection() {
             )}
             href="/integrations/audiobookshelf"
             isConfigured={isAudiobookshelfConnected}
+          />
+        )}
+        {podcastsEnabled && capabilities.podcastSync && (
+          <IntegrationRow
+            title={t("app.settings.integrations.gpodder.title")}
+            description={t("app.settings.integrations.gpodder.description")}
+            href="/integrations/podcast-sync"
+            isConfigured={isGpodderConnected}
           />
         )}
         {/* Offered on every backend, local library included: the app submits

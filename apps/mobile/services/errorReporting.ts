@@ -70,6 +70,7 @@ export type ReportApi =
   | "audiobookshelf"
   | "listenbrainz"
   | "lastfm"
+  | "gpodder"
   | "github";
 
 export type ReportContext = {

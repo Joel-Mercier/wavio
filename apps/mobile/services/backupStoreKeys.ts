@@ -42,6 +42,7 @@ export const BACKUP_SECRET_FIELDS: Readonly<Record<string, readonly string[]>> =
     tidarrStore: ["apiKey", "isConnected"],
     audioMuseStore: ["apiToken", "isConnected", "fingerprintSecret"],
     audiobookshelfStore: ["accessToken", "refreshToken", "isConnected"],
+    gpodderSyncStore: ["password", "isConnected"],
   };
 
 // Global stores deliberately left out of a backup. A backup leaves the device
@@ -80,6 +81,7 @@ export const SCOPED_STORE_NAMES = [
   "audiobookDownloadsStore",
   "listenBrainzStore",
   "lastFmStore",
+  "gpodderSyncStore",
   "lrclibPicksStore",
   "trackCacheStore",
   "carAutoStore",

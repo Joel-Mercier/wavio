@@ -10,6 +10,10 @@ export type BackendCapabilities = {
   // local library) channels are self-hosted on-device in the per-(server,user)
   // SQLite store with feeds parsed on-device. See services/backend/podcasts.ts.
   podcasts: boolean;
+  // Podcast subscriptions and listening progress sync through a gPodder
+  // server (services/gpodderSync). Only the on-device channels are synced: a
+  // Subsonic server's episodes carry no feed or media URL to match on.
+  podcastSync: boolean;
   smartPlaylists: boolean;
   bookmarks: boolean;
   setRating: boolean;
@@ -132,6 +136,7 @@ const SUBSONIC: BackendCapabilities = {
   sharing: true,
   internetRadio: true,
   podcasts: true,
+  podcastSync: false,
   smartPlaylists: false,
   bookmarks: true,
   setRating: true,
@@ -194,6 +199,7 @@ const NAVIDROME: BackendCapabilities = {
   // podcasts are self-hosted on-device instead (same flow as the local library;
   // see services/backend/podcasts.ts).
   podcasts: true,
+  podcastSync: true,
   shareTranscoding: true,
   songListSorting: true,
   albumListOrder: true,
@@ -206,6 +212,7 @@ const JELLYFIN: BackendCapabilities = {
   // Jellyfin has no podcast section, so podcasts are self-hosted on-device
   // instead (same flow as the local library; see services/backend/podcasts.ts).
   podcasts: true,
+  podcastSync: true,
   smartPlaylists: false,
   bookmarks: false,
   // Jellyfin only exposes thumbs-up/down via Likes; there's no 1-5 numeric
@@ -270,6 +277,7 @@ const LOCAL: BackendCapabilities = {
   sharing: false,
   internetRadio: true,
   podcasts: true,
+  podcastSync: true,
   smartPlaylists: false,
   bookmarks: false,
   setRating: true,

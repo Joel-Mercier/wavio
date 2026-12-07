@@ -220,6 +220,31 @@ describe("getPodcastResumePosition", () => {
   });
 });
 
+describe("re-saving a paused position", () => {
+  const t0 = new Date("2026-01-01T00:00:00Z").getTime();
+
+  test("keeps the time the position was reached", () => {
+    recordPodcastProgress(track(), 900, { force: true });
+    jest.advanceTimersByTime(10 * 60_000);
+    recordPodcastProgress(track(), 900.4, { force: true });
+    flushPodcastProgress();
+    expect(entryFor("ep-1")).toMatchObject({ position: 900, updatedAt: t0 });
+  });
+
+  test("never overwrites a newer position applied by sync", () => {
+    recordPodcastProgress(track(), 900, { force: true });
+    const entry = entryFor("ep-1");
+    if (!entry) throw new Error("no entry");
+    usePodcastsBase
+      .getState()
+      .setPodcastProgress({ ...entry, position: 1800, updatedAt: t0 + 60_000 });
+    jest.advanceTimersByTime(10 * 60_000);
+    flushPodcastProgress();
+    expect(entryFor("ep-1")?.position).toBe(1800);
+    expect(getPodcastResumePosition(track())).toBe(1800);
+  });
+});
+
 describe("source discrimination", () => {
   test("an explicit podcastSource is honoured, and scopes only server entries", () => {
     recordPodcastProgress(track({ podcastSource: "taddy" }), 900);
