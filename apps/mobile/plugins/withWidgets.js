@@ -764,7 +764,73 @@ import android.content.Intent
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val action = intent.getStringExtra("control") ?: return
-        WavioWidgetModule.emitControl(action)
+        WidgetControls.dispatch(ctx, action, this)
+    }
+}
+`;
+
+// Taps made while no JS listens are parked and React is started headlessly. The
+// receiver is held (goAsync) so the process keeps its priority while JS boots;
+// the hold is capped well under the broadcast timeout.
+const KT_CONTROLS = `package ${PACKAGE}.widget
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import com.facebook.react.ReactApplication
+
+object WidgetControls {
+    private const val TAG = "WavioWidget"
+    private const val PENDING_TTL_MS = 30_000L
+    private const val HOLD_MS = 9_000L
+    private const val MAX_PENDING = 5
+
+    private class Parked(val action: String, val at: Long)
+
+    private val main = Handler(Looper.getMainLooper())
+    private val lock = Any()
+    private var listener: Any? = null
+    private val pending = ArrayDeque<Parked>()
+    private var held: BroadcastReceiver.PendingResult? = null
+    private val release = Runnable {
+        val result = synchronized(lock) { held.also { held = null } }
+        result?.finish()
+    }
+
+    fun dispatch(ctx: Context, action: String, receiver: BroadcastReceiver) {
+        synchronized(lock) {
+            if (listener != null && WavioWidgetModule.emitControl(action)) return
+            if (pending.size >= MAX_PENDING) pending.removeFirst()
+            pending.addLast(Parked(action, SystemClock.elapsedRealtime()))
+            if (held == null) {
+                held = receiver.goAsync()
+                main.postDelayed(release, HOLD_MS)
+            }
+        }
+        startReactHost(ctx)
+    }
+
+    fun takePending(owner: Any): List<String> = synchronized(lock) {
+        listener = owner
+        val now = SystemClock.elapsedRealtime()
+        val actions = pending.filter { now - it.at < PENDING_TTL_MS }.map { it.action }
+        pending.clear()
+        actions
+    }
+
+    fun stopListening(owner: Any) {
+        synchronized(lock) { if (listener === owner) listener = null }
+    }
+
+    private fun startReactHost(ctx: Context) {
+        val host = (ctx.applicationContext as? ReactApplication)?.reactHost ?: return
+        if (host.currentReactContext != null) return
+        main.post {
+            runCatching { host.start() }.onFailure { Log.w(TAG, "react host start failed", it) }
+        }
     }
 }
 `;
@@ -773,6 +839,8 @@ const KT_MODULE = `package ${PACKAGE}.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -836,6 +904,19 @@ class WavioWidgetModule(reactCtx: ReactApplicationContext) : ReactContextBaseJav
     }
 
     @ReactMethod
+    fun takePendingControls(promise: Promise) {
+        val actions = Arguments.createArray()
+        WidgetControls.takePending(this).forEach { actions.pushString(it) }
+        promise.resolve(actions)
+    }
+
+    override fun invalidate() {
+        WidgetControls.stopListening(this)
+        if (ctxRef === reactApplicationContext) ctxRef = null
+        super.invalidate()
+    }
+
+    @ReactMethod
     fun addListener(eventName: String) {
         // no-op: required for RN event emitter
     }
@@ -849,11 +930,12 @@ class WavioWidgetModule(reactCtx: ReactApplicationContext) : ReactContextBaseJav
         @Volatile
         private var ctxRef: ReactApplicationContext? = null
 
-        fun emitControl(action: String) {
-            val ctx = ctxRef ?: return
-            if (!ctx.hasActiveReactInstance()) return
+        fun emitControl(action: String): Boolean {
+            val ctx = ctxRef ?: return false
+            if (!ctx.hasActiveReactInstance()) return false
             ctx.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit("WavioWidgetControl", action)
+            return true
         }
     }
 }
@@ -975,6 +1057,7 @@ const withWidgetResources = (config) =>
       writeKt("NowPlayingWidgetProvider.kt", KT_NOW_PLAYING_PROVIDER);
       writeKt("RecentPlaysWidgetProvider.kt", KT_RECENT_PROVIDER);
       writeKt("WidgetActionReceiver.kt", KT_ACTION_RECEIVER);
+      writeKt("WidgetControls.kt", KT_CONTROLS);
       writeKt("WavioWidgetModule.kt", KT_MODULE);
       writeKt("WavioWidgetPackage.kt", KT_PACKAGE);
 

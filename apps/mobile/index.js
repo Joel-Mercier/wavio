@@ -23,6 +23,8 @@ import { startLockScreenMirror } from "./services/playback/lockScreenMirror";
 // Decides when the unreachable-server recovery poll may run (foreground,
 // playing, or a car connected) — including on a headless car boot.
 import { startRecoveryPollGate } from "./services/recoveryPollGate";
+// Answers widget buttons tapped while the app was killed (headless boot).
+import { startWidgetControls } from "./services/widget";
 
 try {
   startHomeShortcutsSync();
@@ -64,4 +66,10 @@ try {
   startAutoBackupScheduler();
 } catch (e) {
   console.warn("[autoBackup] failed to start scheduler", e);
+}
+
+try {
+  startWidgetControls();
+} catch (e) {
+  console.warn("[widget] failed to start widget controls", e);
 }
