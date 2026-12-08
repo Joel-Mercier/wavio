@@ -103,7 +103,12 @@ type ParsedLine = {
   key?: string;
 };
 
-type InlineLayer = { lang: string; start?: number; value: string };
+type InlineLayer = {
+  lang: string;
+  start?: number;
+  value: string;
+  cues?: LyricCue[];
+};
 
 type LineBuilder = {
   cues: LyricCue[];
@@ -113,20 +118,22 @@ type LineBuilder = {
   pronunciations: InlineLayer[];
 };
 
-// Adjacent spans with no whitespace between them are syllables of one word;
-// they merge so the word renders whole and fills across its full span.
+const newLineBuilder = (): LineBuilder => ({
+  cues: [],
+  text: "",
+  background: [],
+  translations: [],
+  pronunciations: [],
+});
+
+// Syllables of one word stay separate cues, so each fills at its own pace;
+// the renderer joins them back from the line's text.
 function appendCue(
   cues: LyricCue[],
   start: number,
   end: number | undefined,
   value: string,
 ) {
-  const prev = cues[cues.length - 1];
-  if (prev && !/\s$/.test(prev.value)) {
-    prev.value += value;
-    prev.end = end ?? prev.end;
-    return;
-  }
   cues.push({ start, end, byteStart: 0, byteEnd: 0, value });
 }
 
@@ -232,9 +239,19 @@ function headLayers(
     const lang = attr(layer, "lang") ?? "und";
     return findAll(childrenOf(layer), "text").flatMap((text) => {
       const key = attr(text, "for");
+      if (!key || !startByKey.has(key)) return [];
+      const start = startByKey.get(key);
       const value = collapse(textOf(text)).trim();
-      if (!key || !value || !startByKey.has(key)) return [];
-      return [{ lang, start: startByKey.get(key), value }];
+      if (!value) return [];
+      const builder = newLineBuilder();
+      walkLine(childrenOf(text), builder, builder.cues, start);
+      // Timings only count when they cover the whole text: a fill renders the
+      // cues alone, so untimed or background text would vanish from the row.
+      const timed =
+        builder.cues.length > 0 &&
+        !builder.background.length &&
+        lineValue(builder.cues, "") === value;
+      return [{ lang, start, value, ...(timed ? { cues: builder.cues } : {}) }];
     });
   });
 }
@@ -244,13 +261,27 @@ function groupLayers(
   kind: "translation" | "pronunciation",
   synced: boolean,
 ): StructuredLyrics[] {
-  const byLang = new Map<string, Line[]>();
-  for (const { lang, start, value } of layers) {
-    const lines = byLang.get(lang) ?? [];
-    lines.push({ value, start });
-    byLang.set(lang, lines);
+  const byLang = new Map<string, { line: Line[]; cueLine: CueLine[] }>();
+  for (const { lang, start, value, cues } of layers) {
+    const entry = byLang.get(lang) ?? { line: [], cueLine: [] };
+    entry.line.push({ value, start });
+    if (cues?.length) {
+      entry.cueLine.push({
+        index: entry.line.length - 1,
+        start,
+        value,
+        cue: withOffsets(cues),
+      });
+    }
+    byLang.set(lang, entry);
   }
-  return [...byLang].map(([lang, line]) => ({ kind, lang, synced, line }));
+  return [...byLang].map(([lang, { line, cueLine }]) => ({
+    kind,
+    lang,
+    synced,
+    line,
+    ...(cueLine.length ? { cueLine } : {}),
+  }));
 }
 
 export function parseTtmlLyrics(
@@ -277,13 +308,7 @@ export function parseTtmlLyrics(
     const start = parseTtmlTime(attr(p, "begin"));
     const end = parseTtmlTime(attr(p, "end"));
     const agentId = attr(p, "agent");
-    const builder: LineBuilder = {
-      cues: [],
-      text: "",
-      background: [],
-      translations: [],
-      pronunciations: [],
-    };
+    const builder = newLineBuilder();
     walkLine(childrenOf(p), builder, builder.cues, start);
     translations.push(...builder.translations);
     pronunciations.push(...builder.pronunciations);

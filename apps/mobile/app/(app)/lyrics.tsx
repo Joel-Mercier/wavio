@@ -2,11 +2,9 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import AudioLines from "lucide-react-native/icons/audio-lines";
 import Cast from "lucide-react-native/icons/cast";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
-import Languages from "lucide-react-native/icons/languages";
 import Share2 from "lucide-react-native/icons/share-2";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +15,7 @@ import FadeOut from "@/components/FadeOut";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import PlayPauseButton from "@/components/PlayPauseButton";
 import LyricsBody from "@/components/player/LyricsBody";
-import LyricsLayersSheet from "@/components/player/LyricsLayersSheet";
+import LyricsQuickActions from "@/components/player/LyricsQuickActions";
 import { openOutputSheet } from "@/components/player/OutputSheet";
 import PlaybackSlider from "@/components/player/PlaybackSlider";
 import PlayerSheets from "@/components/player/PlayerSheets";
@@ -53,6 +51,7 @@ import useCast from "@/stores/cast";
 import useJukebox from "@/stores/jukebox";
 import useUpnp from "@/stores/upnp";
 import { logError } from "@/utils/log";
+import { hasLyricContent } from "@/utils/lyrics";
 import { cn } from "@/utils/tailwind";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 
@@ -67,10 +66,6 @@ export default function LyricsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const isTwoColumn = useIsTwoColumnPlayer();
-  const karaokeEnabled = useApp((s) => s.karaokeEnabled);
-  const setKaraokeEnabled = useApp((s) => s.setKaraokeEnabled);
-  const translationLang = useApp((s) => s.lyricsTranslationLang);
-  const showPronunciation = useApp((s) => s.lyricsShowPronunciation);
   const capabilities = useCapabilities();
   const isOnline = useIsOnline();
   const router = useRouter();
@@ -79,7 +74,7 @@ export default function LyricsScreen() {
   const actionsSheetRef = useRef<BottomSheetModal>(null);
   const shareSheetRef = useRef<BottomSheetModal>(null);
   const shareOptionsSheetRef = useRef<BottomSheetModal>(null);
-  const layersSheetRef = useRef<BottomSheetModal>(null);
+  const displaySheetRef = useRef<BottomSheetModal>(null);
   const [shareUrl, setShareUrl] = useState("");
   const jukeboxActive = useJukebox((s) => s.active);
   const upnpConnected = useUpnp((s) => s.connected);
@@ -95,11 +90,9 @@ export default function LyricsScreen() {
     lyrics,
     hasKaraoke,
     layers,
-    hasTranslations,
-    hasPronunciation,
     isLoading: lyricsLoading,
   } = useSyncedLyrics(playingTrack);
-  const hasLayers = hasTranslations || hasPronunciation;
+  const hasLyrics = hasLyricContent(lyrics);
   useKeepScreenAwake(lyricsKeepScreenOn && isPlaying, "lyrics");
   const doShare = useCreateShare();
   const canTranscodeShares = useCanTranscodeShares();
@@ -125,12 +118,8 @@ export default function LyricsScreen() {
     openOutputSheet();
   };
 
-  const handleToggleKaraoke = () => {
-    setKaraokeEnabled(!karaokeEnabled);
-  };
-
-  const handleLayersPress = () => {
-    layersSheetRef.current?.present();
+  const handleDisplayPress = () => {
+    displaySheetRef.current?.present();
   };
 
   const createShareLink = (options?: ShareLinkOptions) => {
@@ -249,35 +238,12 @@ export default function LyricsScreen() {
               {playingTrack?.artist || t("app.shared.unknownArtist")}
             </Text>
           </VStack>
-          {hasLayers || hasKaraoke ? (
-            <HStack className="items-center gap-x-2">
-              {hasLayers && (
-                <FadeOutScaleDown
-                  onPress={handleLayersPress}
-                  className="w-10 h-10 rounded-full bg-black/40 items-center justify-center"
-                >
-                  <Languages
-                    size={20}
-                    color={
-                      translationLang || showPronunciation
-                        ? emerald500
-                        : "white"
-                    }
-                  />
-                </FadeOutScaleDown>
-              )}
-              {hasKaraoke && (
-                <FadeOutScaleDown
-                  onPress={handleToggleKaraoke}
-                  className="w-10 h-10 rounded-full bg-black/40 items-center justify-center"
-                >
-                  <AudioLines
-                    size={20}
-                    color={karaokeEnabled ? emerald500 : "white"}
-                  />
-                </FadeOutScaleDown>
-              )}
-            </HStack>
+          {hasLyrics || hasKaraoke ? (
+            <LyricsQuickActions
+              hasLyrics={hasLyrics}
+              hasKaraoke={hasKaraoke}
+              onDisplayPress={handleDisplayPress}
+            />
           ) : (
             <Box className="w-10 h-10" />
           )}
@@ -335,17 +301,14 @@ export default function LyricsScreen() {
         actionsSheetRef={actionsSheetRef}
         playingTrack={playingTrack ?? null}
         hideLyricsAction
+        lyricsDisplaySheetRef={displaySheetRef}
+        lyricLayers={hasLyrics ? layers : undefined}
       />
       <ShareOptionsSheet
         sheetRef={shareOptionsSheetRef}
         onConfirm={createShareLink}
       />
       <ShareLinkSheet sheetRef={shareSheetRef} url={shareUrl} />
-      <LyricsLayersSheet
-        sheetRef={layersSheetRef}
-        translations={layers.translations}
-        pronunciations={layers.pronunciations}
-      />
     </LinearGradient>
   );
 }

@@ -23,6 +23,7 @@ export function findCurrentLineIndex(
   lines: Line[],
   positionMs: number,
 ): number {
+  "worklet";
   if (lines.length === 0) return -1;
   let lo = 0;
   let hi = lines.length - 1;
@@ -84,7 +85,42 @@ export function getCueLineForLine(
   return lyrics?.cueLine?.find((c) => c.index === lineIndex);
 }
 
-export type FillWord = { text: string; start: number; end: number };
+// Scripts written without spaces between words, where a line may break between
+// any two characters.
+const UNSPACED_SCRIPT_RE = /[฀-๿　-ヿ㐀-䶿一-鿿豈-﫿＀-￯]/;
+
+const isUnspacedScript = (char: string | undefined) =>
+  !!char && UNSPACED_SCRIPT_RE.test(char);
+
+// Whether each cue is followed by a space. Read from the line's own text,
+// because cue values are trimmed by some servers and byte offsets don't share
+// one convention: Navidrome's are inclusive UTF-8, ours are exclusive UTF-16.
+// Japanese words and the syllables of one romanised word are timed as separate
+// cues with nothing between them.
+export function cueSpacing(cueLine: CueLine): boolean[] {
+  const cues = cueLine.cue ?? [];
+  const text = cueLine.value ?? "";
+  let cursor = 0;
+  return cues.map((cue, i) => {
+    const next = cues[i + 1];
+    const core = cue.value.trim();
+    if (!next || !core) return false;
+    if (/\s$/.test(cue.value) || /^\s/.test(next.value)) return true;
+    const at = core ? text.indexOf(core, cursor) : -1;
+    if (at >= 0) {
+      cursor = at + core.length;
+      return /\s/.test(text.charAt(cursor));
+    }
+    return !(
+      isUnspacedScript(core.at(-1)) || isUnspacedScript(next.value.trim()[0])
+    );
+  });
+}
+
+export type FillSegment = { text: string; start: number; end: number };
+// Segments of one word render joined and never break across lines, so a word
+// timed syllable by syllable still fills each syllable at its own pace.
+export type FillWord = { segments: FillSegment[]; spaceAfter: boolean };
 
 const FALLBACK_CUE_MS = 600;
 const LAST_CUE_MIN_CAP_MS = 1500;
@@ -101,29 +137,55 @@ function median(values: number[]): number {
 // line's own pace, which still leaves room for a held note.
 export function buildFillWords(cueLine: CueLine): FillWord[] {
   const cues = cueLine.cue ?? [];
-  const words = cues
-    .map((cue, i) => {
-      const end =
-        cue.end ??
-        cues[i + 1]?.start ??
-        cueLine.end ??
-        cue.start + FALLBACK_CUE_MS;
-      return {
-        text: cue.value.trim(),
-        start: cue.start,
-        end: Math.max(cue.start, end),
-      };
-    })
-    .filter((w) => w.text.length > 0);
-  const last = words[words.length - 1];
+  const spacing = cueSpacing(cueLine);
+  const segments: (FillSegment & { spaceAfter: boolean })[] = [];
+  cues.forEach((cue, i) => {
+    const text = cue.value.trim();
+    if (!text) {
+      const prev = segments[segments.length - 1];
+      if (prev) prev.spaceAfter = true;
+      return;
+    }
+    const end =
+      cue.end ??
+      cues[i + 1]?.start ??
+      cueLine.end ??
+      cue.start + FALLBACK_CUE_MS;
+    segments.push({
+      text,
+      start: cue.start,
+      end: Math.max(cue.start, end),
+      spaceAfter: spacing[i],
+    });
+  });
+
+  const last = segments[segments.length - 1];
   if (last) {
-    const others = words.slice(0, -1).map((w) => w.end - w.start);
+    const others = segments.slice(0, -1).map((s) => s.end - s.start);
     const cap = Math.max(
       LAST_CUE_MIN_CAP_MS,
       others.length ? LAST_CUE_MEDIAN_FACTOR * median(others) : 0,
     );
     last.end = Math.min(last.end, last.start + cap);
+    last.spaceAfter = false;
   }
+
+  const words: FillWord[] = [];
+  segments.forEach(({ spaceAfter, ...segment }, i) => {
+    const prev = segments[i - 1];
+    const word = words[words.length - 1];
+    const joins =
+      word &&
+      !prev.spaceAfter &&
+      !isUnspacedScript(prev.text.at(-1)) &&
+      !isUnspacedScript(segment.text[0]);
+    if (joins) {
+      word.segments.push(segment);
+      word.spaceAfter = spaceAfter;
+    } else {
+      words.push({ segments: [segment], spaceAfter });
+    }
+  });
   return words;
 }
 
@@ -200,30 +262,204 @@ export function agentAlign(role: string | undefined): LyricAlign {
 // guaranteed 1:1 line alignment, so map each layer line onto the main line whose
 // [start, nextStart) window contains it. Falls back to positional index mapping
 // when the main layer is unsynced (no timestamps to bucket by).
+export type AlignedLayerLine = { line: Line; index: number };
+
 export function alignLayerToMain(
   mainLines: Line[],
   layerLines: Line[] | undefined,
-): Line[][] {
-  const buckets: Line[][] = mainLines.map(() => []);
+): AlignedLayerLine[][] {
+  const buckets: AlignedLayerLine[][] = mainLines.map(() => []);
   if (!layerLines?.length || !mainLines.length) return buckets;
 
   const mainSynced = mainLines.some((l) => l.start != null);
   const layerSynced = layerLines.some((l) => l.start != null);
 
   if (!mainSynced || !layerSynced) {
-    layerLines.forEach((line, i) => {
-      if (i < buckets.length) buckets[i].push(line);
+    layerLines.forEach((line, index) => {
+      if (index < buckets.length) buckets[index].push({ line, index });
     });
     return buckets;
   }
 
-  for (const line of layerLines) {
-    const start = line.start ?? 0;
-    const target = findCurrentLineIndex(mainLines, start);
-    if (target >= 0) buckets[target].push(line);
-    else if (buckets.length) buckets[0].push(line);
-  }
+  layerLines.forEach((line, index) => {
+    const target = findCurrentLineIndex(mainLines, line.start ?? 0);
+    buckets[Math.max(0, target)].push({ line, index });
+  });
   return buckets;
+}
+
+export type LyricLayers = {
+  main: StructuredLyrics | null;
+  translations: StructuredLyrics[];
+  pronunciations: StructuredLyrics[];
+};
+
+// The preferred language when the track has it, else its first translation.
+export function pickTranslation(
+  translations: StructuredLyrics[],
+  show: boolean,
+  preferredLang: string | null,
+): StructuredLyrics | null {
+  if (!show) return null;
+  return (
+    translations.find((l) => l.lang === preferredLang) ??
+    translations[0] ??
+    null
+  );
+}
+
+export type LyricLayerKind = "original" | "pronunciation" | "translation";
+export type LyricLeadLayer = "original" | "pronunciation";
+export type LyricsTextSize = "sm" | "md" | "lg" | "xl" | "2xl";
+
+export const LYRIC_LAYER_KINDS: LyricLayerKind[] = [
+  "original",
+  "pronunciation",
+  "translation",
+];
+export const LYRICS_TEXT_SIZES: LyricsTextSize[] = [
+  "sm",
+  "md",
+  "lg",
+  "xl",
+  "2xl",
+];
+export const DEFAULT_LYRIC_LAYER_SIZES: Record<LyricLayerKind, LyricsTextSize> =
+  { original: "xl", pronunciation: "sm", translation: "sm" };
+
+export function stepTextSize(
+  size: LyricsTextSize,
+  delta: number,
+): LyricsTextSize {
+  const index = Math.max(0, LYRICS_TEXT_SIZES.indexOf(size));
+  const next = Math.min(
+    LYRICS_TEXT_SIZES.length - 1,
+    Math.max(0, index + delta),
+  );
+  return LYRICS_TEXT_SIZES[next];
+}
+
+// A persisted order is trusted only as far as it names known layers once each;
+// anything missing is appended in the default order.
+export function normalizeLayerOrder(order: unknown): LyricLayerKind[] {
+  const known = Array.isArray(order)
+    ? order.filter(
+        (kind, i): kind is LyricLayerKind =>
+          (LYRIC_LAYER_KINDS as unknown[]).includes(kind) &&
+          order.indexOf(kind) === i,
+      )
+    : [];
+  return [...known, ...LYRIC_LAYER_KINDS.filter((k) => !known.includes(k))];
+}
+
+// Moves a layer past its nearest neighbour among the layers this track has, so
+// a step in the sheet always changes what is on screen.
+export function moveLayer(
+  order: LyricLayerKind[],
+  kind: LyricLayerKind,
+  direction: -1 | 1,
+  available: LyricLayerKind[],
+): LyricLayerKind[] {
+  const next = normalizeLayerOrder(order);
+  const from = next.indexOf(kind);
+  let to = from + direction;
+  while (to >= 0 && to < next.length && !available.includes(next[to])) {
+    to += direction;
+  }
+  if (to < 0 || to >= next.length) return next;
+  [next[from], next[to]] = [next[to], next[from]];
+  return next;
+}
+
+export type LyricRow = {
+  kind: LyricLayerKind;
+  value: string;
+  cueLine?: CueLine;
+  // The row the user sings along with: the most prominent one.
+  lead: boolean;
+  // The row carrying the word highlight on this line, at most one per line.
+  fill: boolean;
+};
+
+export type LyricGroupsInput = {
+  main: StructuredLyrics | null;
+  pronunciation: StructuredLyrics | null;
+  translation: StructuredLyrics | null;
+  order: LyricLayerKind[];
+  lead: LyricLeadLayer;
+  showOriginal: boolean;
+};
+
+const hasCues = (row: LyricRow) => !!row.cueLine?.cue?.length;
+
+function layerRows(
+  layer: StructuredLyrics | null,
+  aligned: AlignedLayerLine[] | undefined,
+  kind: LyricLayerKind,
+): LyricRow[] {
+  return (aligned ?? [])
+    .filter(({ line }) => line.value.trim().length > 0)
+    .map(({ line, index }) => ({
+      kind,
+      value: line.value,
+      cueLine: getCueLineForLine(layer, index),
+      lead: false,
+      fill: false,
+    }));
+}
+
+// One group per main line, holding every visible layer in the chosen order.
+// A transliteration usually covers only the lines in a foreign script, so a
+// line without one always shows its original, whatever the settings say.
+export function buildLyricGroups({
+  main,
+  pronunciation,
+  translation,
+  order,
+  lead,
+  showOriginal,
+}: LyricGroupsInput): LyricRow[][] {
+  const lines = main?.line ?? [];
+  const pronunciationByLine = alignLayerToMain(lines, pronunciation?.line);
+  const translationByLine = alignLayerToMain(lines, translation?.line);
+  const sequence = normalizeLayerOrder(order);
+
+  return lines.map((line, index) => {
+    const pronunciations = layerRows(
+      pronunciation,
+      pronunciationByLine[index],
+      "pronunciation",
+    );
+    const original: LyricRow = {
+      kind: "original",
+      value: line.value,
+      cueLine: getCueLineForLine(main, index),
+      lead: false,
+      fill: false,
+    };
+    const originals =
+      showOriginal || pronunciations.length === 0 ? [original] : [];
+    const leadRows =
+      (lead === "pronunciation" || originals.length === 0) &&
+      pronunciations.length > 0
+        ? pronunciations
+        : originals;
+    const otherRows = leadRows === originals ? pronunciations : originals;
+    for (const row of leadRows) row.lead = true;
+    const fillRow = leadRows.find(hasCues) ?? otherRows.find(hasCues);
+    if (fillRow) fillRow.fill = true;
+
+    const byKind: Record<LyricLayerKind, LyricRow[]> = {
+      original: originals,
+      pronunciation: pronunciations,
+      translation: layerRows(
+        translation,
+        translationByLine[index],
+        "translation",
+      ),
+    };
+    return sequence.flatMap((kind) => byKind[kind]);
+  });
 }
 
 // Removes LRC time tokens left inside a line's text — either bracketed line

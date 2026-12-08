@@ -35,6 +35,7 @@ import PlayPauseButton from "@/components/PlayPauseButton";
 import AudioQualityLine from "@/components/player/AudioQualityLine";
 import CurrentLyricLine from "@/components/player/CurrentLyricLine";
 import LyricsBody from "@/components/player/LyricsBody";
+import LyricsQuickActions from "@/components/player/LyricsQuickActions";
 import { openOutputSheet } from "@/components/player/OutputSheet";
 import PlaybackSlider from "@/components/player/PlaybackSlider";
 import PlayerBookmarks from "@/components/player/PlayerBookmarks";
@@ -149,6 +150,7 @@ export default function PlayerScreen() {
   const actionsSheetRef = useRef<BottomSheetModal>(null);
   const speedSheetRef = useRef<BottomSheetModal>(null);
   const lyricsPickerSheetRef = useRef<BottomSheetModal>(null);
+  const lyricsDisplaySheetRef = useRef<BottomSheetModal>(null);
   const chaptersSheetRef = useRef<BottomSheetModal>(null);
   const jukeboxActive = useJukebox((s) => s.active);
   const upnpConnected = useUpnp((s) => s.connected);
@@ -803,11 +805,25 @@ export default function PlayerScreen() {
             {!isRadio &&
               !isSpokenWord &&
               lyricsSource !== "off" &&
-              (showInlineLyrics || !hasSyncedLyrics ? (
+              (showInlineLyrics ? (
+                <Animated.View
+                  style={lyricsFadeStyle}
+                  className="h-12 px-6 flex-row items-center justify-end"
+                >
+                  <LyricsQuickActions
+                    hasLyrics={hasLyricContent(lyrics)}
+                    hasKaraoke={hasKaraoke}
+                    onDisplayPress={() =>
+                      lyricsDisplaySheetRef.current?.present()
+                    }
+                  />
+                </Animated.View>
+              ) : !hasSyncedLyrics ? (
                 <Box className="h-12" />
               ) : (
                 <CurrentLyricLine
                   lyrics={lyrics}
+                  layers={layers}
                   visible={isFocused}
                   onPress={() => setPlayerInlineLyrics(true)}
                 />
@@ -1060,8 +1076,10 @@ export default function PlayerScreen() {
         actionsSheetRef={actionsSheetRef}
         speedSheetRef={speedSheetRef}
         lyricsPickerSheetRef={lyricsPickerSheetRef}
+        lyricsDisplaySheetRef={lyricsDisplaySheetRef}
         playingTrack={playingTrack ?? null}
         hasKaraoke={hasKaraoke}
+        lyricLayers={hasLyricContent(lyrics) ? layers : undefined}
         onAddFavoritePodcast={handleAddFavoritePodcastPress}
         onRemoveFavoritePodcast={handleRemoveFavoritePodcastPress}
       />

@@ -140,7 +140,7 @@ describe("parseTtmlLyrics", () => {
     expect(lyrics.agents).toEqual([{ id: "bg:v1", role: "bg" }]);
   });
 
-  it("merges syllable spans that have no space between them", () => {
+  it("keeps syllable spans as separate cues", () => {
     const [lyrics] = parseTtmlLyrics(`<tt><body><p begin="0s">
       <span begin="0s" end="0.2s">beau</span><span begin="0.2s" end="0.4s">ti</span><span begin="0.4s" end="0.8s">ful</span> <span begin="1s" end="1.5s">day</span>
     </p></body></tt>`);
@@ -151,9 +151,50 @@ describe("parseTtmlLyrics", () => {
         end,
       ]),
     ).toEqual([
-      ["beautiful ", 0, 800],
+      ["beau", 0, 200],
+      ["ti", 200, 400],
+      ["ful ", 400, 800],
       ["day", 1000, 1500],
     ]);
+    expect(lyrics.line[0].value).toBe("beautiful day");
+  });
+
+  it("times head transliterations that carry their own spans", () => {
+    const [, pronunciation] =
+      parseTtmlLyrics(`<tt xmlns:itunes="http://music.apple.com/lyric-ttml-internal"><head><metadata><iTunesMetadata>
+      <transliterations><transliteration xml:lang="ja-Latn">
+        <text for="L1"><span begin="0s" end="0.6s">yo</span><span begin="0.6s" end="1.2s">ru</span> <span begin="1.2s" end="1.8s">no</span></text>
+      </transliteration></transliterations>
+    </iTunesMetadata></metadata></head>
+    <body><p begin="0s" end="2s" itunes:key="L1"><span begin="0s" end="1.2s">夜</span><span begin="1.2s" end="1.8s">の</span></p></body></tt>`);
+    expect(pronunciation).toMatchObject({
+      kind: "pronunciation",
+      lang: "ja-Latn",
+      line: [{ value: "yoru no", start: 0 }],
+    });
+    expect(
+      pronunciation.cueLine?.[0]?.cue?.map(({ value, start }) => [
+        value,
+        start,
+      ]),
+    ).toEqual([
+      ["yo", 0],
+      ["ru ", 600],
+      ["no", 1200],
+    ]);
+    expect(pronunciation.cueLine?.[0]?.index).toBe(0);
+  });
+
+  it("keeps head layer text its timings don't cover", () => {
+    const [, pronunciation] =
+      parseTtmlLyrics(`<tt xmlns:itunes="http://music.apple.com/lyric-ttml-internal"><head><metadata><iTunesMetadata>
+      <transliterations><transliteration xml:lang="ja-Latn">
+        <text for="L1"><span begin="0s" end="0.6s">yoru</span> <span ttm:role="x-bg"><span begin="1s" end="1.5s">(ah)</span></span></text>
+      </transliteration></transliterations>
+    </iTunesMetadata></metadata></head>
+    <body><p begin="0s" end="2s" itunes:key="L1"><span begin="0s" end="1.2s">夜</span></p></body></tt>`);
+    expect(pronunciation.line).toEqual([{ value: "yoru (ah)", start: 0 }]);
+    expect(pronunciation.cueLine).toBeUndefined();
   });
 
   it("collects inline translation and romanisation spans", () => {

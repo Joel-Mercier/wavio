@@ -282,8 +282,36 @@ describe("app store", () => {
     await useAppBase.persist.rehydrate();
     expect(useAppBase.getState().autoSignOutOnServerUnreachable).toBe(false);
     const persisted = JSON.parse(storage.getItem("app") as string);
-    expect(persisted.version).toBe(3);
+    expect(persisted.version).toBe(4);
     expect(persisted.state.autoSignOutOnServerUnreachable).toBe(false);
+  });
+
+  it("migrates v3 translations to the show-translation setting", async () => {
+    const storage = (
+      jest.requireMock("@/config/storage") as {
+        zustandStorage: { setItem: (k: string, v: string) => void };
+      }
+    ).zustandStorage;
+    storage.setItem(
+      "app",
+      JSON.stringify({
+        state: { lyricsTranslationLang: "fr", libraryFilter: [] },
+        version: 3,
+      }),
+    );
+    await useAppBase.persist.rehydrate();
+    expect(useAppBase.getState().lyricsShowTranslation).toBe(true);
+    expect(useAppBase.getState().lyricsTranslationLang).toBe("fr");
+
+    storage.setItem(
+      "app",
+      JSON.stringify({
+        state: { lyricsTranslationLang: null, libraryFilter: [] },
+        version: 3,
+      }),
+    );
+    await useAppBase.persist.rehydrate();
+    expect(useAppBase.getState().lyricsShowTranslation).toBe(false);
   });
 
   it("partialize excludes showDrawer from persisted state", async () => {

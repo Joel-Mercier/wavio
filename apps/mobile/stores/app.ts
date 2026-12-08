@@ -12,6 +12,14 @@ import { type AlbumSortType, DEFAULT_ALBUM_SORT } from "@/utils/albumSort";
 import { type ArtistSortType, DEFAULT_ARTIST_SORT } from "@/utils/artistSort";
 import createSelectors from "@/utils/createSelectors";
 import { DEFAULT_LIBRARY_SORT, type LibrarySort } from "@/utils/librarySort";
+import {
+  DEFAULT_LYRIC_LAYER_SIZES,
+  LYRIC_LAYER_KINDS,
+  type LyricLayerKind,
+  type LyricLeadLayer,
+  type LyricsTextSize,
+  normalizeLayerOrder,
+} from "@/utils/lyrics";
 import { DEFAULT_PLAYLIST_FOLDER_SEPARATOR } from "@/utils/playlistFolders";
 import { DEFAULT_SONG_SORT, type SongSortType } from "@/utils/songSort";
 import type { SortType } from "@/utils/sort";
@@ -205,8 +213,18 @@ interface AppStore {
   setKaraokeWordFill: (karaokeWordFill: boolean) => void;
   lyricsTranslationLang: string | null;
   setLyricsTranslationLang: (lyricsTranslationLang: string | null) => void;
+  lyricsShowTranslation: boolean;
+  setLyricsShowTranslation: (lyricsShowTranslation: boolean) => void;
   lyricsShowPronunciation: boolean;
   setLyricsShowPronunciation: (lyricsShowPronunciation: boolean) => void;
+  lyricsShowOriginal: boolean;
+  setLyricsShowOriginal: (lyricsShowOriginal: boolean) => void;
+  lyricsLayerOrder: LyricLayerKind[];
+  setLyricsLayerOrder: (lyricsLayerOrder: LyricLayerKind[]) => void;
+  lyricsLayerSizes: Record<LyricLayerKind, LyricsTextSize>;
+  setLyricsLayerSize: (kind: LyricLayerKind, size: LyricsTextSize) => void;
+  lyricsLead: LyricLeadLayer;
+  setLyricsLead: (lyricsLead: LyricLeadLayer) => void;
   lyricsKeepScreenOn: boolean;
   setLyricsKeepScreenOn: (lyricsKeepScreenOn: boolean) => void;
   // Player screen: show the lyrics in place of the cover art.
@@ -488,9 +506,31 @@ export const useAppBase = create<AppStore>()(
       setLyricsTranslationLang: (lyricsTranslationLang: string | null) => {
         set({ lyricsTranslationLang });
       },
+      lyricsShowTranslation: false,
+      setLyricsShowTranslation: (lyricsShowTranslation: boolean) => {
+        set({ lyricsShowTranslation });
+      },
       lyricsShowPronunciation: false,
       setLyricsShowPronunciation: (lyricsShowPronunciation: boolean) => {
         set({ lyricsShowPronunciation });
+      },
+      lyricsShowOriginal: true,
+      setLyricsShowOriginal: (lyricsShowOriginal: boolean) => {
+        set({ lyricsShowOriginal });
+      },
+      lyricsLayerOrder: LYRIC_LAYER_KINDS,
+      setLyricsLayerOrder: (lyricsLayerOrder: LyricLayerKind[]) => {
+        set({ lyricsLayerOrder: normalizeLayerOrder(lyricsLayerOrder) });
+      },
+      lyricsLayerSizes: DEFAULT_LYRIC_LAYER_SIZES,
+      setLyricsLayerSize: (kind: LyricLayerKind, size: LyricsTextSize) => {
+        set((state) => ({
+          lyricsLayerSizes: { ...state.lyricsLayerSizes, [kind]: size },
+        }));
+      },
+      lyricsLead: "original",
+      setLyricsLead: (lyricsLead: LyricLeadLayer) => {
+        set({ lyricsLead });
       },
       lyricsKeepScreenOn: false,
       setLyricsKeepScreenOn: (lyricsKeepScreenOn: boolean) => {
@@ -794,7 +834,7 @@ export const useAppBase = create<AppStore>()(
     }),
     {
       name: "app",
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => zustandStorage),
       // v0 persisted libraryFilter as a single string (or null); it is now a
       // multi-select array. Wrap an existing selection into a one-element array.
@@ -825,6 +865,11 @@ export const useAppBase = create<AppStore>()(
             ] ?? LEGACY_MEDIA_CONTROLS_LAYOUTS.seek;
           [state.mediaControlsLeft, state.mediaControlsRight] = layout;
           delete state.mediaControlsLayout;
+        }
+        // v3 turned translations off by clearing the language; showing them is
+        // now its own setting, so hiding them keeps the language.
+        if (version < 4) {
+          state.lyricsShowTranslation = state.lyricsTranslationLang != null;
         }
         return state as AppStore;
       },

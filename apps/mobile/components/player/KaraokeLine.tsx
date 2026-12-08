@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Uniwind } from "uniwind";
 import { Text } from "@/components/ui/text";
 import {
@@ -6,14 +6,11 @@ import {
   subscribePlaybackProgress,
 } from "@/hooks/player/playbackSnapshot";
 import type { CueLine } from "@/services/openSubsonic/types";
-import { findCurrentCueIndex, KARAOKE_UPCOMING_COLOR } from "@/utils/lyrics";
-
-// A space is only inserted between two cues when neither already carries edge
-// whitespace, since word-timed lyric formats vary in whether spacing lives
-// inside a cue value or between them.
-function needsSpace(prev: string, curr: string): boolean {
-  return !!prev && !/\s$/.test(prev) && !/^\s/.test(curr);
-}
+import {
+  cueSpacing,
+  findCurrentCueIndex,
+  KARAOKE_UPCOMING_COLOR,
+} from "@/utils/lyrics";
 
 export default function KaraokeLine({
   cueLine,
@@ -31,6 +28,7 @@ export default function KaraokeLine({
     "--color-white",
   ]) as string[];
   const cues = cueLine.cue ?? [];
+  const spacing = useMemo(() => cueSpacing(cueLine), [cueLine]);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   useEffect(() => {
@@ -53,13 +51,11 @@ export default function KaraokeLine({
             : index === activeIndex
               ? emerald500
               : KARAOKE_UPCOMING_COLOR;
-        const prefix =
-          index > 0 && needsSpace(cues[index - 1].value, cue.value) ? " " : "";
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: cues are a stable ordered list
           <Text key={index} className={textClassName} style={{ color }}>
-            {prefix}
-            {cue.value}
+            {cue.value.trim()}
+            {spacing[index] ? " " : ""}
           </Text>
         );
       })}

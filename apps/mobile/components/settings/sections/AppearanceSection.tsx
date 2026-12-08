@@ -2,6 +2,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import LyricsDisplaySheet from "@/components/player/LyricsDisplaySheet";
 import HomeSectionsSheet from "@/components/settings/HomeSectionsSheet";
 import OptionsBottomSheetModal from "@/components/settings/OptionsBottomSheetModal";
 import PlaylistFolderSeparatorField, {
@@ -55,6 +56,7 @@ export default function AppearanceSection() {
   const bottomSheetSwipeActionModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetHomeSectionsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetSeparatorModalRef = useRef<BottomSheetModal>(null);
+  const bottomSheetLyricsDisplayModalRef = useRef<BottomSheetModal>(null);
 
   const enabledFeatures = useEnabledFeatures();
   const setFeatureEnabled = useApp((store) => store.setFeatureEnabled);
@@ -114,6 +116,14 @@ export default function AppearanceSection() {
     setCustomSeparatorOpen(false);
     setPlaylistFolderSeparator(value);
   };
+  const lyricsSource = useApp((store) => store.lyricsSource);
+  const showPronunciation = useApp((store) => store.lyricsShowPronunciation);
+  const showOriginal = useApp((store) => store.lyricsShowOriginal);
+  const showTranslation = useApp((store) => store.lyricsShowTranslation);
+  const shownLyricLayers =
+    Number(showOriginal || !showPronunciation) +
+    Number(showPronunciation) +
+    Number(showTranslation);
   const hapticFeedbackEnabled = useApp((store) => store.hapticFeedbackEnabled);
   const setHapticFeedbackEnabled = useApp(
     (store) => store.setHapticFeedbackEnabled,
@@ -155,6 +165,7 @@ export default function AppearanceSection() {
             dismissOnSelect
           />
           <HomeSectionsSheet modalRef={bottomSheetHomeSectionsModalRef} />
+          <LyricsDisplaySheet sheetRef={bottomSheetLyricsDisplayModalRef} />
           <OptionsBottomSheetModal
             modalRef={bottomSheetSeparatorModalRef}
             header={t("app.settings.libraryDisplaySettings.separatorLabel")}
@@ -260,6 +271,17 @@ export default function AppearanceSection() {
             `app.settings.displaySettings.swipeActionOptions.${swipeLeftAction}`,
           )}
           onPress={() => bottomSheetSwipeActionModalRef.current?.present()}
+        />
+        <SettingsSelectRow
+          label={t("app.settings.displaySettings.lyricsDisplayLabel")}
+          description={t(
+            "app.settings.displaySettings.lyricsDisplayDescription",
+          )}
+          badgeText={t("app.settings.displaySettings.lyricsLayersCount", {
+            count: shownLyricLayers,
+          })}
+          disabled={lyricsSource === "off"}
+          onPress={() => bottomSheetLyricsDisplayModalRef.current?.present()}
         />
         <Divider className="bg-primary-400" />
         <SettingsSectionTitle title={t("app.settings.featureSettings.title")} />

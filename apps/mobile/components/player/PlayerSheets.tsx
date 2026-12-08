@@ -25,6 +25,7 @@ import RadioIcon from "lucide-react-native/icons/radio";
 import Share2 from "lucide-react-native/icons/share-2";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import TextSearch from "lucide-react-native/icons/text-search";
+import Type from "lucide-react-native/icons/type";
 import User from "lucide-react-native/icons/user";
 import Waypoints from "lucide-react-native/icons/waypoints";
 import { type RefObject, useRef, useState } from "react";
@@ -38,6 +39,7 @@ import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import InternetRadioStationActions from "@/components/internetRadioStations/InternetRadioStationActions";
 import LrclibPickerSheet from "@/components/player/LrclibPickerSheet";
+import LyricsDisplaySheet from "@/components/player/LyricsDisplaySheet";
 import ShareLinkSheet from "@/components/player/ShareLinkSheet";
 import SleepTimerActionRow from "@/components/player/SleepTimerActionRow";
 import ShareOptionsSheet from "@/components/shares/ShareOptionsSheet";
@@ -86,6 +88,7 @@ import useQueue, { type QueueTrack } from "@/stores/queue";
 import { formatSeconds } from "@/utils/date";
 import { formatRichTextPlain } from "@/utils/formatRichText";
 import { logError } from "@/utils/log";
+import type { LyricLayers } from "@/utils/lyrics";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 import { isLibraryTrack } from "@/utils/trackSource";
 
@@ -111,8 +114,10 @@ export default function PlayerSheets({
   speedSheetRef,
   lyricsPickerSheetRef,
   playingTrack,
+  lyricsDisplaySheetRef,
   hideLyricsAction,
   hasKaraoke,
+  lyricLayers,
   onAddFavoritePodcast,
   onRemoveFavoritePodcast,
 }: {
@@ -122,9 +127,11 @@ export default function PlayerSheets({
   // lyrics screen reaches it through the action below, so the ref is optional
   // and falls back to one owned here.
   lyricsPickerSheetRef?: RefObject<BottomSheetModal | null>;
+  lyricsDisplaySheetRef?: RefObject<BottomSheetModal | null>;
   playingTrack: QueueTrack | null;
   hideLyricsAction?: boolean;
   hasKaraoke?: boolean;
+  lyricLayers?: LyricLayers;
   onAddFavoritePodcast?: () => void;
   onRemoveFavoritePodcast?: () => void;
 }) {
@@ -152,6 +159,8 @@ export default function PlayerSheets({
   const [showInfoModal, setShowInfoModal] = useState(false);
   const ownLyricsPickerSheetRef = useRef<BottomSheetModal>(null);
   const lyricsPickerRef = lyricsPickerSheetRef ?? ownLyricsPickerSheetRef;
+  const ownLyricsDisplaySheetRef = useRef<BottomSheetModal>(null);
+  const lyricsDisplayRef = lyricsDisplaySheetRef ?? ownLyricsDisplaySheetRef;
   const bottomSheetArtistsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetShareModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetShareOptionsModalRef = useRef<BottomSheetModal>(null);
@@ -255,6 +264,11 @@ export default function PlayerSheets({
 
   const handleToggleKaraokePress = () => {
     setKaraokeEnabled(!karaokeEnabled);
+  };
+
+  const handleLyricsDisplayPress = () => {
+    actionsSheetRef.current?.dismiss();
+    lyricsDisplayRef.current?.present();
   };
 
   const handleChooseLyricsPress = () => {
@@ -790,6 +804,16 @@ export default function PlayerSheets({
                     </HStack>
                   </FadeOutScaleDown>
                 )}
+                {lyricLayers && lyricsSource !== "off" && (
+                  <FadeOutScaleDown onPress={handleLyricsDisplayPress}>
+                    <HStack className="items-center">
+                      <Type size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.player.lyricsDisplay")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                )}
                 {lyricsSource === "all" && (
                   <FadeOutScaleDown
                     onPress={handleChooseLyricsPress}
@@ -978,6 +1002,9 @@ export default function PlayerSheets({
         </BottomSheetScrollView>
       </BottomSheetModalComponent>
       <LrclibPickerSheet sheetRef={lyricsPickerRef} track={playingTrack} />
+      {lyricLayers && (
+        <LyricsDisplaySheet sheetRef={lyricsDisplayRef} layers={lyricLayers} />
+      )}
       <ShareOptionsSheet
         sheetRef={bottomSheetShareOptionsModalRef}
         onConfirm={createShareLink}
