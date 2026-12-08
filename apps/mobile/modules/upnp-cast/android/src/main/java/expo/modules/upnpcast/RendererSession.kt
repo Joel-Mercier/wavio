@@ -104,7 +104,8 @@ class RendererSession(
     val ok: Boolean,
     val reason: String?,
     val generation: Double,
-    val trackUri: String
+    val trackUri: String,
+    val faultCode: Int? = null
   )
 
   data class TransportResult(val ok: Boolean, val stoppedInstead: Boolean = false)
@@ -156,7 +157,11 @@ class RendererSession(
         // Whatever we cached about this device is worth nothing if it will not answer,
         // so the next attempt resolves it again from the description.
         avTransport = null
-        return LoadResult(false, if (attempt.fault == null) "unreachable" else "refused", generation, "")
+        return if (attempt.fault == null) {
+          LoadResult(false, "unreachable", generation, "")
+        } else {
+          LoadResult(false, "refused", generation, "", attempt.errorCode)
+        }
       }
 
       val previousUri = lastUri
@@ -256,8 +261,9 @@ class RendererSession(
         Log.w(Soap.TAG, "renderer kept the previous track after accepting the new one; retrying bare")
         retriedBare = true
         stopBeforeHandover(avTransport ?: return LoadResult(false, "ignored", generation, state.trackUri))
-        if (!setUri(avTransport!!, track, withMetadata = false).ok) {
-          return LoadResult(false, "refused", generation, state.trackUri)
+        val bare = setUri(avTransport!!, track, withMetadata = false)
+        if (!bare.ok) {
+          return LoadResult(false, "refused", generation, state.trackUri, bare.errorCode)
         }
         playLocked()
         deadline = System.currentTimeMillis() + VERIFY_WINDOW_MS

@@ -34,6 +34,12 @@ import { isTailnetUrl } from "@/utils/serverUrl";
 // else is still handed over directly: a receiver fetching from the server itself
 // keeps the phone out of the path.
 //
+// What a receiver can reach can't be told from the URL alone: a Chromecast looks
+// names up on Google's DNS and never sees the router's, a speaker may sit on a
+// guest network. So a direct load that fails is tried once more through the
+// phone, and if that plays, the rest of the cast session goes the same way for
+// that receiver and server. The listener can also ask for it per receiver.
+//
 // Android only for now. iOS suspends an app that serves without playing audio
 // itself shortly after it leaves the foreground; the iOS module exists, but is
 // not switched on until that has been tested (AirPlay is the iOS answer).
@@ -46,9 +52,20 @@ export type CastMedia = {
   artworkUrl?: string;
   /** Served by this phone rather than fetched from where the media lives. */
   relayed: boolean;
+  /**
+   * Set when this load stands on a fallback (`fallBackToRelay`): whether it
+   * plays is what decides whether the fallback stays.
+   */
+  fallbackKey: string | null;
 };
 
-type RelayReason = "library" | "headers" | "tailnet" | "selfSigned";
+type RelayReason =
+  | "library"
+  | "headers"
+  | "tailnet"
+  | "selfSigned"
+  | "fallback"
+  | "chosen";
 
 type PersistedSession = CastServerSession & { receiverHost: string };
 
@@ -152,6 +169,116 @@ function relaySource(
     url: direct,
     headers: requestHeadersForUrl(direct),
   };
+}
+
+// ── Relaying by experience or by choice ─────────────────────────────────────
+
+// Keyed by receiver and server origin: another server, or a podcast CDN, is
+// still worth handing over directly. Dropped with the cast session, so a
+// one-off failure doesn't keep the phone in the path for good.
+const fallbacks = new Set<string>();
+
+const PREFERENCES_KEY = "alwaysRelay";
+let alwaysRelayed: Set<string> | null = null;
+const preferenceListeners = new Set<() => void>();
+
+function receiverKey(owner: CastOwner, receiverId: string): string {
+  return `${owner}:${receiverId}`;
+}
+
+function originOf(url: string): string {
+  return /^https?:\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase() ?? "";
+}
+
+function fallbackKey(owner: CastOwner, receiverId: string, url: string) {
+  return `${receiverKey(owner, receiverId)}@${originOf(url)}`;
+}
+
+function readAlwaysRelayed(): Set<string> {
+  if (alwaysRelayed) return alwaysRelayed;
+  try {
+    const raw = getNoBackupStorage(STORAGE_ID).getString(PREFERENCES_KEY);
+    alwaysRelayed = new Set(raw ? (JSON.parse(raw) as string[]) : []);
+  } catch {
+    alwaysRelayed = new Set();
+  }
+  return alwaysRelayed;
+}
+
+/** Whether the listener asked for everything to go through the phone for this receiver. */
+export function isAlwaysRelayed(owner: CastOwner, receiverId: string): boolean {
+  return readAlwaysRelayed().has(receiverKey(owner, receiverId));
+}
+
+export function setAlwaysRelayed(
+  owner: CastOwner,
+  receiverId: string,
+  enabled: boolean,
+): void {
+  const next = new Set(readAlwaysRelayed());
+  const key = receiverKey(owner, receiverId);
+  if (enabled) next.add(key);
+  else next.delete(key);
+  alwaysRelayed = next;
+  getNoBackupStorage(STORAGE_ID).set(
+    PREFERENCES_KEY,
+    JSON.stringify([...next]),
+  );
+  for (const listener of preferenceListeners) listener();
+}
+
+export function subscribeRelayPreferences(listener: () => void): () => void {
+  preferenceListeners.add(listener);
+  return () => {
+    preferenceListeners.delete(listener);
+  };
+}
+
+// A radio stream is left alone: an HLS playlist names its segments by URLs
+// the phone would not be serving.
+function preferredRelay(
+  track: QueueTrack,
+  direct: string,
+  owner: CastOwner,
+  receiverId: string | null | undefined,
+): RelayReason | null {
+  if (!receiverId || track.isRadio) return null;
+  if (isAlwaysRelayed(owner, receiverId)) return "chosen";
+  if (fallbacks.has(fallbackKey(owner, receiverId, direct))) return "fallback";
+  return null;
+}
+
+/**
+ * A direct load of `track` failed on the receiver. When it can be tried again
+ * through this phone, returns the fallback's key: the caller's reload, and
+ * every later load from the same server to this receiver, then goes through the
+ * phone, until `forgetRelayFallback` or the end of the session.
+ */
+export function fallBackToRelay(
+  track: QueueTrack,
+  receiverHost: string | null,
+  owner: CastOwner,
+  receiverId: string | null | undefined,
+): string | null {
+  if (!isCastRelayAvailable() || !receiverHost || !receiverId) return null;
+  if (track.isRadio) return null;
+  const direct = castContentUrl(track);
+  if (!isNetworkUrl(direct) || !relaySource(track, direct)) return null;
+  const key = fallbackKey(owner, receiverId, direct);
+  if (fallbacks.has(key)) return null;
+  fallbacks.add(key);
+  upnpTrace(`relay: direct load failed, falling back for ${originOf(direct)}`);
+  return key;
+}
+
+export function forgetRelayFallback(key: string): void {
+  if (fallbacks.delete(key)) upnpTrace("relay: fallback dropped");
+}
+
+function forgetFallbacksOf(owner: CastOwner) {
+  for (const key of fallbacks) {
+    if (key.startsWith(`${owner}:`)) fallbacks.delete(key);
+  }
 }
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -282,6 +409,7 @@ function endSessionNow() {
 
 /** Ends `owner`'s relay session, if it has one: the receiver is gone. */
 export function endCastRelaySession(owner: CastOwner): void {
+  forgetFallbacksOf(owner);
   if (!session || session.owner !== owner) return;
   upnpTrace("relay: closed");
   endSessionNow();
@@ -350,23 +478,46 @@ export function resolveCastMedia(
   track: QueueTrack,
   receiverHost: string | null,
   owner: CastOwner,
+  receiverId?: string | null,
 ): CastMedia | null {
   const direct = castContentUrl(track);
-  const reason =
-    isCastRelayAvailable() && receiverHost ? relayReason(track, direct) : null;
+  const canRelay = isCastRelayAvailable() && !!receiverHost;
+  const required = canRelay ? relayReason(track, direct) : null;
+  const preferred =
+    canRelay && !required && isNetworkUrl(direct)
+      ? preferredRelay(track, direct, owner, receiverId)
+      : null;
+  const reason = required ?? preferred;
+  const fallback =
+    preferred === "fallback" && receiverId && direct
+      ? fallbackKey(owner, receiverId, direct)
+      : null;
 
-  if (!reason) {
-    if (!isNetworkUrl(direct)) return null;
-    if (isLibraryTrack(track) || needsHeaders(track, direct)) return null;
-    const art = track.artwork;
-    return {
-      url: direct,
-      mime: castMime(track, direct),
-      artworkUrl: isNetworkUrl(art) ? art : undefined,
-      relayed: false,
-    };
+  if (reason) {
+    const relayed = relayMedia(track, direct, receiverHost, owner, reason);
+    if (relayed) return { ...relayed, fallbackKey: fallback };
+    if (required) return null;
   }
 
+  if (!isNetworkUrl(direct)) return null;
+  if (isLibraryTrack(track) || needsHeaders(track, direct)) return null;
+  const art = track.artwork;
+  return {
+    url: direct,
+    mime: castMime(track, direct),
+    artworkUrl: isNetworkUrl(art) ? art : undefined,
+    relayed: false,
+    fallbackKey: fallback,
+  };
+}
+
+function relayMedia(
+  track: QueueTrack,
+  direct: string | undefined,
+  receiverHost: string | null,
+  owner: CastOwner,
+  reason: RelayReason,
+): CastMedia | null {
   const source = relaySource(track, direct);
   if (!source || !receiverHost || !Native) return null;
   if (!ensureSession(receiverHost, owner)) return null;
@@ -379,6 +530,7 @@ export function resolveCastMedia(
     mime,
     artworkUrl: relayedArtwork(track, reason !== "library"),
     relayed: true,
+    fallbackKey: null,
   };
 }
 
@@ -394,11 +546,16 @@ function extensionFor(track: QueueTrack, mime: string): string {
  * `track` from a URL this phone served: same token, same port, the track
  * registered again under the same key. Without it the receiver's next range
  * request finds nothing listening.
+ *
+ * `heldUrl` is what the receiver reports holding. A fallback is forgotten with
+ * the app, so a relay URL there is the only sign that one was in use.
  */
 export async function resumeCastRelay(
   track: QueueTrack | null,
   receiverHost: string | null,
   owner: CastOwner,
+  receiverId?: string | null,
+  heldUrl?: string,
 ): Promise<void> {
   if (!track || !receiverHost || !isCastRelayAvailable()) return;
   const direct = castContentUrl(track);
@@ -407,7 +564,14 @@ export async function resumeCastRelay(
   if (direct?.startsWith("https://")) {
     await askSelfSigned(hostnameFromUrl(direct));
   }
-  const reason = relayReason(track, direct);
+  let reason = relayReason(track, direct);
+  if (!reason && isNetworkUrl(direct)) {
+    reason = preferredRelay(track, direct, owner, receiverId);
+    if (!reason && receiverId && heldByRelay(heldUrl, receiverHost)) {
+      fallbacks.add(fallbackKey(owner, receiverId, direct));
+      reason = "fallback";
+    }
+  }
   if (!reason) return;
   if (!ensureSession(receiverHost, owner, true)) return;
   const source = relaySource(track, direct);
@@ -415,6 +579,22 @@ export async function resumeCastRelay(
   const mime = castMime(track, direct);
   register(track.id, source, extensionFor(track, mime), mime);
   relayedArtwork(track, reason !== "library");
+}
+
+function heldByRelay(url: string | undefined, receiverHost: string): boolean {
+  const persisted = readPersisted();
+  return (
+    !!url &&
+    !!persisted &&
+    persisted.receiverHost === receiverHost &&
+    url.includes(`/${persisted.token}/`)
+  );
+}
+
+/** Whether `url` is one this phone serves, or served before a restart. */
+export function isRelayUrl(url: string | undefined): boolean {
+  const token = session?.token ?? readPersisted()?.token;
+  return !!url && !!token && url.includes(`/${token}/`);
 }
 
 /**
@@ -442,4 +622,6 @@ export function __resetCastRelay(): void {
   serving = null;
   upstreams.clear();
   selfSignedHosts.clear();
+  fallbacks.clear();
+  alwaysRelayed = null;
 }

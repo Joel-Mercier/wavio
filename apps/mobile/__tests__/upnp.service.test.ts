@@ -100,23 +100,66 @@ jest.mock("@/services/backend/streaming", () => ({
     `${mockStreamOrigin}/rest/stream?id=${id}&u=x&t=y&s=z`,
 }));
 
+// A relay fallback, as services/castRelay.ts keeps it: once a direct load has
+// failed and the phone took over, every load after it is relayed.
+const mockRelay = {
+  canFallBack: false,
+  active: false,
+  canOpen: true,
+  always: false,
+};
+const changeRelayPreference = (always: boolean) => {
+  mockRelay.always = always;
+  (
+    jest.requireMock("@/services/castRelay") as {
+      __firePreferences: () => void;
+    }
+  ).__firePreferences();
+};
+const mockRelayUrl = (id: string) => `http://192.168.1.80:41000/tok/${id}.flac`;
 const mockRelayUnreached = { value: false };
 jest.mock("@/services/castRelay", () => {
   const { castContentUrl } = jest.requireActual(
     "@/services/playback/castContentUrl",
   );
   const { castMime } = jest.requireActual("@/services/playback/castMime");
+  const preferenceListeners: (() => void)[] = [];
   return {
     isCastRelayAvailable: () => false,
     endCastRelaySession: jest.fn(),
     resumeCastRelay: jest.fn(async () => {}),
     relayNeverReached: () => mockRelayUnreached.value,
     redactRelayUrl: (url: string) => url.split("?")[0],
-    // No relay in these suites: what the receiver is handed is the direct URL,
-    // and a track only on this phone has nothing to hand over.
+    fallBackToRelay: jest.fn(() => {
+      if (!mockRelay.canFallBack || mockRelay.active) return null;
+      mockRelay.active = true;
+      return "fb";
+    }),
+    forgetRelayFallback: jest.fn(() => {
+      mockRelay.active = false;
+    }),
+    isRelayUrl: (url?: string) => !!url?.includes("/tok/"),
+    subscribeRelayPreferences: (listener: () => void) => {
+      preferenceListeners.push(listener);
+      return () => {};
+    },
+    __firePreferences: () => {
+      for (const listener of preferenceListeners) listener();
+    },
+    // Otherwise no relay in these suites: what the receiver is handed is the
+    // direct URL, and a track only on this phone has nothing to hand over.
     resolveCastMedia: jest.fn((track: { artwork?: string; id: string }) => {
       const url = castContentUrl(track);
       if (!url || url.startsWith("file://")) return null;
+      const fallbackKey = mockRelay.active ? "fb" : null;
+      if ((mockRelay.active || mockRelay.always) && mockRelay.canOpen) {
+        return {
+          url: mockRelayUrl(track.id),
+          mime: castMime(track, url),
+          relayed: true,
+          fallbackKey,
+        };
+      }
       return {
         url,
         mime: castMime(track, url),
@@ -124,6 +167,7 @@ jest.mock("@/services/castRelay", () => {
           ? track.artwork
           : undefined,
         relayed: false,
+        fallbackKey,
       };
     }),
   };
@@ -299,6 +343,10 @@ async function connect() {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockRelay.canFallBack = false;
+  mockRelay.active = false;
+  mockRelay.canOpen = true;
+  mockRelay.always = false;
   // clearAllMocks drops implementations too, so the native stubs are re-armed
   // here rather than only at their declaration.
   mockNative.search.mockResolvedValue([]);
@@ -1005,6 +1053,121 @@ describe("a track the renderer will not take", () => {
     } finally {
       mockRelayUnreached.value = false;
     }
+  });
+
+  it("plays a track the renderer couldn't fetch through this phone, and says so once it plays", async () => {
+    mockRelay.canFallBack = true;
+    await connect();
+    mockNative.load.mockImplementationOnce(async (...args: unknown[]) => ({
+      ok: false,
+      reason: "error",
+      generation: args[4] as number,
+      trackUri: "",
+    }));
+    moveQueueTo(1);
+    await settle();
+    expect(mockNative.load.mock.calls.at(-1)?.[0]).toBe(mockRelayUrl("t2"));
+    expect(mockRaiseNotice).not.toHaveBeenCalled();
+    push("PLAYING", 1, 100);
+    expect(mockRaiseNotice).toHaveBeenCalledWith("REMOTE_RELAY_FALLBACK", {
+      name: "Kitchen",
+    });
+  });
+
+  it("retries through this phone when the renderer couldn't find the URL", async () => {
+    mockRelay.canFallBack = true;
+    await connect();
+    mockNative.load.mockImplementationOnce(async (...args: unknown[]) => ({
+      ok: false,
+      reason: "refused",
+      faultCode: 716,
+      generation: args[4] as number,
+      trackUri: "",
+    }));
+    moveQueueTo(1);
+    await settle();
+    expect(mockNative.load.mock.calls.at(-1)?.[0]).toBe(mockRelayUrl("t2"));
+    expect(mockRaiseNotice).not.toHaveBeenCalled();
+  });
+
+  it("doesn't retry a track the renderer refused for any other reason", async () => {
+    mockRelay.canFallBack = true;
+    await connect();
+    mockNative.load.mockImplementationOnce(async (...args: unknown[]) => ({
+      ok: false,
+      reason: "refused",
+      faultCode: 714,
+      generation: args[4] as number,
+      trackUri: "",
+    }));
+    moveQueueTo(1);
+    await settle();
+    expect(mockRelay.active).toBe(false);
+    expect(mockRaiseNotice).toHaveBeenCalledWith(
+      "REMOTE_TRACK_REFUSED",
+      expect.anything(),
+    );
+  });
+
+  it("moves the playing track onto the phone when the switch is turned on", async () => {
+    await connect();
+    push("PLAYING", 30, 100);
+    changeRelayPreference(true);
+    await settle();
+    expect(mockNative.load.mock.calls.at(-1)?.[0]).toBe(mockRelayUrl("t1"));
+    expect(mockNative.load.mock.calls.at(-1)?.[2]).toBe(true);
+  });
+
+  it("retries through this phone on a transport error before the track ever played", async () => {
+    mockRelay.canFallBack = true;
+    await connect();
+    push("STOPPED", 0, 100, { transportStatus: "ERROR_OCCURRED" });
+    await settle();
+    expect(mockNative.load.mock.calls.at(-1)?.[0]).toBe(mockRelayUrl("t1"));
+    expect(mockQueueState.next).not.toHaveBeenCalled();
+  });
+
+  it("keeps the first track's connection when the retry through the phone works", async () => {
+    mockRelay.canFallBack = true;
+    mockNative.load.mockImplementationOnce(async (...args: unknown[]) => ({
+      ok: false,
+      reason: "error",
+      generation: args[4] as number,
+      trackUri: "",
+    }));
+    mockQueueState.queue = [TRACK];
+    mockQueueState.currentIndex = 0;
+    expect(await upnpConnect(device)).toBe(true);
+    expect(mockNative.disconnect).not.toHaveBeenCalled();
+  });
+
+  it("still disconnects when the first track fails through the phone too", async () => {
+    mockRelay.canFallBack = true;
+    const fail = async (...args: unknown[]) => ({
+      ok: false,
+      reason: "error",
+      generation: args[4] as number,
+      trackUri: "",
+    });
+    mockNative.load.mockImplementationOnce(fail).mockImplementationOnce(fail);
+    mockQueueState.queue = [TRACK];
+    mockQueueState.currentIndex = 0;
+    expect(await upnpConnect(device)).toBe(false);
+    expect(mockRelay.active).toBe(false);
+  });
+
+  it("doesn't retry through the phone when the renderer itself stopped answering", async () => {
+    mockRelay.canFallBack = true;
+    await connect();
+    mockNative.load.mockImplementationOnce(async (...args: unknown[]) => ({
+      ok: false,
+      reason: "unreachable",
+      generation: args[4] as number,
+      trackUri: "",
+    }));
+    moveQueueTo(1);
+    await settle();
+    expect(mockRelay.active).toBe(false);
   });
 
   it("reports a failed load once, not again when the next poll still carries the error", async () => {

@@ -94,10 +94,16 @@ import type { QueueTrack } from "@/stores/queue";
 const {
   __resetCastRelay,
   endCastRelaySession,
+  fallBackToRelay,
+  forgetRelayFallback,
+  isAlwaysRelayed,
+  isRelayUrl,
   redactRelayUrl,
   relayNeverReached,
   resolveCastMedia,
   resumeCastRelay,
+  setAlwaysRelayed,
+  subscribeRelayPreferences,
 } = require("@/services/castRelay") as typeof import("@/services/castRelay");
 
 const track = (id: string, extra: Partial<QueueTrack> = {}): QueueTrack =>
@@ -180,6 +186,7 @@ describe("what is relayed", () => {
       mime: "audio/flac",
       artworkUrl: undefined,
       relayed: false,
+      fallbackKey: null,
     });
     expect(mockNative.startSession).not.toHaveBeenCalled();
   });
@@ -250,6 +257,117 @@ describe("what is relayed", () => {
       "jpg",
       "image/jpeg",
     );
+  });
+});
+
+describe("falling back to the phone", () => {
+  const HOST = "192.168.1.50";
+  const SERVER = "http://nas:4533/rest/stream?id=";
+  const media = (
+    id: string,
+    owner: "cast" | "upnp" = "cast",
+    receiver = "tv",
+  ) => resolveCastMedia(track(id), HOST, owner, receiver);
+  beforeEach(() => {
+    mockAuth.serverType = "navidrome";
+    mockDirect.t1 = `${SERVER}t1`;
+    mockDirect.t2 = `${SERVER}t2`;
+  });
+
+  it("relays a server's tracks to a receiver once a direct load to it failed", () => {
+    expect(media("t1")).toMatchObject({ relayed: false, fallbackKey: null });
+    const key = fallBackToRelay(track("t1"), HOST, "cast", "tv");
+    expect(key).toEqual(expect.any(String));
+    expect(media("t2")).toMatchObject({ relayed: true, fallbackKey: key });
+    expect(mockNative.register.mock.calls.at(-1)?.[1]).toEqual({
+      kind: "upstream",
+      url: mockDirect.t2,
+      headers: { "User-Agent": "Wavio" },
+    });
+  });
+
+  it("falls back only once per receiver and server", () => {
+    expect(fallBackToRelay(track("t1"), HOST, "cast", "tv")).not.toBeNull();
+    expect(fallBackToRelay(track("t2"), HOST, "cast", "tv")).toBeNull();
+  });
+
+  it("keeps other receivers, other outputs and other servers on direct playback", () => {
+    fallBackToRelay(track("t1"), HOST, "cast", "tv");
+    mockDirect.pod = "https://cdn.example.com/episode.mp3";
+    expect(media("t1", "cast", "speaker")?.relayed).toBe(false);
+    expect(media("t1", "upnp")?.relayed).toBe(false);
+    expect(media("pod")?.relayed).toBe(false);
+  });
+
+  it("goes back to direct playback once the fallback is dropped", () => {
+    const key = fallBackToRelay(track("t1"), HOST, "cast", "tv");
+    forgetRelayFallback(key as string);
+    expect(media("t1")).toMatchObject({ relayed: false, fallbackKey: null });
+  });
+
+  it("drops an output's fallbacks with its session, and only that output's", () => {
+    fallBackToRelay(track("t1"), HOST, "cast", "tv");
+    fallBackToRelay(track("t1"), HOST, "upnp", "tv");
+    endCastRelaySession("cast");
+    expect(media("t1")?.relayed).toBe(false);
+    expect(media("t1", "upnp")?.relayed).toBe(true);
+  });
+
+  it("never falls back for a radio stream, or without a receiver to serve", () => {
+    mockDirect.radio = "http://radio.local/stream";
+    const radio = track("radio", { isRadio: true });
+    expect(fallBackToRelay(radio, HOST, "cast", "tv")).toBeNull();
+    expect(fallBackToRelay(track("t1"), null, "cast", "tv")).toBeNull();
+    expect(fallBackToRelay(track("t1"), HOST, "cast", null)).toBeNull();
+  });
+
+  it("hands the track over directly when the relay can't open, still marked as the fallback's", () => {
+    const key = fallBackToRelay(track("t1"), HOST, "cast", "tv");
+    mockNative.startSession.mockReturnValueOnce(null as never);
+    expect(media("t1")).toMatchObject({
+      url: mockDirect.t1,
+      relayed: false,
+      fallbackKey: key,
+    });
+  });
+
+  it("relays everything for a receiver the listener chose, and remembers the choice", () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeRelayPreferences(listener);
+    setAlwaysRelayed("upnp", "uuid-1", true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(media("t1", "upnp", "uuid-1")).toMatchObject({
+      relayed: true,
+      fallbackKey: null,
+    });
+    __resetCastRelay();
+    expect(isAlwaysRelayed("upnp", "uuid-1")).toBe(true);
+    setAlwaysRelayed("upnp", "uuid-1", false);
+    expect(media("t1", "upnp", "uuid-1")?.relayed).toBe(false);
+    unsubscribe();
+  });
+
+  it("picks a fallback back up after a restart when the receiver still holds a relayed URL", async () => {
+    fallBackToRelay(track("t1"), HOST, "upnp", "uuid-1");
+    const held = media("t1", "upnp", "uuid-1")?.url;
+    expect(isRelayUrl(held)).toBe(true);
+    __resetCastRelay();
+    expect(isRelayUrl(held)).toBe(true);
+    mockNative.register.mockClear();
+    await resumeCastRelay(track("t1"), HOST, "upnp", "uuid-1", held);
+    expect(mockNative.register).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ kind: "upstream", url: mockDirect.t1 }),
+      "flac",
+      "audio/flac",
+    );
+    expect(media("t2", "upnp", "uuid-1")?.relayed).toBe(true);
+  });
+
+  it("leaves a receiver that was playing directly alone after a restart", async () => {
+    expect(isRelayUrl(mockDirect.t1)).toBe(false);
+    await resumeCastRelay(track("t1"), HOST, "upnp", "uuid-1", mockDirect.t1);
+    expect(mockNative.startSession).not.toHaveBeenCalled();
   });
 });
 

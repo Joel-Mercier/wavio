@@ -135,6 +135,12 @@ export function handleRemoteLoadFailure(options: {
   return "held";
 }
 
+export function noticeRelayFallback(deviceName: string) {
+  usePlaybackNotice.getState().raise("REMOTE_RELAY_FALLBACK", {
+    name: deviceName,
+  });
+}
+
 export function noticeRemoteLost(deviceName: string) {
   usePlaybackNotice.getState().raise("REMOTE_LOST", { name: deviceName });
 }

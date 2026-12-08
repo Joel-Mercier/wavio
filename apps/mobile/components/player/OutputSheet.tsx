@@ -16,6 +16,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet } from "react-native";
@@ -32,6 +33,7 @@ import {
 } from "@/components/ui/checkbox";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
+import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import {
   Toast,
@@ -55,6 +57,12 @@ import {
   castScrubVolume,
   castSetVolume,
 } from "@/services/cast";
+import {
+  isAlwaysRelayed,
+  isCastRelayAvailable,
+  setAlwaysRelayed,
+  subscribeRelayPreferences,
+} from "@/services/castRelay";
 import {
   activate as activateJukebox,
   jukeboxCommitGain,
@@ -121,14 +129,17 @@ export function closeOutputSheet() {
 export default function OutputSheet() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [emerald500, gray200] = Uniwind.getCSSVariable([
+  const [emerald500, gray200, gray500, white] = Uniwind.getCSSVariable([
     "--color-emerald-500",
     "--color-gray-200",
+    "--color-gray-500",
+    "--color-white",
   ]) as string[];
   const sheetRef = useRef<BottomSheetModal>(null);
   const capabilities = useCapabilities();
   const casting = useCast((s) => s.active);
   const castDeviceName = useCast((s) => s.deviceName);
+  const castDeviceId = useCast((s) => s.deviceId);
   const castVolume = useCast((s) => s.volume);
   const castAvailable = useCast((s) => s.available);
   const jukeboxActive = useJukebox((s) => s.active);
@@ -148,6 +159,20 @@ export default function OutputSheet() {
   const upnpVolume = useUpnp((s) => s.volume);
   const upnpGroup = useUpnp((s) => s.group);
   const [pendingRooms, setPendingRooms] = useState<string[]>([]);
+
+  const relayReceiver = !isCastRelayAvailable()
+    ? null
+    : casting && castDeviceId
+      ? { owner: "cast" as const, id: castDeviceId }
+      : upnpConnected && upnpDeviceId
+        ? { owner: "upnp" as const, id: upnpDeviceId }
+        : null;
+  const alwaysRelay = useSyncExternalStore(
+    subscribeRelayPreferences,
+    () =>
+      relayReceiver != null &&
+      isAlwaysRelayed(relayReceiver.owner, relayReceiver.id),
+  );
 
   const canCast = useCanCast();
   const showUpnp = canCast && isUpnpAvailable();
@@ -612,6 +637,32 @@ export default function OutputSheet() {
                   onComplete={castSetVolume}
                 />
               </VStack>
+            )}
+
+            {relayReceiver && (
+              <HStack className="items-center justify-between">
+                <VStack className="flex-1 mr-4">
+                  <Text className="text-lg" style={{ color: gray200 }}>
+                    {t("app.player.outputAlwaysRelay")}
+                  </Text>
+                  <Text className="text-sm text-primary-100">
+                    {t("app.player.outputAlwaysRelayHint")}
+                  </Text>
+                </VStack>
+                <Switch
+                  size="md"
+                  trackColor={{ false: gray500, true: emerald500 }}
+                  thumbColor={white}
+                  value={alwaysRelay}
+                  onToggle={(value: boolean) =>
+                    setAlwaysRelayed(
+                      relayReceiver.owner,
+                      relayReceiver.id,
+                      value,
+                    )
+                  }
+                />
+              </HStack>
             )}
           </VStack>
         </Box>

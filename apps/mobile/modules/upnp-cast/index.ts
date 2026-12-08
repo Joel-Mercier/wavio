@@ -90,6 +90,8 @@ export type UpnpLoadResult = {
   generation: number;
   /** What the renderer reported holding once it settled; empty when it reports none. */
   trackUri: string;
+  /** The UPnP error code of the fault behind a `refused`, when it gave one. */
+  faultCode?: number | null;
 };
 
 export type UpnpPauseResult = {

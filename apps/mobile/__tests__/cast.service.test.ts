@@ -80,22 +80,65 @@ jest.mock("@/services/backend/streaming", () => ({
   streamUrl: (id: string) => `http://server/rest/stream?id=${id}&u=x&t=y&s=z`,
 }));
 
+// A relay fallback, as services/castRelay.ts keeps it: once a direct load has
+// failed and the phone took over, every load after it is relayed.
+const mockRelay = {
+  canFallBack: false,
+  active: false,
+  canOpen: true,
+  always: false,
+};
+const changeRelayPreference = (always: boolean) => {
+  mockRelay.always = always;
+  (
+    jest.requireMock("@/services/castRelay") as {
+      __firePreferences: () => void;
+    }
+  ).__firePreferences();
+};
+const mockRelayUrl = (id: string) => `http://192.168.1.80:41000/tok/${id}.flac`;
 jest.mock("@/services/castRelay", () => {
   const { castContentUrl } = jest.requireActual(
     "@/services/playback/castContentUrl",
   );
   const { castMime } = jest.requireActual("@/services/playback/castMime");
+  const preferenceListeners: (() => void)[] = [];
   return {
     isCastRelayAvailable: () => false,
     endCastRelaySession: jest.fn(),
     resumeCastRelay: jest.fn(async () => {}),
     relayNeverReached: () => false,
     redactRelayUrl: (url: string) => url.split("?")[0],
-    // No relay in these suites: what the receiver is handed is the direct URL,
-    // and a track only on this phone has nothing to hand over.
+    fallBackToRelay: jest.fn(() => {
+      if (!mockRelay.canFallBack || mockRelay.active) return null;
+      mockRelay.active = true;
+      return "fb";
+    }),
+    forgetRelayFallback: jest.fn(() => {
+      mockRelay.active = false;
+    }),
+    isRelayUrl: (url?: string) => !!url?.includes("/tok/"),
+    subscribeRelayPreferences: (listener: () => void) => {
+      preferenceListeners.push(listener);
+      return () => {};
+    },
+    __firePreferences: () => {
+      for (const listener of preferenceListeners) listener();
+    },
+    // Otherwise no relay in these suites: what the receiver is handed is the
+    // direct URL, and a track only on this phone has nothing to hand over.
     resolveCastMedia: jest.fn((track: { artwork?: string; id: string }) => {
       const url = castContentUrl(track);
       if (!url || url.startsWith("file://")) return null;
+      const fallbackKey = mockRelay.active ? "fb" : null;
+      if ((mockRelay.active || mockRelay.always) && mockRelay.canOpen) {
+        return {
+          url: mockRelayUrl(track.id),
+          mime: castMime(track, url),
+          relayed: true,
+          fallbackKey,
+        };
+      }
       return {
         url,
         mime: castMime(track, url),
@@ -103,6 +146,7 @@ jest.mock("@/services/castRelay", () => {
           ? track.artwork
           : undefined,
         relayed: false,
+        fallbackKey,
       };
     }),
   };
@@ -329,6 +373,10 @@ const existingStatus = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRelay.canFallBack = false;
+  mockRelay.active = false;
+  mockRelay.canOpen = true;
+  mockRelay.always = false;
   otherActive = false;
   mockClient.getMediaStatus.mockResolvedValue(null);
   mockClient.loadMedia.mockResolvedValue(undefined);
@@ -583,6 +631,119 @@ describe("a track the receiver cannot play", () => {
     await settle();
     expect(mockQueueState.currentIndex).toBe(1);
     expect(mockRaiseNotice).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a receiver that can't reach the server", () => {
+  it("plays the track through this phone instead, says so once it plays, and keeps going that way", async () => {
+    mockRelay.canFallBack = true;
+    await startSession();
+    status("idle", { idleReason: "error" });
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).toBe(mockRelayUrl("t1"));
+    expect(mockQueueState.next).not.toHaveBeenCalled();
+    expect(mockRaiseNotice).not.toHaveBeenCalled();
+    status("playing");
+    expect(mockRaiseNotice).toHaveBeenCalledWith("REMOTE_RELAY_FALLBACK", {
+      name: "Living Room",
+    });
+    moveQueueTo(1);
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).toBe(mockRelayUrl("t2"));
+  });
+
+  it("retries a load the receiver rejected through this phone", async () => {
+    mockRelay.canFallBack = true;
+    await startSession();
+    mockClient.loadMedia.mockRejectedValueOnce(new Error("Load failed"));
+    moveQueueTo(1);
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).toBe(mockRelayUrl("t2"));
+    expect(lastLoad().autoplay).toBe(true);
+    expect(mockRaiseNotice).not.toHaveBeenCalled();
+  });
+
+  it("drops the fallback and reports the track when it fails through the phone too", async () => {
+    mockRelay.canFallBack = true;
+    await startSession();
+    mockClient.loadMedia.mockRejectedValueOnce(new Error("Load failed"));
+    mockClient.loadMedia.mockRejectedValueOnce(new Error("Load failed"));
+    moveQueueTo(1);
+    await settle();
+    expect(mockClient.loadMedia).toHaveBeenCalledTimes(3);
+    expect(mockRelay.active).toBe(false);
+    expect(mockRaiseNotice).toHaveBeenCalledWith(
+      "REMOTE_TRACK_REFUSED",
+      expect.objectContaining({ track: "Two" }),
+    );
+    expect(mockRaiseNotice).not.toHaveBeenCalledWith(
+      "REMOTE_RELAY_FALLBACK",
+      expect.anything(),
+    );
+  });
+
+  it("drops the fallback quietly when the retry ends up playing directly", async () => {
+    mockRelay.canFallBack = true;
+    mockRelay.canOpen = false;
+    await startSession();
+    status("idle", { idleReason: "error" });
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).not.toBe(mockRelayUrl("t1"));
+    status("playing");
+    expect(mockRelay.active).toBe(false);
+    expect(mockRaiseNotice).not.toHaveBeenCalledWith(
+      "REMOTE_RELAY_FALLBACK",
+      expect.anything(),
+    );
+  });
+
+  it("doesn't retry a track that had already started playing", async () => {
+    mockRelay.canFallBack = true;
+    mockQueueState.next.mockImplementation(() =>
+      moveQueueTo((mockQueueState.currentIndex ?? 0) + 1),
+    );
+    await startSession();
+    status("playing", { streamPosition: 30 });
+    status("idle", { idleReason: "error" });
+    await settle();
+    expect(mockRelay.active).toBe(false);
+    expect(mockQueueState.currentIndex).toBe(1);
+  });
+});
+
+describe("the play through this phone switch", () => {
+  it("moves the playing track onto the phone and back", async () => {
+    await startSession();
+    status("playing", { streamPosition: 30 });
+    changeRelayPreference(true);
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).toBe(mockRelayUrl("t1"));
+    expect(lastLoad().autoplay).toBe(true);
+    status("playing", { streamPosition: 30 });
+    changeRelayPreference(false);
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).not.toBe(mockRelayUrl("t1"));
+  });
+
+  it("leaves playback alone when the relay can't open", async () => {
+    await startSession();
+    status("playing", { streamPosition: 30 });
+    const loads = mockClient.loadMedia.mock.calls.length;
+    mockRelay.canOpen = false;
+    changeRelayPreference(true);
+    await settle();
+    expect(mockClient.loadMedia).toHaveBeenCalledTimes(loads);
+  });
+
+  it("applies to a track picked up from a session the receiver was already playing", async () => {
+    mockClient.getMediaStatus.mockResolvedValueOnce(
+      existingStatus("playing", 40, { trackId: "t1", generation: 7 }),
+    );
+    await startSession();
+    expect(mockClient.loadMedia).not.toHaveBeenCalled();
+    changeRelayPreference(true);
+    await settle();
+    expect(lastLoad().mediaInfo.contentUrl).toBe(mockRelayUrl("t1"));
   });
 });
 

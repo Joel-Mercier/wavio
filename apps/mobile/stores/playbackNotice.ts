@@ -22,6 +22,8 @@ export type PlaybackNoticeCode =
   | "REMOTE_TAILNET_UNREACHABLE"
   /** The output accepted a track this phone serves, but never fetched it. */
   | "REMOTE_RELAY_UNREACHED"
+  /** The output couldn't reach the server, and plays through this phone instead. */
+  | "REMOTE_RELAY_FALLBACK"
   /** A remote output stopped answering; playback came back to this device. */
   | "REMOTE_LOST"
   /** Every track the user asked to play is hidden or by a blocked artist. */

@@ -15,9 +15,13 @@ import {
 } from "@/services/audiobookPlayback";
 import {
   endCastRelaySession,
+  fallBackToRelay,
+  forgetRelayFallback,
+  isRelayUrl,
   relayNeverReached,
   resolveCastMedia,
   resumeCastRelay,
+  subscribeRelayPreferences,
 } from "@/services/castRelay";
 import { reportError } from "@/services/errorReporting";
 import { castContentUrl } from "@/services/playback/castContentUrl";
@@ -26,6 +30,7 @@ import {
   consumeAutomaticAdvance,
   handleRemoteLoadFailure,
   noteRemoteLoadSucceeded,
+  noticeRelayFallback,
   resetRemoteAdvance,
 } from "@/services/playback/remoteAdvance";
 import { remoteStartPosition } from "@/services/playback/remoteStartPosition";
@@ -86,6 +91,7 @@ let pendingCommands = 0;
 // Play reloads the current track from `resumeAtSec` instead.
 let receiverIdle = false;
 let resumeAtSec: number | null = null;
+let startedSinceLoad = false;
 
 let basePosition = 0;
 let baseAt = Date.now();
@@ -116,6 +122,7 @@ function resetPlaybackState(positionSec: number, duration: number) {
   finishedFired = false;
   receiverIdle = false;
   resumeAtSec = null;
+  startedSinceLoad = false;
   rebase(positionSec);
 }
 
@@ -191,10 +198,12 @@ function onMediaStatus(status: MediaStatus | null) {
       finishedFired = false;
       receiverIdle = false;
       resumeAtSec = null;
+      startedSinceLoad = true;
       rebase(lastPositionSec);
       // Only now is the load known to have worked: the receiver acknowledges a
       // LOAD long before it has fetched anything.
       noteRemoteLoadSucceeded();
+      settleFallback(currentLoad, true);
       break;
     case MediaPlayerState.PAUSED:
       loading = false;
@@ -266,7 +275,11 @@ function advanceAfterTrackEnd() {
 function onReceiverError() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  const load =
+    currentLoad?.generation === currentGeneration ? currentLoad : null;
+  if (load?.track.id === current.id && retryThroughPhone(load)) return;
   const url = loadedUrl ?? castContentUrl(current);
+  settleFallback(load, false);
   handleRemoteLoadFailure({
     automatic: true,
     deviceName: useCastBase.getState().deviceName ?? "",
@@ -293,9 +306,26 @@ let loadedTrack: QueueTrack | null = null;
 // phone serves the media itself (services/castRelay.ts).
 let receiverHost: string | null = null;
 let receiverHostLookedUp = false;
+let receiverId: string | null = null;
 // What the receiver was last handed, for telling a receiver that never reached
 // this phone from one that refused the track.
 let loadedUrl: string | undefined;
+
+type LoadAttempt = {
+  generation: number;
+  track: QueueTrack;
+  autoplay: boolean;
+  startSeconds: number;
+  automatic: boolean;
+  relayed: boolean;
+  fallbackKey: string | null;
+};
+
+let currentLoad: LoadAttempt | null = null;
+// Fallbacks no load has played through yet. The first load on one settles it:
+// playing through the phone keeps it and tells the listener, anything else
+// drops it.
+const untestedFallbacks = new Set<string>();
 // Numbers every load request as it is made. Resolving the media can wait on the
 // network, so a later skip may resolve first, and only the latest request may
 // reach the receiver.
@@ -305,8 +335,36 @@ async function currentReceiverHost(): Promise<string | null> {
   if (receiverHostLookedUp) return receiverHost;
   const device = await session?.getCastDevice().catch(() => null);
   receiverHost = device?.ipAddress || null;
+  receiverId = device?.deviceId || null;
   receiverHostLookedUp = true;
+  if (receiverId) useCastBase.getState().setDeviceId(receiverId);
   return receiverHost;
+}
+
+/**
+ * A direct load the receiver failed before it ever played: a name it can't
+ * look up, a network it can't reach. Tried once more through this phone
+ * (services/castRelay.ts); true when that reload is under way.
+ */
+function retryThroughPhone(load: LoadAttempt): boolean {
+  if (load.relayed || startedSinceLoad) return false;
+  const key = fallBackToRelay(load.track, receiverHost, "cast", receiverId);
+  if (!key) return false;
+  untestedFallbacks.add(key);
+  void loadOnReceiver(load.track, load.autoplay, load.startSeconds, {
+    automatic: load.automatic,
+  });
+  return true;
+}
+
+function settleFallback(load: LoadAttempt | null, played: boolean) {
+  const key = load?.fallbackKey;
+  if (!key || !untestedFallbacks.delete(key)) return;
+  if (played && load.relayed) {
+    noticeRelayFallback(useCastBase.getState().deviceName ?? "");
+  } else {
+    forgetRelayFallback(key);
+  }
 }
 
 // Set while a session is being taken over, so the SDK reporting the same
@@ -339,8 +397,11 @@ async function takeOver(started: CastSession) {
   const receiver = started.client ?? new RemoteMediaClient();
   client = receiver;
   receiverHost = null;
+  receiverId = null;
   receiverHostLookedUp = false;
   loadedUrl = undefined;
+  currentLoad = null;
+  untestedFallbacks.clear();
   currentGeneration = 0;
   pendingCommands = 0;
   loadedTrack = null;
@@ -360,6 +421,7 @@ async function takeOver(started: CastSession) {
     .then((device) => {
       if (device?.friendlyName)
         useCastBase.getState().setDeviceName(device.friendlyName);
+      if (device?.deviceId) useCastBase.getState().setDeviceId(device.deviceId);
     })
     .catch(() => {});
   void started
@@ -390,9 +452,25 @@ async function takeOver(started: CastSession) {
     loadedTrack = current;
     loadedUrl = existing.mediaInfo?.contentUrl;
     onMediaStatus(existing);
+    startedSinceLoad = true;
+    currentLoad = {
+      generation: currentGeneration,
+      track: current,
+      autoplay: existing.playerState !== MediaPlayerState.PAUSED,
+      startSeconds: existing.streamPosition ?? 0,
+      automatic: false,
+      relayed: isRelayUrl(loadedUrl),
+      fallbackKey: null,
+    };
     // If this phone was serving the track, the receiver is about to ask the
     // restarted app for its next range.
-    void resumeCastRelay(current, receiverHost, "cast");
+    void resumeCastRelay(
+      current,
+      receiverHost,
+      "cast",
+      receiverId,
+      existing.mediaInfo?.contentUrl,
+    );
     return;
   }
   void loadOnReceiver(current, wasLocallyPlaying, position);
@@ -453,8 +531,11 @@ function detach() {
   client = null;
   loadedTrack = null;
   receiverHost = null;
+  receiverId = null;
   receiverHostLookedUp = false;
   loadedUrl = undefined;
+  currentLoad = null;
+  untestedFallbacks.clear();
   wasPlaying = false;
   loading = false;
   receiverIdle = false;
@@ -535,7 +616,7 @@ async function loadOnReceiver(
     await currentReceiverHost();
     if (stale()) return false;
   }
-  const media = resolveCastMedia(track, receiverHost, "cast");
+  const media = resolveCastMedia(track, receiverHost, "cast", receiverId);
   if (!media) {
     handleRemoteLoadFailure({
       automatic: options.automatic ?? false,
@@ -550,6 +631,16 @@ async function loadOnReceiver(
   const generation = ++currentGeneration;
   resetPlaybackState(startSeconds, track.duration ?? 0);
   loadedUrl = contentUrl;
+  const load: LoadAttempt = {
+    generation,
+    track,
+    autoplay,
+    startSeconds,
+    automatic: options.automatic ?? false,
+    relayed: media.relayed,
+    fallbackKey: media.fallbackKey,
+  };
+  currentLoad = load;
   notifyChange();
   try {
     await receiver.loadMedia({
@@ -587,6 +678,11 @@ async function loadOnReceiver(
     // load, which must not be reported again as a failure nobody asked for.
     finishedFired = true;
     reportError(error, { area: "player", endpoint: "cast.load" });
+    if (retryThroughPhone(load)) {
+      notifyChange();
+      return false;
+    }
+    settleFallback(load, false);
     handleRemoteLoadFailure({
       automatic: options.automatic ?? false,
       deviceName,
@@ -622,6 +718,18 @@ function subscribeQueue() {
     });
   });
 }
+
+// The switch applies to the track playing now, not only to the next one. A
+// receiver holding nothing reloads on Play anyway.
+subscribeRelayPreferences(() => {
+  const load = currentLoad;
+  if (!isCastActive() || !load || receiverIdle) return;
+  const current = useQueue.getState().getCurrent();
+  if (current?.id !== load.track.id) return;
+  const media = resolveCastMedia(current, receiverHost, "cast", receiverId);
+  if (!media || media.relayed === load.relayed) return;
+  void loadOnReceiver(current, wasPlaying, interpolatedPosition());
+});
 
 // ── Transport ────────────────────────────────────────────────────────────────
 

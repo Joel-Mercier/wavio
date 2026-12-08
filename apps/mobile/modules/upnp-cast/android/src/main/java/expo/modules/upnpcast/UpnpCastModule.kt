@@ -549,7 +549,8 @@ class UpnpCastModule : Module() {
     "ok" to result.ok,
     "reason" to result.reason,
     "generation" to result.generation,
-    "trackUri" to result.trackUri
+    "trackUri" to result.trackUri,
+    "faultCode" to result.faultCode
   )
 
   private fun deviceMap(
