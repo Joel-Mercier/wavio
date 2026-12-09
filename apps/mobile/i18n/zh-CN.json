@@ -1162,6 +1162,13 @@
 							"wifiOnlyLabel": "仅在 Wi-Fi 上发送",
 							"wifiOnlyDescription": "当您使用移动数据时保持您在此设备上的播放，并在您使用Wi-Fi时发送它们。移动数据中不显示“现在播放”。"
 						},
+						"topSongs": {
+							"title": "热门歌曲",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
+						},
 						"queue": {
 							"pendingLabel": "等待发送",
 							"pendingDescriptionEmpty": "您玩过的所有游戏都已发送。",
