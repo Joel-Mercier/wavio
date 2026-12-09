@@ -27,11 +27,14 @@ import { Input, InputField } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import { useConnectionType, useIsDeviceOnline } from "@/hooks/useIsOnline";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { validateToken } from "@/services/listenBrainz/client";
+import { forgetRejectedPopularityToken } from "@/services/listenBrainz/popularity";
 import { drainListenQueue } from "@/services/listenBrainz/scrobbler";
 import { refreshServerScrobbleState } from "@/services/listenBrainz/serverState";
+import { invalidateTopSongs } from "@/services/topSongs";
 import useListenBrainz, {
   isListenBrainzConnected,
   LISTENBRAINZ_DEFAULT_BASE_URL,
@@ -75,10 +78,19 @@ export default function ListenBrainzScreen() {
     (store) => store.setSubmitOnWifiOnly,
   );
   const clearConfig = useListenBrainz((store) => store.clearConfig);
+  const rankTopSongsByPopularity = useListenBrainz(
+    (store) => store.rankTopSongsByPopularity,
+  );
+  const setRankTopSongsByPopularity = useListenBrainz(
+    (store) => store.setRankTopSongsByPopularity,
+  );
+  const canRankTopSongs = useCapabilities().topSongsPopularityRanking;
 
   const [isTesting, setIsTesting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const isConnected = storedToken.length > 0 && userName !== null;
+  const usesOfficialServer =
+    storedBaseUrl.replace(/\/+$/, "") === LISTENBRAINZ_DEFAULT_BASE_URL;
   const connectionType = useConnectionType();
   const isDeviceOnline = useIsDeviceOnline();
   const isWaitingForWifi =
@@ -114,6 +126,8 @@ export default function ListenBrainzScreen() {
         }
         setBaseUrl(baseUrl);
         setConfig({ token, userName: result.userName });
+        forgetRejectedPopularityToken();
+        invalidateTopSongs();
         // Default scrobbling on, unless the server is already doing it for this
         // user — in which case turning it on would count every play twice, so
         // the user has to opt in deliberately. Only on the *first* connection:
@@ -146,6 +160,7 @@ export default function ListenBrainzScreen() {
 
   const handleRemove = () => {
     clearConfig();
+    invalidateTopSongs();
     form.reset({ token: "", baseUrl: "" });
     showSuccessToast(
       t("app.settings.integrations.listenbrainz.removedMessage"),
@@ -159,6 +174,11 @@ export default function ListenBrainzScreen() {
     } finally {
       setIsSyncing(false);
     }
+  };
+
+  const handleRankTopSongs = (enabled: boolean) => {
+    setRankTopSongsByPopularity(enabled);
+    invalidateTopSongs();
   };
 
   const handleSubmitOnWifiOnly = (enabled: boolean) => {
@@ -388,6 +408,31 @@ export default function ListenBrainzScreen() {
               }}
               layout="wide"
               disabled={isSyncing || queuedCount === 0}
+            />
+          </>
+        )}
+
+        {canRankTopSongs && (
+          <>
+            <SettingsSectionTitle
+              title={t("app.settings.integrations.listenbrainz.topSongs.title")}
+            />
+            <SettingsToggleRow
+              label={t(
+                "app.settings.integrations.listenbrainz.topSongs.rankLabel",
+              )}
+              description={t(
+                !isConnected
+                  ? "app.settings.integrations.listenbrainz.topSongs.notConnectedDescription"
+                  : !usesOfficialServer
+                    ? "app.settings.integrations.listenbrainz.topSongs.customServerDescription"
+                    : "app.settings.integrations.listenbrainz.topSongs.rankDescription",
+              )}
+              value={
+                isConnected && usesOfficialServer && rankTopSongsByPopularity
+              }
+              onToggle={handleRankTopSongs}
+              disabled={!isConnected || !usesOfficialServer}
             />
           </>
         )}

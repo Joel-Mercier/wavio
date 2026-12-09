@@ -471,8 +471,11 @@ export const getTopSongs = async (
     {
       IncludeItemTypes: "Audio",
       ...(id ? { ArtistIds: id } : { SearchTerm: artist }),
-      SortBy: "PlayCount,SortName",
-      SortOrder: "Descending",
+      // An audio item's SortName is "disc - track - title", so ties (every
+      // unplayed song) need their own keys, each with its own order: Jellyfin
+      // gives any key past the last listed order the first one, Descending.
+      SortBy: "PlayCount,Album,ParentIndexNumber,IndexNumber",
+      SortOrder: "Descending,Ascending,Ascending,Ascending",
       Limit: count ?? 50,
     },
     // Only the id form is an id-scoped browse, so only it treats a stale artist

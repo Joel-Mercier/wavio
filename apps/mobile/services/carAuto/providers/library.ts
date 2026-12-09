@@ -31,6 +31,9 @@ const ARTIST_ALBUM_LIMIT = 100;
 const ARTIST_LIST_LIMIT = 1000;
 const GENRE_ALBUM_LIMIT = 100;
 const TOP_SONG_COUNT = 10;
+// Native drops a listing JS hasn't answered in 8 s, and getArtist plus the
+// server fallback have to fit in that too.
+const CAR_RANKING_BUDGET_MS = 3000;
 
 export function tracklist(
   parentId: string,
@@ -93,6 +96,7 @@ export async function artistListing(id: string): Promise<Listing> {
     id,
     name: artist.name,
     count: TOP_SONG_COUNT,
+    popularityBudgetMs: CAR_RANKING_BUDGET_MS,
   }).catch(() => [] as Child[]);
   const albumStyle = styleFor("albums");
   const mix: BrowseNode = {

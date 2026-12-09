@@ -49,6 +49,10 @@ export type BackendCapabilities = {
   // static value stays false and stores/serverExtensions upgrades it — see
   // services/topSongs.ts.
   topSongsByArtistId: boolean;
+  // Artist top songs can be ranked by ListenBrainz's worldwide listen counts
+  // (services/topSongsPopularity.ts). Off on Navidrome, whose getTopSongs
+  // already asks its own agents (Last.fm, Deezer, ListenBrainz).
+  topSongsPopularityRanking: boolean;
   // Server-side play queue persistence (Subsonic getPlayQueue/savePlayQueue)
   // used to resume the same queue + position on another device.
   playQueueSync: boolean;
@@ -160,6 +164,7 @@ const SUBSONIC: BackendCapabilities = {
   // Left false for the whole Subsonic family: the `topSongsByArtistId`
   // extension flips it on per-server at runtime (see services/topSongs.ts).
   topSongsByArtistId: false,
+  topSongsPopularityRanking: true,
   playQueueSync: true,
   nowPlaying: true,
   similarSongs: true,
@@ -195,6 +200,7 @@ const NAVIDROME: BackendCapabilities = {
   // Navidrome's native REST API can sort songs by play count even though the
   // Subsonic surface can't — served via services/navidrome/songs.ts.
   mostPlayedTracks: true,
+  topSongsPopularityRanking: false,
   // Navidrome registers every podcast endpoint as 501 Not Implemented, so
   // podcasts are self-hosted on-device instead (same flow as the local library;
   // see services/backend/podcasts.ts).
@@ -231,6 +237,7 @@ const JELLYFIN: BackendCapabilities = {
   songLists: true,
   mostPlayedTracks: true,
   topSongsByArtistId: true,
+  topSongsPopularityRanking: true,
   // Jellyfin's getPlayQueue/getNowPlaying adapters are inert stubs, so these
   // sync/social surfaces stay hidden until a real adapter exists.
   playQueueSync: false,
@@ -293,6 +300,7 @@ const LOCAL: BackendCapabilities = {
   songLists: true,
   mostPlayedTracks: true,
   topSongsByArtistId: true,
+  topSongsPopularityRanking: true,
   playQueueSync: false,
   nowPlaying: false,
   similarSongs: false,

@@ -1181,6 +1181,13 @@
 							"wifiOnlyLabel": "Send only on Wi-Fi",
 							"wifiOnlyDescription": "Keeps your plays on this device while you're on mobile data and sends them once you're on Wi-Fi. “Playing now” isn't shown on mobile data."
 						},
+						"topSongs": {
+							"title": "Top songs",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
+						},
 						"queue": {
 							"pendingLabel": "Waiting to be sent",
 							"pendingDescription_one": "{{count}} play hasn't reached ListenBrainz yet.",

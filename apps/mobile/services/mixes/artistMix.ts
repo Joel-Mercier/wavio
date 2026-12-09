@@ -217,8 +217,14 @@ async function artistPool(
       id: artist.id,
       name: artist.name,
       count: TOP_SONGS_COUNT,
+      popularity: "cachedOnly",
     }).catch(() => []),
-    getArtist(artist.id)
+    // The artist screen's key, which the ListenBrainz ranking reads too.
+    queryClient
+      .fetchQuery({
+        queryKey: ["artist", artist.id],
+        queryFn: () => getArtist(artist.id),
+      })
       .then((rsp) => rsp.artist?.album ?? [])
       .catch(() => []),
   ]);

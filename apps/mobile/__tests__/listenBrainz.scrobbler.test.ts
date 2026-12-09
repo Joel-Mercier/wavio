@@ -301,6 +301,13 @@ describe("offline queueing", () => {
     // Removing the token keeps the plays — a rotated token can still send them.
     expect(queue()).toHaveLength(1);
   });
+
+  it("keeps the top-songs ranking choice across a token change", () => {
+    useListenBrainzBase.getState().setRankTopSongsByPopularity(false);
+    useListenBrainzBase.getState().clearConfig();
+
+    expect(useListenBrainzBase.getState().rankTopSongsByPopularity).toBe(false);
+  });
 });
 
 describe("batching", () => {
