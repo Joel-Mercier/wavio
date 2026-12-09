@@ -1219,6 +1219,13 @@
 							"wifiOnlyLabel": "Отправлять только по Wi-Fi",
 							"wifiOnlyDescription": "Сохраняет ваши воспроизведения на этом устройстве, пока вы находитесь в мобильной сети, и отправляет их после того, как вы в Wi-Fi. «Воспроизведение сейчас» не показано на мобильных данных."
 						},
+						"topSongs": {
+							"title": "Популярное",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
+						},
 						"queue": {
 							"pendingLabel": "Ожидает отправки",
 							"pendingDescriptionEmpty": "Все игры, в которые вы играли, были отправлены.",
