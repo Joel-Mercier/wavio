@@ -22,7 +22,8 @@
 				"becauseYouListened": "Потому что ты прислушался к {{artist}}",
 				"becauseYouListenedFallback": "Рекомендуем вам",
 				"yourPlaylists": "Твои плейлисты",
-				"starred": "Твое избранное",
+				"starredAlbums": "Ваши любимые альбомы",
+				"starredSongs": "Ваши любимые песни",
 				"songsByGenre": "{{genre}} треки",
 				"albumsByGenre": "{{genre}} альбомы",
 				"albumsByDecade": "Альбомы из {{decade}}-х",
@@ -31,6 +32,7 @@
 				"podcasts": "Подкасты",
 				"internetRadioStations": "Интернет-радио",
 				"playErrorMessage": "Не удалось начать воспроизведение",
+				"shuffleLibrary": "Перемешать библиотеку",
 				"customize": {
 					"music": {
 						"title": "Оформите свой дом по своему вкусу",
@@ -62,6 +64,7 @@
 					"frequent": "Популярные",
 					"random": "Вперемешку",
 					"leastPlayed": "Попробуйте что-то новое",
+					"starred": "Избранные альбомы",
 					"nowPlaying": "Сейчас играет"
 				}
 			},
@@ -1212,7 +1215,16 @@
 							"enabledLabel": "Добавьте мои прослушивания в Scrobble",
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
-							"nowPlayingDescription": "Обновляет запись «Сейчас играет» в вашем профиле ListenBrainz во время воспроизведения трека."
+							"nowPlayingDescription": "Обновляет запись «Сейчас играет» в вашем профиле ListenBrainz во время воспроизведения трека.",
+							"wifiOnlyLabel": "Отправлять только по Wi-Fi",
+							"wifiOnlyDescription": "Сохраняет ваши воспроизведения на этом устройстве, пока вы находитесь в мобильной сети, и отправляет их после того, как вы в Wi-Fi. «Воспроизведение сейчас» не показано на мобильных данных."
+						},
+						"topSongs": {
+							"title": "Популярное",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
 						},
 						"queue": {
 							"pendingLabel": "Ожидает отправки",
@@ -1222,7 +1234,11 @@
 							"pendingDescription_one": "{{count}} Эта композиция ещё не появилась на ListenBrainz.",
 							"pendingDescription_few": "{{count}} Эти композиции пока не появились на ListenBrainz.",
 							"pendingDescription_many": "{{count}} Эти композиции пока не появились на ListenBrainz.",
-							"pendingDescription_other": "{{count}} Эти композиции пока не появились на ListenBrainz."
+							"pendingDescription_other": "{{count}} Эти композиции пока не появились на ListenBrainz.",
+							"pendingWaitingForWifi_one": "{{count}} воспроизведение ожидает Wi-Fi. Отправьте это сейчас, чтобы использовать мобильные данные.",
+							"pendingWaitingForWifi_few": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_many": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_other": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные."
 						},
 						"stats": {
 							"title": "Ваше прослушивание",
@@ -1324,7 +1340,9 @@
 							"enabledLabel": "Добавьте мои прослушивания в Scrobble",
 							"enabledDescription": "Трек считается отправленным, как только вы прослушаете половину его длительности или четыре минуты — в зависимости от того, что наступит раньше. Прослушивания в автономном режиме отправляются при следующем подключении к сети.",
 							"nowPlayingLabel": "Показать, во что я играю",
-							"nowPlayingDescription": "Обновляет запись «Скробблинг в процессе» в вашем профиле на Last.fm во время воспроизведения трека."
+							"nowPlayingDescription": "Обновляет запись «Скробблинг в процессе» в вашем профиле на Last.fm во время воспроизведения трека.",
+							"wifiOnlyLabel": "Отправлять только по Wi-Fi",
+							"wifiOnlyDescription": "Сохраняет ваши игры и любит на этом устройстве, пока вы находитесь в мобильной сети, и отправляет их после подключения к сети Wi-Fi. “Скробблинг сейчас” не отображается на мобильных данных."
 						},
 						"loves": {
 							"title": "Понравившиеся треки",
@@ -1405,7 +1423,11 @@
 							"pendingDescription_one": "{{count}} Эта композиция пока не появилась на Last.fm.",
 							"pendingDescription_few": "{{count}} прослушивания пока не появились на Last.fm.",
 							"pendingDescription_many": "{{count}} прослушивания пока не появились на Last.fm.",
-							"pendingDescription_other": "{{count}} прослушивания пока не поступили на Last.fm."
+							"pendingDescription_other": "{{count}} прослушивания пока не поступили на Last.fm.",
+							"pendingWaitingForWifi_one": "{{count}} воспроизведение ожидает Wi-Fi. Отправьте это сейчас, чтобы использовать мобильные данные.",
+							"pendingWaitingForWifi_few": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_many": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные.",
+							"pendingWaitingForWifi_other": "{{count}} проигрывания ожидают Wi-Fi. Вместо этого отправьте их использовать мобильные данные."
 						}
 					},
 					"audiobookshelf": {
@@ -1428,6 +1450,51 @@
 						"serverVersion": "Версия сервера {{version}}",
 						"removeTitle": "Удалить Audiobookshelf",
 						"removeDescription": "Вы будете вышли из этой учетной записи Audiobookshelf. Оставайтесь на этом устройстве."
+					},
+					"gpodder": {
+						"title": "Синхронизация подкастов",
+						"description": "Синхронизация подкастов и прогресс прослушивания с gPodder или Nextcloud",
+						"longDescription": "Держите свои подкасты в очереди с другими приложениями, такими как AntennaPod или Kasts через синхронизированный сервер gPodder или приложение GPodder Sync на Nextcloud. Подписки и прогресс прослушивания обоих способов.",
+						"providerLabel": "Сервер синхронизации",
+						"providers": {
+							"nextcloud": "Следующее облако (GPodder Sync app)",
+							"gpodder": "Сервер gPodder"
+						},
+						"serverUrlLabel": "URL сервера",
+						"gpodderServerUrlHint": "Оставьте пустым для работы gpodder.net. Собственные серверы, такие как oPodSync, goPodder или PodFetch.",
+						"nextcloudServerUrlHint": "Адрес вашего Nextcloud. Приложение GPodder Sync должно быть установлено в нем.",
+						"usernameLabel": "Имя",
+						"passwordLabel": "Пароль",
+						"signInAction": "Войти",
+						"deviceLabel": "Устройство",
+						"deviceHint": "Этот сервер хранит подписки на одно устройство. Выберите устройство, подкасты которого Wavio должны поделиться или начать новое.",
+						"newDevice": "Новое устройство для Wavio",
+						"nextcloudSignInAction": "Войти через Nextcloud",
+						"nextcloudBrowserHint": "Подтвердите доступ в браузере, затем закройте его, чтобы вернуться.",
+						"connectionSuccess": "Синхронизация подкастов подключена",
+						"connectionFailed": "Не удалось подключиться к серверу синхронизации",
+						"invalidCredentials": "Неверное имя пользователя или пароль",
+						"notFound": "Служба синхронизации gPodder не ответила на этот адрес",
+						"nextcloudAppMissing": "Приложение GPodder Sync не установлено в этом облаке",
+						"notAuthorized": "Доступ не был предоставлен. Попробуйте еще раз и подтвердите его в браузере.",
+						"sessionExpired": "Сервер синхронизации отклонил сохраненные учетные данные. Войдите снова для возобновления синхронизации.",
+						"connectedAs": "Вы вошли как {{username}} на {{host}}",
+						"syncNowAction": "Синхронизировать",
+						"lastSynced": "Последняя синхронизация {{time}} назад",
+						"neverSynced": "Еще не синхронизировано",
+						"lastSyncFailedNetwork": "Последняя синхронизация не удалась: сервер не может быть достигнут",
+						"lastSyncFailedServer": "Последняя синхронизация не удалась: сервер вернул ошибку",
+						"syncSuccess": "Подкасты синхронизированы",
+						"syncOffline": "Вы не в сети. Подкасты будут синхронизироваться когда вы вернетесь в сеть.",
+						"syncFailed": "Не удалось синхронизировать подкасты",
+						"onDeviceOnlyNote": "Будут синхронизированы только подкасты, добавленные URL-адресом фида. Подкасты обнаружены через директорию Taddy.",
+						"removedMessage": "Синхронизация подкастов отключена",
+						"removeTitle": "Отключить синхронизацию подкаста",
+						"removeDescription": "Ваши подкасты и прогресс остаются на этом устройстве и на сервере синхронизации. Они просто останавливают синхронизацию.",
+						"deviceSubscriptions_one": "{{caption}} · Подписка на {{count}}",
+						"deviceSubscriptions_few": "{{caption}} · Подписки на {{count}}",
+						"deviceSubscriptions_many": "{{caption}} · Подписки на {{count}}",
+						"deviceSubscriptions_other": "{{caption}} · Подписки на {{count}}"
 					}
 				},
 				"downloaders": {
@@ -1793,6 +1860,9 @@
 					"title": "Обновления",
 					"autoCheckLabel": "Проверять автоматически",
 					"autoCheckDescription": "Проверять обновления при запуске приложения",
+					"notifyLabel": "Уведомлять меня о новых версиях",
+					"notifyDescription": "Получать уведомления как только будет выпущена новая версия Wavio, даже когда приложение будет закрыто",
+					"notifyPermissionDenied": "Уведомления отключены для Wavio. Разрешите им в настройках вашего телефона, чтобы услышать о новых версиях.",
 					"checkNowLabel": "Проверить сейчас",
 					"checkNowDescription": "Поиск обновления вручную",
 					"checkNowAction": "Проверить",
@@ -1911,8 +1981,10 @@
 					"homeSectionsResetOrder": "Сбросить заказ",
 					"pinFavoritesShortcutLabel": "Закрепить ярлык «Избранное»",
 					"pinFavoritesShortcutDescription": "Установите «Избранное» на первое место в списке ярлыков на главном экране. Если эта функция отключена, ярлык перемещается так же, как и любой другой ярлык",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Показать ярлык на главном экране, который проигрывает всю вашу библиотеку перемешивается",
 					"homeShortcutsCountLabel": "Количество ярлыков",
-					"homeShortcutsCountDescription": "Сколько последних плейлистов отображать в виде ярлыков на главном экране",
+					"homeShortcutsCountDescription": "Сколько ярлыков показывать на главном экране, включен ярлык в библиотеку Shuffle",
 					"homeSections": {
 						"recentPlays": "Ярлыки",
 						"moreFromArtist": "Больше от исполнителя",
@@ -1934,6 +2006,8 @@
 					"karaokeWordFillDescription": "Заполните каждое слово слева направо, а не только подсвечивайте его. Заполнение следует времени в текстовом файле, так что он может быть немного впереди или за певицей.",
 					"swipeActionLabel": "Действие при свайпе",
 					"swipeActionDescription": "Действие при свайпе трека в списке вправо",
+					"lyricsDisplayLabel": "Lyrics display",
+					"lyricsDisplayDescription": "Order, size and visibility of each lyrics layer",
 					"swipeActionOptions": {
 						"off": "Выключено",
 						"addToQueue": "Добавить в очередь",
@@ -1946,7 +2020,20 @@
 					"homeSectionsCount_one": "{{count}} показано",
 					"homeSectionsCount_few": "{{count}} показано",
 					"homeSectionsCount_many": "{{count}} показано",
-					"homeSectionsCount_other": "{{count}} показано"
+					"homeSectionsCount_other": "{{count}} показано",
+					"lyricsLayersCount_one": "{{count}} layer",
+					"lyricsLayersCount_few": "{{count}} layers",
+					"lyricsLayersCount_many": "{{count}} layers",
+					"lyricsLayersCount_other": "{{count}} layers"
+				},
+				"featureSettings": {
+					"title": "Возможности",
+					"podcastsLabel": "Подкасты",
+					"podcastsDescription": "Показывать подкасты в приложении. Отключение этого режима сохраняет настройки подкастов.",
+					"internetRadioLabel": "Интернет-радио",
+					"internetRadioDescription": "Отображение интернет-радиостанций через приложение. Отключение этого режима сохраняет ваши сохранённые станции и настройки радио.",
+					"audiobooksLabel": "Аудиокниги",
+					"audiobooksDescription": "Показывайте аудиокниги в приложении. Отключение этого отключает ваш аккаунт Audiobookshelf, прогресс и загрузки."
 				},
 				"libraryDisplaySettings": {
 					"title": "Моя медиатека",
@@ -2019,6 +2106,21 @@
 						"favorite": "Избранное",
 						"shuffle": "Перемешать",
 						"repeat": "Повторить"
+					},
+					"floatingPlayerControlsLabel": "Мини-кнопки плеера",
+					"floatingPlayerControlsDescription": "Выберите две кнопки, показанные перед воспроизведением/паузой в мини-плеере. Кнопка скрыта, когда она не применяется к тому, что проигрывается: радиостанции сохраняют в эфире, подкасты и аудиокниги скрывают перемешивание и повтор, а аудиокниги скрывают любимое. Подкасты и аудиокниги ищут 15 секунд и вперед 30 секунд, как полноправный игрок.",
+					"floatingPlayerAction1Label": "Первая кнопка",
+					"floatingPlayerAction2Label": "Вторая кнопка",
+					"floatingPlayerActions": {
+						"none": "Нет",
+						"cast": "Сдача",
+						"favorite": "Избранное",
+						"shuffle": "Перемешать",
+						"repeat": "Повторить",
+						"skipPrevious": "Предыдущий",
+						"skipNext": "Следующий",
+						"seekBackward": "Назад на 10 с",
+						"seekForward": "Перейти на 10 секунд вперед"
 					},
 					"waveformSeekbarLabel": "Полоса прокрутки формы сигнала",
 					"waveformSeekbarDescription": "Отображать график сигнала трека вместо обычной полосы прогресса. Каждый график сигнала анализируется один раз — через несколько секунд после начала воспроизведения трека — и затем используется повторно. Для потоковых треков в целях реализации этой функции загружается дополнительная копия низкого качества, поэтому при этом расходуется больше данных — но никогда через сотовую сеть. Эта функция не применяется к подкастам, радиопередачам и трекам продолжительностью более 15 минут.",
@@ -2559,9 +2661,13 @@
 					"sourceUnavailable": "Не удалось воспроизвести этот трек — файл недоступен. Убедитесь, что ваш сервер включен и находится в той же сети.",
 					"formatUnsupported": "Это устройство не поддерживает воспроизведение аудиоформата «{{track}}».",
 					"remoteTrackRefused": "{{name}} Не удалось воспроизвести «{{track}}». Выберите другой трек или воспроизведите его на этом устройстве.",
+					"remoteTailnetUnreachable": "{{name}} не может войти в хвостовой шкалу вашего сервера. В настройках сервера установите свой локальный сетевой адрес как URL-адрес сервера и Tailscale один как URL-адрес резервного сервера.",
+					"remoteRelayUnreached": "{{name}} не удалось подключиться к этому телефону для воспроизведения “{{track}}”. Убедитесь, что оба находятся в одной и той же сети Wi-Fi, а не в гостевой сети, которая поддерживает другие устройства.",
+					"remoteRelayFallback": "{{name}} couldn't reach your server directly, so this phone is streaming to it for now. Keep the phone on the same Wi-Fi. If this keeps happening, use a server address the speaker can reach, such as its local IP address.",
 					"remoteLost": "Потеряна связь с {{name}}. На этом устройстве воспроизведение снова работает.",
 					"allTracksHidden": "Каждая песня здесь скрыта или у художника, которую вы выбрали не играть.",
-					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть."
+					"trackHidden": "Эта песня скрыта или исполнителя, которую вы выбрали не играть.",
+					"shuffleLibraryFailed": "Не удалось перемешать библиотеку. Проверьте подключение или скачайте музыку, чтобы перемешать её оффлайн."
 				},
 				"original": "Оригинал",
 				"playingFrom": {
@@ -2577,6 +2683,7 @@
 					"audiomuse": "Воспроизведение из AudioMuse-AI",
 					"listenbrainz": "Воспроизведение с ListenBrainz",
 					"mix": "Воспроизведение из микса",
+					"shuffleLibrary": "Воспроизведение из вашей библиотеки",
 					"albumList": "Из альбомов",
 					"playlistList": "Из плейлистов"
 				},
@@ -2594,11 +2701,21 @@
 				"lyrics": "Текст песни",
 				"inlineLyrics": "Показать текст песни",
 				"karaoke": "Караоке",
-				"lyricsLayers": "Слои текста",
+				"lyricsDisplay": "Lyrics display",
+				"lyricsDisplayDescription": "Applies to every track. A layer only shows when the track's lyrics include it.",
+				"lyricsLayerOriginal": "Оригинал",
 				"translation": "Перевод",
-				"translationOff": "Выкл.",
 				"pronunciation": "Произношение",
-				"showPronunciation": "Показать произношение",
+				"lyricsShowLayer": "Show {{layer}}",
+				"lyricsHideLayer": "Hide {{layer}}",
+				"lyricsSmallerText": "Smaller {{layer}} text",
+				"lyricsLargerText": "Larger {{layer}} text",
+				"lyricsMoveUp": "Move {{layer}} up",
+				"lyricsMoveDown": "Move {{layer}} down",
+				"lyricsOriginalFallback": "Lines without a pronunciation still show the original.",
+				"lyricsSingAlong": "Sing along with",
+				"lyricsSingAlongDescription": "Shown boldest, and gets the karaoke highlight when it has word timings.",
+				"lyricsTranslationLanguage": "Translation language",
 				"lyricsUnavailable": "Для этого трека нет текста.",
 				"lyricsPicker": "Выбрать текст песни",
 				"lyricsPickerAutomatic": "Автоматический (наилучшее соответствие)",
@@ -2631,6 +2748,8 @@
 				"playbackSpeedNormal": "Нормальный",
 				"seekBackward": "Назад {{seconds}} секунд",
 				"seekForward": "Переслать {{seconds}} секунд",
+				"skipPrevious": "Предыдущий",
+				"skipNext": "Следующий",
 				"jukebox": "Jukebox",
 				"jukeboxOn": "Вкл.",
 				"jukeboxOff": "Выкл.",
@@ -2658,7 +2777,13 @@
 				"outputConnectErrorMessage": "Не удалось воспроизвести файл по адресу {{name}}.",
 				"outputAddRooms": "Также играйте в",
 				"outputGroupVolume": "Объем группы",
+				"outputAlwaysRelay": "Play through this phone",
+				"outputAlwaysRelayHint": "For speakers that can't reach your server. The phone must stay on the same Wi-Fi, and uses more battery.",
 				"outputGroupErrorMessage": "Не удалось изменить группу на сайте {{name}}.",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "Динамики и телевизоры в вашей сети",
+				"outputCastingUnavailable": "Chromecast и сетевые динамики пока не могут воспроизвести эту библиотеку с этого устройства.",
+				"outputCastingUseAirPlay": "Используйте AirPlay для воспроизведения на динамике или телевизоре.",
 				"sleepTimerMinutes_one": "{{count}} минута",
 				"sleepTimerMinutes_few": "{{count}} минуты",
 				"sleepTimerMinutes_many": "{{count}} минут",
@@ -2759,7 +2884,26 @@
 				"installing": "Открываем установщик...…",
 				"errorDescription": "Не удалось загрузить обновление. Проверь соединение с интернетом и попробуй позже. Или скачай новую версию с Github.",
 				"retry": "Повторить",
-				"openBrowser": "Открыть в браузере"
+				"openBrowser": "Открыть в браузере",
+				"notification": {
+					"title": "Доступно Wavio {{version}}",
+					"body": "Нажмите, чтобы увидеть, что нового и обновления",
+					"channelName": "Обновления приложения"
+				},
+				"notificationsPrompt": {
+					"title": "Услышать о новых версиях?",
+					"description": "Wavio может отправлять вам уведомление, как только новая версия закончится, так что вы никогда не пропустите исправление или новую функцию. Вы можете отключить это в любое время в Настройки → Обновления.",
+					"enable": "Включить",
+					"decline": "Нет благодарности"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Подкасты отключены",
+				"internetRadio": "Интернет-радио отключено",
+				"audiobooks": "Аудиокниги отключены",
+				"description": "Вы можете снова включить это здесь или в Настройки > Внешний вид.",
+				"turnOn": "Включить",
+				"goBack": "Вернуться"
 			},
 			"shared": {
 				"sort": {
@@ -3134,6 +3278,31 @@
 				"ssoActiveDescription": "Вы войдете на {{host}}. Пароль сервера не требуется.",
 				"ssoActiveDescriptionGeneric": "Вы войдете через своего провайдера идентификации сервера. Пароль сервера не требуется.",
 				"ssoUsePassword": "Использовать пароль вместо этого",
+				"apiKeyUse": "Вместо этого используйте API ключ",
+				"apiKeyPlaceholder": "Введите ключ API",
+				"apiKeyTitle": "API-ключ",
+				"apiKeyDescription": "Войти с помощью API-ключа созданного на сервере вместо пароля. Сервер сообщает Вавио о том, к какому аккаунту принадлежит ключ, и вы можете отозвать его на сервере в любое время.",
+				"apiKeyNavidromeHowTo": "Нужна Navidrome 0.65 или более поздняя. В Navidrome, откройте Players из вашего меню, создайте игрока для Wavio и скопируйте его API ключ перед сохранением: он больше не отображается.",
+				"apiKeyOpenSubsonicHowTo": "Ваш сервер должен поддерживать OpenSubsonic API ключи. Проверьте документацию для его создания.",
+				"apiKeyLimitsTitle": "Недоступно с API ключом",
+				"apiKeyLimitsIntro": "Navidrome принимает ключи API только на Subsonic API. Эти функции опираются на свой собственный API, поэтому Wavio скрывает их, пока вы входите с помощью ключа:",
+				"apiKeyLimits": {
+					"smartPlaylists": "Умные плейлисты: создание и редактирование правил",
+					"mostPlayedTracks": "Самые воспроизведенные треки на домашнем экране",
+					"songListSorting": "Сортировка полного списка песен",
+					"albumListOrder": "Отмена порядка списков альбомов, например, старейших добавленных",
+					"shareTranscoding": "Опции «Поделиться»: позволяйте людям загружать файлы или конвертировать музыку в другой формат",
+					"serverScrobbleLinkStatus": "Проверка того, отправляет ли Navidrome ваши игры на ListenBrainz, который предупреждает вас о дублировании скробблингов",
+					"serverLastFmLinkStatus": "Проверяет, играет ли Navidrome на Last.fm, что предупреждает вас о дублировании скробблингов",
+					"libraryGenres": "Список жанров ограничен выбранными библиотеками: вместо них перечислен каждый жанр"
+				},
+				"apiKeyPlayerSettings": "Ключ принадлежит одному игроку Navidrome, так что настройки перекодирования, битрейта и скробблинга применимы ко всему, с чем вы играете. Войдите с помощью пароля, чтобы сохранить все возможности.",
+				"apiKeyUsePassword": "Использовать пароль вместо этого",
+				"apiKeyUnsupported": "Этот сервер не принимает ключи API. Navidrome поддерживает их из версии 0. 5; на других серверах проверьте поддержку OpenSubsonic API или войдите в систему с вашим паролем.",
+				"apiKeyUsernameUnknown": "Сервер принял API-ключ, но не говорил, какую учетную запись он принадлежат. Вместо этого войдите в свой пароль.",
+				"apiKeyRequired": "Этот сервер не принимает пароли из приложений. Создайте API-ключ в его настройках и войдите в него с помощью этого пароля.",
+				"apiKeyServerHelp": "Как получить API ключ на этом сервере",
+				"apiKeyPastedAsPassword": "Похоже, что ключ API, а не пароль. Вавио переключился на вход с API: нажмите «Войти», чтобы использовать его.",
 				"oidcToggle": "Единый вход (OpenID Connect)",
 				"oidcToggleHelp": "Войдите через поставщика идентификации перед сервером, а не с помощью пароля. Включается автоматически, когда сервер рекламирует его.",
 				"oidcIssuerPlaceholder": "URL эмитента (обнаружен автоматически, когда пусто)",

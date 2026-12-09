@@ -22,7 +22,8 @@
 				"becauseYouListened": "Porque has escuchado {{artist}}",
 				"becauseYouListenedFallback": "Recomendaciones para ti",
 				"yourPlaylists": "Tus listas de reproducción",
-				"starred": "Tus favoritos",
+				"starredAlbums": "Tus álbumes favoritos",
+				"starredSongs": "Tus canciones favoritas",
 				"songsByGenre": "{{genre}} canciones",
 				"albumsByGenre": "{{genre}} álbumes",
 				"albumsByDecade": "Álbumes de los años {{decade}}s",
@@ -31,6 +32,7 @@
 				"podcasts": "Podcasts",
 				"internetRadioStations": "Emisoras de radio por Internet",
 				"playErrorMessage": "Se ha producido un error al iniciar la reproducción",
+				"shuffleLibrary": "Biblioteca aleatoria",
 				"customize": {
 					"music": {
 						"title": "Personaliza tu hogar",
@@ -62,6 +64,7 @@
 					"frequent": "Los más reproducidos",
 					"random": "Aleatorio",
 					"leastPlayed": "Prueba algo nuevo",
+					"starred": "Álbumes favoritos",
 					"nowPlaying": "Escuchando ahora"
 				}
 			},
@@ -1174,7 +1177,16 @@
 							"enabledLabel": "Añadir mis reproducciones",
 							"enabledDescription": "Una canción se envía una vez que hayas escuchado la mitad o cuatro minutos, lo que ocurra primero. Las reproducciones realizadas sin conexión se envían la próxima vez que te conectes.",
 							"nowPlayingLabel": "Mostrar a qué estoy jugando",
-							"nowPlayingDescription": "Actualiza la entrada «Reproduciendo ahora» de tu perfil de ListenBrainz mientras se reproduce una canción."
+							"nowPlayingDescription": "Actualiza la entrada «Reproduciendo ahora» de tu perfil de ListenBrainz mientras se reproduce una canción.",
+							"wifiOnlyLabel": "Enviar sólo por Wi-Fi",
+							"wifiOnlyDescription": "Mantiene tus reproducciones en este dispositivo mientras estás usando datos móviles y los envía una vez que estás conectado a Wi-Fi. \"Reproducir ahora\" no se muestra en datos móviles."
+						},
+						"topSongs": {
+							"title": "Canciones más populares",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
 						},
 						"queue": {
 							"pendingLabel": "A la espera de ser enviado",
@@ -1182,7 +1194,9 @@
 							"syncAction": "Enviar ahora",
 							"syncingAction": "Envío de…",
 							"pendingDescription_one": "{{count}} La canción aún no está disponible en ListenBrainz.",
-							"pendingDescription_other": "{{count}} Las reproducciones aún no han llegado a ListenBrainz."
+							"pendingDescription_other": "{{count}} Las reproducciones aún no han llegado a ListenBrainz.",
+							"pendingWaitingForWifi_one": "La partida {{count}} está esperando una Wi-Fi. Envía ahora para usar datos móviles en su lugar.",
+							"pendingWaitingForWifi_other": "Las reproducciones {{count}} están esperando Wi-Fi. Envía ahora para usar datos móviles en su lugar."
 						},
 						"stats": {
 							"title": "Tu escucha",
@@ -1270,7 +1284,9 @@
 							"enabledLabel": "Añadir mis reproducciones",
 							"enabledDescription": "Una canción se envía una vez que hayas escuchado la mitad o cuatro minutos, lo que ocurra primero. Las reproducciones realizadas sin conexión se envían la próxima vez que te conectes.",
 							"nowPlayingLabel": "Mostrar a qué estoy jugando",
-							"nowPlayingDescription": "Actualiza la entrada «scrobbling now» de tu perfil de Last.fm mientras se reproduce una canción."
+							"nowPlayingDescription": "Actualiza la entrada «scrobbling now» de tu perfil de Last.fm mientras se reproduce una canción.",
+							"wifiOnlyLabel": "Enviar sólo por Wi-Fi",
+							"wifiOnlyDescription": "Mantiene tus reproducciones y te encanta en este dispositivo mientras estás usando datos móviles y los envía una vez que estás conectado a Wi-Fi. “Scrobbling ahora” no se muestra en los datos móviles."
 						},
 						"loves": {
 							"title": "Canciones favoritas",
@@ -1333,7 +1349,9 @@
 							"syncAction": "Enviar ahora",
 							"syncingAction": "Envío de…",
 							"pendingDescription_one": "{{count}} La canción aún no está disponible en Last.fm.",
-							"pendingDescription_other": "{{count}} Las reproducciones aún no han llegado a Last.fm."
+							"pendingDescription_other": "{{count}} Las reproducciones aún no han llegado a Last.fm.",
+							"pendingWaitingForWifi_one": "La partida {{count}} está esperando una Wi-Fi. Envía ahora para usar datos móviles en su lugar.",
+							"pendingWaitingForWifi_other": "Las reproducciones {{count}} están esperando Wi-Fi. Envía ahora para usar datos móviles en su lugar."
 						}
 					},
 					"audiobookshelf": {
@@ -1356,6 +1374,49 @@
 						"serverVersion": "Versión del servidor {{version}}",
 						"removeTitle": "Eliminar Audiobookshelf",
 						"removeDescription": "Se cerrará la sesión de esta cuenta de Audiobookshelf. Los libros descargados permanecerán en este dispositivo."
+					},
+					"gpodder": {
+						"title": "Sincronización de Podcast",
+						"description": "Sincronizar suscripciones a podcast y escuchar progreso con gPodder o Nextcloud",
+						"longDescription": "Mantén tus podcasts a paso con otras aplicaciones como AntennaPod o Kasts a través de un servidor de sincronización gPodder o la aplicación GPodder Sync en Nextcloud. Las suscripciones y el progreso de la escucha se sincronizan en ambos sentidos.",
+						"providerLabel": "Servidor de sincronización",
+						"providers": {
+							"nextcloud": "Nextcloud (Aplicación de sincronización GPoldder)",
+							"gpodder": "servidor gPodder"
+						},
+						"serverUrlLabel": "URL del servidor",
+						"gpodderServerUrlHint": "Dejar en blanco para que gpodder.net. Servidores autoalojados como oPodSync, goPodder o PodFetch funcionen también.",
+						"nextcloudServerUrlHint": "La dirección de tu Nextcloud. La aplicación GPodder Sync debe estar instalada en ella.",
+						"usernameLabel": "Nombre de usuario",
+						"passwordLabel": "Contraseña",
+						"signInAction": "Iniciar sesión",
+						"deviceLabel": "Dispositivo",
+						"deviceHint": "Este servidor mantiene las suscripciones por dispositivo. Elige el dispositivo cuyo podcasts Wavio debería compartir, o iniciar uno nuevo.",
+						"newDevice": "Nuevo dispositivo para Wavio",
+						"nextcloudSignInAction": "Iniciar sesión con Nextcloud",
+						"nextcloudBrowserHint": "Aprobar el acceso en el navegador, luego cerrarlo para regresar.",
+						"connectionSuccess": "Sincronización de Podcast conectada",
+						"connectionFailed": "No se pudo conectar al servidor de sincronización",
+						"invalidCredentials": "Nombre de usuario o contraseña incorrectos",
+						"notFound": "No se ha respondido al servicio de sincronización de gPodder en esta dirección",
+						"nextcloudAppMissing": "La aplicación de sincronización de GPodder no está instalada en esta nube",
+						"notAuthorized": "No se ha concedido el acceso. Inténtalo de nuevo y aprobarlo en el navegador.",
+						"sessionExpired": "El servidor de sincronización rechazó las credenciales guardadas. Inicie sesión de nuevo para reanudar la sincronización.",
+						"connectedAs": "Sesión iniciada como {{username}} en {{host}}",
+						"syncNowAction": "Sincronizar ahora",
+						"lastSynced": "Última sincronización de {{time}} hace",
+						"neverSynced": "Aún no sincronizado",
+						"lastSyncFailedNetwork": "Última sincronización fallida: no se pudo llegar al servidor",
+						"lastSyncFailedServer": "Última sincronización fallida: el servidor devolvió un error",
+						"syncSuccess": "Podcast sincronizado",
+						"syncOffline": "Estás desconectado. Podcasts se sincronizará cuando estés de nuevo conectado.",
+						"syncFailed": "No se pudo sincronizar podcasts",
+						"onDeviceOnlyNote": "Sólo se sincronizan los podcasts que agregaste por la URL del feed. Podcasts descubiertos a través del directorio Taddy aren.",
+						"removedMessage": "Sincronización Podcast desconectada",
+						"removeTitle": "Desconectar sincronización de podcast",
+						"removeDescription": "Sus podcasts y progreso permanecen en este dispositivo y en el servidor de sincronización. Simplemente dejan de sincronizar.",
+						"deviceSubscriptions_one": "{{caption}} · {{count}} suscripción",
+						"deviceSubscriptions_other": "{{caption}} · {{count}} suscripciones"
 					}
 				},
 				"downloaders": {
@@ -1687,6 +1748,9 @@
 					"title": "Actualizaciones",
 					"autoCheckLabel": "Buscar actualizaciones automáticamente",
 					"autoCheckDescription": "Comprobará si hay una nueva versión al iniciar la aplicación y te avisará cuando haya una disponible.",
+					"notifyLabel": "Notificarme sobre nuevas versiones",
+					"notifyDescription": "Recibe una notificación tan pronto como se publique una nueva versión de Wavio, incluso cuando la aplicación esté cerrada",
+					"notifyPermissionDenied": "Las notificaciones están desactivadas para Wavio. Permita que en la configuración de tu teléfono oigan acerca de nuevas versiones.",
 					"checkNowLabel": "Comprueba si hay actualizaciones",
 					"checkNowDescription": "Busca ahora una versión más reciente",
 					"checkNowAction": "Comprobar",
@@ -1805,8 +1869,10 @@
 					"homeSectionsResetOrder": "Restablecer el pedido",
 					"pinFavoritesShortcutLabel": "Añadir el acceso directo a «Favoritos»",
 					"pinFavoritesShortcutDescription": "Mantén los favoritos en primer lugar en los accesos directos de la pantalla de inicio. Cuando está desactivada esta opción, se desplaza como cualquier otro acceso directo.",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "Mostrar un acceso directo en la pantalla de inicio que reproduce toda tu biblioteca mezclada",
 					"homeShortcutsCountLabel": "Número de accesos directos",
-					"homeShortcutsCountDescription": "¿Cuántas reproducciones recientes se deben mostrar como accesos directos en la pantalla de inicio?",
+					"homeShortcutsCountDescription": "Cuántos accesos directos se muestran en la pantalla de inicio, incluido el acceso directo de la biblioteca Aleatorio",
 					"homeSections": {
 						"recentPlays": "Atajos",
 						"moreFromArtist": "Más obras de un artista",
@@ -1828,6 +1894,8 @@
 					"karaokeWordFillDescription": "Con letras (karaoke), llene cada palabra de izquierda a derecha mientras está cantada en lugar de resaltarla. El relleno sigue el cronograma en el archivo de letras, por lo que puede estar ligeramente por delante o detrás del cantante.",
 					"swipeActionLabel": "Acción de deslizamiento",
 					"swipeActionDescription": "Acción que se activa al deslizar una pista hacia la derecha en una lista",
+					"lyricsDisplayLabel": "Lyrics display",
+					"lyricsDisplayDescription": "Order, size and visibility of each lyrics layer",
 					"swipeActionOptions": {
 						"off": "Apagado",
 						"addToQueue": "Añadir a la cola",
@@ -1838,7 +1906,18 @@
 						"addToPlaylist": "Añadir a la lista de reproducción"
 					},
 					"homeSectionsCount_one": "{{count}} mostrado",
-					"homeSectionsCount_other": "{{count}} mostrado"
+					"homeSectionsCount_other": "{{count}} mostrado",
+					"lyricsLayersCount_one": "{{count}} layer",
+					"lyricsLayersCount_other": "{{count}} layers"
+				},
+				"featureSettings": {
+					"title": "Características",
+					"podcastsLabel": "Podcasts",
+					"podcastsDescription": "Mostrar podcasts en toda la aplicación. Desactivar esta opción mantiene tus suscripciones y ajustes de podcast.",
+					"internetRadioLabel": "Radio por Internet",
+					"internetRadioDescription": "Mostrar emisoras de radio de internet a través de la aplicación. Desactivar esto mantiene sus estaciones guardadas y ajustes de radio.",
+					"audiobooksLabel": "Audiobooks",
+					"audiobooksDescription": "Mostrar audiobooks a través de la aplicación. Desactivar esto mantiene tu cuenta de Audiobookshelf, progreso y descargas."
 				},
 				"libraryDisplaySettings": {
 					"title": "Biblioteca",
@@ -1909,6 +1988,21 @@
 						"favorite": "Favoritos",
 						"shuffle": "Reproducir aleatoriamente",
 						"repeat": "Repetir"
+					},
+					"floatingPlayerControlsLabel": "Botones Mini Player",
+					"floatingPlayerControlsDescription": "Elige los dos botones que se muestran antes de jugar/pausar en el mini jugador. Un botón está oculto cuando no se aplica a lo que está reproduciendo: las emisoras de radio sólo siguen emitidas, podcasts y audiobooks esconden barajas y repeticiones, y los audiobooks esconden favoritos. Podcasts y audiobooks buscan 15 s y 30 s hacia atrás, como el jugador completo.",
+					"floatingPlayerAction1Label": "Primer botón",
+					"floatingPlayerAction2Label": "Segundo botón",
+					"floatingPlayerActions": {
+						"none": "Ninguno",
+						"cast": "Emitir",
+						"favorite": "Favoritos",
+						"shuffle": "Reproducir aleatoriamente",
+						"repeat": "Repetir",
+						"skipPrevious": "Anterior",
+						"skipNext": "Siguiente",
+						"seekBackward": "Atrás 10 s",
+						"seekForward": "Avanzar 10 s"
 					},
 					"waveformSeekbarLabel": "Barra de búsqueda de la forma de onda",
 					"waveformSeekbarDescription": "Muestra la forma de onda de la pista en lugar de una simple barra de progreso. Cada forma de onda se analiza una vez, unos segundos después de que comience la pista, y luego se reutiliza. Para ello, las pistas reproducidas en streaming descargan una copia adicional de baja calidad, por lo que esto consume más datos —nunca a través de la red móvil—. No se aplica a los podcasts, la radio ni a las pistas de más de 15 minutos de duración.",
@@ -2419,9 +2513,13 @@
 					"sourceUnavailable": "No se ha podido reproducir esa pista: no se ha podido acceder al archivo. Comprueba que tu servidor esté encendido y conectado a la misma red.",
 					"formatUnsupported": "Este dispositivo no puede reproducir el formato de audio «{{track}}».",
 					"remoteTrackRefused": "{{name}} No se ha podido reproducir «{{track}}». Elige otra canción o reprodúcela en este dispositivo.",
+					"remoteTailnetUnreachable": "{{name}} no puede llegar a la dirección de escala de su servidor. En la configuración del servidor, establezca su dirección de red local como la URL del servidor y la escala secundaria como la URL del servidor.",
+					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
+					"remoteRelayFallback": "{{name}} couldn't reach your server directly, so this phone is streaming to it for now. Keep the phone on the same Wi-Fi. If this keeps happening, use a server address the speaker can reach, such as its local IP address.",
 					"remoteLost": "Se ha perdido el contacto con {{name}}. La reproducción vuelve a funcionar en este dispositivo.",
 					"allTracksHidden": "Cada canción aquí está oculta o por un artista que has decidido no tocar.",
-					"trackHidden": "Esta canción está oculta o por un artista que has decidido no tocar."
+					"trackHidden": "Esta canción está oculta o por un artista que has decidido no tocar.",
+					"shuffleLibraryFailed": "No se pudo mezclar tu biblioteca. Revisa tu conexión, o descarga algo de música para mezclar sin conexión."
 				},
 				"original": "Original",
 				"playingFrom": {
@@ -2437,6 +2535,7 @@
 					"audiomuse": "Reproducción desde AudioMuse-AI",
 					"listenbrainz": "Reproduciendo desde ListenBrainz",
 					"mix": "Reproducción desde la mezcla",
+					"shuffleLibrary": "Reproduciendo desde tu biblioteca",
 					"albumList": "Reproducción de álbumes",
 					"playlistList": "Reproducción desde listas de reproducción"
 				},
@@ -2454,11 +2553,21 @@
 				"lyrics": "Letra de la canción",
 				"inlineLyrics": "Mostrar la letra",
 				"karaoke": "Karaoke",
-				"lyricsLayers": "Capas de letra",
+				"lyricsDisplay": "Lyrics display",
+				"lyricsDisplayDescription": "Applies to every track. A layer only shows when the track's lyrics include it.",
+				"lyricsLayerOriginal": "Original",
 				"translation": "Traducción",
-				"translationOff": "Apagado",
 				"pronunciation": "Pronunciación",
-				"showPronunciation": "Mostrar pronunciación",
+				"lyricsShowLayer": "Show {{layer}}",
+				"lyricsHideLayer": "Hide {{layer}}",
+				"lyricsSmallerText": "Smaller {{layer}} text",
+				"lyricsLargerText": "Larger {{layer}} text",
+				"lyricsMoveUp": "Move {{layer}} up",
+				"lyricsMoveDown": "Move {{layer}} down",
+				"lyricsOriginalFallback": "Lines without a pronunciation still show the original.",
+				"lyricsSingAlong": "Sing along with",
+				"lyricsSingAlongDescription": "Shown boldest, and gets the karaoke highlight when it has word timings.",
+				"lyricsTranslationLanguage": "Translation language",
 				"lyricsUnavailable": "No hay letra disponible para esta canción.",
 				"lyricsPicker": "Elige la letra de la canción",
 				"lyricsPickerAutomatic": "Automático (mejor coincidencia)",
@@ -2491,6 +2600,8 @@
 				"playbackSpeedNormal": "Normal",
 				"seekBackward": "Atrás {{seconds}} segundos",
 				"seekForward": "Avanzar {{seconds}} segundos",
+				"skipPrevious": "Anterior",
+				"skipNext": "Siguiente",
 				"jukebox": "Máquina de discos",
 				"jukeboxOn": "Encendido",
 				"jukeboxOff": "Apagado",
@@ -2518,7 +2629,13 @@
 				"outputConnectErrorMessage": "No se ha podido reproducir el vídeo de {{name}}.",
 				"outputAddRooms": "Juega también en",
 				"outputGroupVolume": "Volumen del grupo",
+				"outputAlwaysRelay": "Play through this phone",
+				"outputAlwaysRelayHint": "For speakers that can't reach your server. The phone must stay on the same Wi-Fi, and uses more battery.",
 				"outputGroupErrorMessage": "No se ha podido cambiar el grupo en {{name}}.",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "Altavoces y VTs en tu red",
+				"outputCastingUnavailable": "Los altavoces de Chromecast y de red no pueden reproducir esta biblioteca desde este dispositivo todavía.",
+				"outputCastingUseAirPlay": "Usa AirPlay para reproducirlo en un altavoz o televisor.",
 				"sleepTimerMinutes_one": "{{count}} minuto",
 				"sleepTimerMinutes_other": "{{count}} minutos"
 			},
@@ -2613,7 +2730,26 @@
 				"installing": "Abrir el instalador…",
 				"errorDescription": "No se ha podido descargar la actualización. Comprueba tu conexión e inténtalo de nuevo, o descárgala desde la página de versiones.",
 				"retry": "Volver a intentarlo",
-				"openBrowser": "Abrir en el navegador"
+				"openBrowser": "Abrir en el navegador",
+				"notification": {
+					"title": "Wavio {{version}} está disponible",
+					"body": "Pulsa para ver qué hay de nuevo y actualizar",
+					"channelName": "Actualizar app"
+				},
+				"notificationsPrompt": {
+					"title": "¿Escuchar nuevas versiones?",
+					"description": "Wavio puede enviarle una notificación tan pronto como una nueva versión esté apagada, para que nunca se pierda una solución o una nueva característica. Puede desactivarlo en cualquier momento en Ajustes → Actualizaciones.",
+					"enable": "Encender",
+					"decline": "No gracias"
+				}
+			},
+			"featureGate": {
+				"podcasts": "Podcasts desactivados",
+				"internetRadio": "La radio de Internet está desactivada",
+				"audiobooks": "Los Audiobooks están desactivados",
+				"description": "Puedes volver a activar esto aquí o en Ajustes > Apariencia.",
+				"turnOn": "Encender",
+				"goBack": "Volver"
 			},
 			"shared": {
 				"sort": {
@@ -2946,6 +3082,31 @@
 				"ssoActiveDescription": "Iniciarás sesión en {{host}}. No se necesita una contraseña del servidor.",
 				"ssoActiveDescriptionGeneric": "Iniciarás sesión a través del proveedor de identidad de tu servidor. No se necesita contraseña del servidor.",
 				"ssoUsePassword": "Usar una contraseña en su lugar",
+				"apiKeyUse": "Utilizar una clave API en su lugar",
+				"apiKeyPlaceholder": "Introducir clave API",
+				"apiKeyTitle": "Clave API",
+				"apiKeyDescription": "Inicia sesión con una clave API creada en tu servidor en lugar de tu contraseña. El servidor le dice a Wavio a qué cuenta pertenece la clave y puede revocarla en el servidor en cualquier momento.",
+				"apiKeyNavidromeHowTo": "Necesita Navidrome 0.65 o posterior. En Navidrome, abre Jugadores desde tu menú de usuario, crea un jugador para Wavio y copia su clave API antes de guardar: no se muestra de nuevo.",
+				"apiKeyOpenSubsonicHowTo": "Su servidor necesita soporte para claves API OpenSubsonic. Compruebe su documentación para dónde crear una.",
+				"apiKeyLimitsTitle": "No disponible con una clave API",
+				"apiKeyLimitsIntro": "Navidrome sólo acepta claves API en su API Subsónica. Estas características dependen de su propia API, así que Wavio las oculta mientras estás conectado con una clave:",
+				"apiKeyLimits": {
+					"smartPlaylists": "Listas de reproducción inteligentes: creándolas y editando sus reglas",
+					"mostPlayedTracks": "Rutas más reproducidas en Inicio",
+					"songListSorting": "Ordenando la lista completa de canciones",
+					"albumListOrder": "Invirtiendo el orden de las listas de álbumes, por ejemplo más antiguo añadido primero",
+					"shareTranscoding": "Compartir opciones de enlaces: permitir que la gente descargue los archivos o convertir la música a otro formato",
+					"serverScrobbleLinkStatus": "Comprobando si Navidrome ya envía tus reproducciones a ListenBrainz, lo que te advierte de los desplazamientos duplicados",
+					"serverLastFmLinkStatus": "Comprobando si Navidrome ya muestra tus reproducciones a Last.fm, lo que te advierte de los desplazamientos duplicados",
+					"libraryGenres": "Listas de género limitadas a las bibliotecas seleccionadas: cada género aparece en su lugar"
+				},
+				"apiKeyPlayerSettings": "La clave pertenece a un jugador Navidrome, por lo que los ajustes de transcodificación, bitrate y scrobbling del jugador se aplican a todo lo que juegas con él. Inicia sesión con tu contraseña para mantener todas las características.",
+				"apiKeyUsePassword": "Usar una contraseña en su lugar",
+				"apiKeyUnsupported": "Este servidor no acepta claves API. Navidrome las soporta desde la versión 0. 5; en otros servidores, compruebe el soporte de clave OpenSubsonic API, o inicie sesión con su contraseña.",
+				"apiKeyUsernameUnknown": "El servidor aceptó la clave API pero no dijo a qué cuenta pertenece. Inicie sesión con su contraseña en su lugar.",
+				"apiKeyRequired": "Este servidor no acepta las contraseñas de las aplicaciones. Cree una clave API en su configuración y inicie sesión con ella.",
+				"apiKeyServerHelp": "Cómo obtener una clave API en este servidor",
+				"apiKeyPastedAsPassword": "Esto parece una clave API, no una contraseña. Wavio cambió a la clave API: pulse Inicio de sesión para usarla.",
 				"oidcToggle": "Inicio de sesión único (OpenID Connect)",
 				"oidcToggleHelp": "Inicie sesión a través del proveedor de identidad frente a su servidor en lugar de con una contraseña. Se activa automáticamente cuando el servidor lo anuncia.",
 				"oidcIssuerPlaceholder": "URL del emisor (encontrado automáticamente cuando está vacío)",

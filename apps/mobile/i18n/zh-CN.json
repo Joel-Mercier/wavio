@@ -22,7 +22,8 @@
 				"becauseYouListened": "因为你听了 {{artist}}",
 				"becauseYouListenedFallback": "为您推荐",
 				"yourPlaylists": "歌单",
-				"starred": "收藏",
+				"starredAlbums": "您最喜欢的专辑",
+				"starredSongs": "您最喜欢的歌曲",
 				"songsByGenre": "{{genre}} 歌曲",
 				"albumsByGenre": "{{genre}} 专辑",
 				"albumsByDecade": "{{decade}}年代专辑",
@@ -31,6 +32,7 @@
 				"podcasts": "播客",
 				"internetRadioStations": "网络电台",
 				"playErrorMessage": "开始播放时发生错误",
+				"shuffleLibrary": "随机媒体库",
 				"customize": {
 					"music": {
 						"title": "打造专属家居",
@@ -62,6 +64,7 @@
 					"frequent": "最常播放",
 					"random": "随机播放",
 					"leastPlayed": "尝试新功能",
+					"starred": "最喜欢的专辑",
 					"nowPlaying": "正在听"
 				}
 			},
@@ -1155,14 +1158,24 @@
 							"enabledLabel": "将我的播放记录同步到Scrobble",
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
-							"nowPlayingDescription": "在歌曲播放时，更新您 ListenBrainz 个人资料中的“正在播放”条目。"
+							"nowPlayingDescription": "在歌曲播放时，更新您 ListenBrainz 个人资料中的“正在播放”条目。",
+							"wifiOnlyLabel": "仅在 Wi-Fi 上发送",
+							"wifiOnlyDescription": "当您使用移动数据时保持您在此设备上的播放，并在您使用Wi-Fi时发送它们。移动数据中不显示“现在播放”。"
+						},
+						"topSongs": {
+							"title": "热门歌曲",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
 						},
 						"queue": {
 							"pendingLabel": "等待发送",
 							"pendingDescriptionEmpty": "您玩过的所有游戏都已发送。",
 							"syncAction": "立即发送",
 							"syncingAction": "发送…",
-							"pendingDescription_other": "{{count}} 这些播放记录尚未同步到 ListenBrainz。"
+							"pendingDescription_other": "{{count}} 这些播放记录尚未同步到 ListenBrainz。",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						},
 						"stats": {
 							"title": "您的收听",
@@ -1243,7 +1256,9 @@
 							"enabledLabel": "将我的播放记录同步到Scrobble",
 							"enabledDescription": "当您收听完一首歌曲的一半或四分钟（以先达到者为准）后，该歌曲即被提交。离线收听的记录将在您下次连接网络时自动上传。",
 							"nowPlayingLabel": "显示我正在玩的游戏",
-							"nowPlayingDescription": "在歌曲播放时，更新您 Last.fm 个人资料中的“正在记录”条目。"
+							"nowPlayingDescription": "在歌曲播放时，更新您 Last.fm 个人资料中的“正在记录”条目。",
+							"wifiOnlyLabel": "仅在 Wi-Fi 上发送",
+							"wifiOnlyDescription": "当您使用移动数据时，保持您的播放和爱情，并在您使用Wi-Fi时发送。 移动数据中没有显示“立即滚动”。"
 						},
 						"loves": {
 							"title": "喜欢的歌曲",
@@ -1297,7 +1312,8 @@
 							"pendingDescriptionEmpty": "您玩过的所有游戏都已发送。",
 							"syncAction": "立即发送",
 							"syncingAction": "发送…",
-							"pendingDescription_other": "{{count}} 这些歌曲尚未在Last.fm上架。"
+							"pendingDescription_other": "{{count}} 这些歌曲尚未在Last.fm上架。",
+							"pendingWaitingForWifi_other": "{{count}} plays are waiting for Wi-Fi. Send now to use mobile data instead."
 						}
 					},
 					"audiobookshelf": {
@@ -1320,6 +1336,48 @@
 						"serverVersion": "Server version {{version}}",
 						"removeTitle": "移除音频书架",
 						"removeDescription": "您将从此Audiobookshop帐户签出。下载的书籍将保留在这个设备上。"
+					},
+					"gpodder": {
+						"title": "播客同步",
+						"description": "与 gPodder 或 Nextcloud 同步播客订阅并收听进度",
+						"longDescription": "通过一个 gPodder 同步服务器或 Nextcloud上的 GPodder 同步应用程序与AntennaPod 或 Kasts 等其他应用程序同步您的播客。 订阅和监听进度同步两种方式。",
+						"providerLabel": "同步服务器",
+						"providers": {
+							"nextcloud": "下一个云(GPodder 同步应用程序)",
+							"gpodder": "gPodder服务器"
+						},
+						"serverUrlLabel": "服务器网址",
+						"gpodderServerUrlHint": "为 gpodder.net。自动托管服务器，如oPodSync、goPodder或PodFetch 也可以使用。",
+						"nextcloudServerUrlHint": "您的下次云端地址。必须在它上安装GPodder同步应用程序。",
+						"usernameLabel": "用户名",
+						"passwordLabel": "修改密码",
+						"signInAction": "登录",
+						"deviceLabel": "设备",
+						"deviceHint": "此服务器每台设备都有订阅。请选择播客Wavio应共享的设备，或启动一个新的设备。",
+						"newDevice": "Wavio新设备",
+						"nextcloudSignInAction": "使用Nextcloud登录",
+						"nextcloudBrowserHint": "在浏览器中批准访问权限，然后关闭它以返回.",
+						"connectionSuccess": "播客同步已连接",
+						"connectionFailed": "无法连接到同步服务器",
+						"invalidCredentials": "用户名或密码错误",
+						"notFound": "此地址没有回复 gPodder 同步服务",
+						"nextcloudAppMissing": "GPodder 同步应用程序尚未安装在此Nextcloud上",
+						"notAuthorized": "未授予访问权限。请重试并在浏览器中批准。",
+						"sessionExpired": "同步服务器拒绝了保存的凭据。再次登录以恢复同步。",
+						"connectedAs": "Signed in as {{username}} on {{host}}",
+						"syncNowAction": "立即同步",
+						"lastSynced": "Last synced {{time}} ago",
+						"neverSynced": "尚未同步",
+						"lastSyncFailedNetwork": "上次同步失败：服务器无法连接",
+						"lastSyncFailedServer": "最后同步失败：服务器返回了一个错误",
+						"syncSuccess": "播客已同步",
+						"syncOffline": "您处于离线状态。Podcasts会在您返回上线时同步。",
+						"syncFailed": "无法同步播客信息",
+						"onDeviceOnlyNote": "只能同步你通过feedURL添加的播客。在 Taddy 目录范围内发现播客。",
+						"removedMessage": "播客同步断开连接",
+						"removeTitle": "断开播客同步",
+						"removeDescription": "您的播客和进度保持在此设备和同步服务器上。它们只是停止同步。",
+						"deviceSubscriptions_other": "{{caption}} · {{count}} subscriptions"
 					}
 				},
 				"downloaders": {
@@ -1634,6 +1692,9 @@
 					"title": "更新",
 					"autoCheckLabel": "自动检查更新",
 					"autoCheckDescription": "启动时检查是否有新版本，如有新版本将通知您",
+					"notifyLabel": "通知我新版本",
+					"notifyDescription": "Wavio新版本发布后立即获得通知，即使应用程序已关闭",
+					"notifyPermissionDenied": "Wavio通知被关闭。允许他们在手机设置中听到新版本的消息。",
 					"checkNowLabel": "检查是否有更新",
 					"checkNowDescription": "现在就查找更新版本吧",
 					"checkNowAction": "检查",
@@ -1752,8 +1813,10 @@
 					"homeSectionsResetOrder": "重置订单",
 					"pinFavoritesShortcutLabel": "固定“收藏”快捷方式",
 					"pinFavoritesShortcutDescription": "将“收藏夹”置于主页快捷方式的首位。关闭此功能后，其移动方式与其他快捷方式相同",
+					"showShuffleLibraryShortcutLabel": "Shuffle library shortcut",
+					"showShuffleLibraryShortcutDescription": "在主屏幕上显示播放您整个知识库的快捷方式",
 					"homeShortcutsCountLabel": "快捷方式的数量",
-					"homeShortcutsCountDescription": "在主屏幕上显示多少个最近播放的剧目作为快捷方式",
+					"homeShortcutsCountDescription": "主屏幕显示多少个快捷键，随机媒体库快捷方式包含",
 					"homeSections": {
 						"recentPlays": "快捷方式",
 						"moreFromArtist": "来自某位艺术家的更多内容",
@@ -1775,6 +1838,8 @@
 					"karaokeWordFillDescription": "用字刻度(卡拉Oke)歌词，将每个词从左到右填写，而不是只强调它。 填写时跟随歌词文件的时间安排，因此可以稍早于歌手或在歌手后面。",
 					"swipeActionLabel": "滑动操作",
 					"swipeActionDescription": "在列表中向右滑动某条目时触发的操作",
+					"lyricsDisplayLabel": "Lyrics display",
+					"lyricsDisplayDescription": "Order, size and visibility of each lyrics layer",
 					"swipeActionOptions": {
 						"off": "关闭",
 						"addToQueue": "加入播放队列",
@@ -1784,7 +1849,17 @@
 						"showInfo": "查看歌曲信息",
 						"addToPlaylist": "加入歌单"
 					},
-					"homeSectionsCount_other": "{{count}} 显示"
+					"homeSectionsCount_other": "{{count}} 显示",
+					"lyricsLayersCount_other": "{{count}} layers"
+				},
+				"featureSettings": {
+					"title": "功能",
+					"podcastsLabel": "播客",
+					"podcastsDescription": "在整个应用程序中显示播客。关闭时会保留您的订阅和播客设置。",
+					"internetRadioLabel": "网络电台",
+					"internetRadioDescription": "在整个应用程序中显示互联网无线电台。关闭此选项可保存您保存的电台和无线电设置。",
+					"audiobooksLabel": "音频书",
+					"audiobooksDescription": "在整个应用程序中显示音频书籍。关闭此选项会保存您的音频书架账户、进度和下载。"
 				},
 				"libraryDisplaySettings": {
 					"title": "音乐库",
@@ -1854,6 +1929,21 @@
 						"favorite": "收藏",
 						"shuffle": "随机播放",
 						"repeat": "重复"
+					},
+					"floatingPlayerControlsLabel": "最小播放器按钮",
+					"floatingPlayerControlsDescription": "选择在小玩家播放/暂停之前显示的两个按钮。 当按钮不适用于播放什么时隐藏：无线电台只保留播客， 播客和音频图书隐藏随机播放和重复，音频图书隐藏收藏。 播客和音频书籍回溯15秒并转发30秒，就像整个播放器一样。",
+					"floatingPlayerAction1Label": "第一个按钮",
+					"floatingPlayerAction2Label": "第二个按钮",
+					"floatingPlayerActions": {
+						"none": "无",
+						"cast": "过去的",
+						"favorite": "收藏",
+						"shuffle": "随机播放",
+						"repeat": "重复",
+						"skipPrevious": "上一个",
+						"skipNext": "下一个",
+						"seekBackward": "返回 10 秒前",
+						"seekForward": "快进 10 秒"
 					},
 					"waveformSeekbarLabel": "波形寻址条",
 					"waveformSeekbarDescription": "显示歌曲的波形，而非普通的进度条。每个波形会在歌曲开始后几秒钟内分析一次，之后会重复使用。流媒体歌曲会为此额外下载一份低质量副本，因此会消耗更多数据——但绝不会通过蜂窝网络下载。播客、广播以及时长超过15分钟的歌曲将跳过此步骤。",
@@ -2349,9 +2439,13 @@
 					"sourceUnavailable": "无法播放该音轨——无法访问该文件。请检查您的服务器是否已开启，并且是否处于同一网络中。",
 					"formatUnsupported": "该设备无法播放“{{track}} ”格式的音频。",
 					"remoteTrackRefused": "{{name}} 无法播放“{{track}}”。请选择另一首歌曲，或在此设备上播放。",
+					"remoteTailnetUnreachable": "{{name}} can't reach your server's Tailscale address. In the server settings, set its local network address as the server URL and the Tailscale one as the fallback server URL.",
+					"remoteRelayUnreached": "{{name}} couldn't connect to this phone to play “{{track}}”. Make sure both are on the same Wi-Fi network, and not on a guest network that keeps devices apart.",
+					"remoteRelayFallback": "{{name}} couldn't reach your server directly, so this phone is streaming to it for now. Keep the phone on the same Wi-Fi. If this keeps happening, use a server address the speaker can reach, such as its local IP address.",
 					"remoteLost": "已与 {{name}}失去联系。该设备已恢复播放功能。",
 					"allTracksHidden": "这里的每一首歌都是隐藏的，或者是您选择不播放的艺术家。",
-					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。"
+					"trackHidden": "这首歌是隐藏的，或者是由您选择不播放的艺术家隐藏的。",
+					"shuffleLibraryFailed": "无法随机播放您的库。请检查您的连接，或下载一些音乐使其脱机运行。"
 				},
 				"original": "原始",
 				"playingFrom": {
@@ -2367,6 +2461,7 @@
 					"audiomuse": "正在播放来自 AudioMuse-AI 的内容",
 					"listenbrainz": "正在播放来自 ListenBrainz 的音乐",
 					"mix": "从混音中播放",
+					"shuffleLibrary": "正在从您的知识库播放",
 					"albumList": "从专辑中播放",
 					"playlistList": "从播放列表中播放"
 				},
@@ -2384,11 +2479,21 @@
 				"lyrics": "歌词",
 				"inlineLyrics": "显示歌词",
 				"karaoke": "卡拉OK",
-				"lyricsLayers": "歌词层",
+				"lyricsDisplay": "Lyrics display",
+				"lyricsDisplayDescription": "Applies to every track. A layer only shows when the track's lyrics include it.",
+				"lyricsLayerOriginal": "原始",
 				"translation": "翻译",
-				"translationOff": "关闭",
 				"pronunciation": "发音",
-				"showPronunciation": "显示发音",
+				"lyricsShowLayer": "Show {{layer}}",
+				"lyricsHideLayer": "Hide {{layer}}",
+				"lyricsSmallerText": "Smaller {{layer}} text",
+				"lyricsLargerText": "Larger {{layer}} text",
+				"lyricsMoveUp": "Move {{layer}} up",
+				"lyricsMoveDown": "Move {{layer}} down",
+				"lyricsOriginalFallback": "Lines without a pronunciation still show the original.",
+				"lyricsSingAlong": "Sing along with",
+				"lyricsSingAlongDescription": "Shown boldest, and gets the karaoke highlight when it has word timings.",
+				"lyricsTranslationLanguage": "Translation language",
 				"lyricsUnavailable": "该曲目暂无歌词。",
 				"lyricsPicker": "选择歌词",
 				"lyricsPickerAutomatic": "自动（最佳匹配）",
@@ -2421,6 +2526,8 @@
 				"playbackSpeedNormal": "正常",
 				"seekBackward": "返回 {{seconds}} 秒",
 				"seekForward": "快进 {{seconds}} 秒",
+				"skipPrevious": "上一个",
+				"skipNext": "下一个",
 				"jukebox": "点唱机",
 				"jukeboxOn": "开启",
 				"jukeboxOff": "关闭",
@@ -2448,7 +2555,13 @@
 				"outputConnectErrorMessage": "无法播放 {{name}}。",
 				"outputAddRooms": "还可以继续玩",
 				"outputGroupVolume": "组交易量",
+				"outputAlwaysRelay": "Play through this phone",
+				"outputAlwaysRelayHint": "For speakers that can't reach your server. The phone must stay on the same Wi-Fi, and uses more battery.",
 				"outputGroupErrorMessage": "无法更改 {{name}} 上的组。",
+				"outputAirPlay": "AirPlay",
+				"outputAirPlayHint": "在您的网络上的演讲者和 TV",
+				"outputCastingUnavailable": "Chromecast和网络扬声器尚无法在此设备上播放此库。",
+				"outputCastingUseAirPlay": "使用 AirPlay 在扬声器或电视上播放。",
 				"sleepTimerMinutes_other": "{{count}}分钟"
 			},
 			"shares": {
@@ -2540,7 +2653,26 @@
 				"installing": "打开安装程序…",
 				"errorDescription": "无法下载该更新。请检查您的网络连接并重试，或者从发布页面下载。",
 				"retry": "重试",
-				"openBrowser": "在浏览器中打开"
+				"openBrowser": "在浏览器中打开",
+				"notification": {
+					"title": "Wavio {{version}} is available",
+					"body": "点击查看新内容和更新",
+					"channelName": "应用更新"
+				},
+				"notificationsPrompt": {
+					"title": "听到新版本吗？",
+					"description": "Wavio 可以在新版本关闭后立即向您发送通知，所以您永远不会错过修复或新功能。 您可以随时在“设置 -> 更新”中关闭此功能。",
+					"enable": "打开",
+					"decline": "不要谢谢。"
+				}
+			},
+			"featureGate": {
+				"podcasts": "播客已关闭",
+				"internetRadio": "网络无线电台已关闭",
+				"audiobooks": "音频书籍已关闭",
+				"description": "您可以在此处或在“设置 > 外观”中重新启用此功能。",
+				"turnOn": "打开",
+				"goBack": "后退"
 			},
 			"shared": {
 				"sort": {
@@ -2852,6 +2984,31 @@
 				"ssoActiveDescription": "You'll sign in at {{host}}. No server password needed.",
 				"ssoActiveDescriptionGeneric": "您将通过服务器的身份提供商登录。无需服务器密码。",
 				"ssoUsePassword": "改用密码",
+				"apiKeyUse": "使用 API 密钥",
+				"apiKeyPlaceholder": "输入 API 密钥",
+				"apiKeyTitle": "API密钥",
+				"apiKeyDescription": "使用服务器上创建的 API 密钥而不是密码登录。 服务器告诉Wavio 密钥属于哪个账户，您可以随时在服务器上撤销。",
+				"apiKeyNavidromeHowTo": "需要 Navidrome 0.65 或更高版本。 在 Navidrome 中，从您的用户菜单打开玩家。创建一个Wavio玩家并在保存前复制它的 API 密钥：它不再显示。",
+				"apiKeyOpenSubsonicHowTo": "您的服务器需要支持 OpenSubsonic API 密钥。请检查其文档在哪里创建一个。",
+				"apiKeyLimitsTitle": "API密钥不可用",
+				"apiKeyLimitsIntro": "Navidrome只接受其子声纳API上的 API 密钥。 这些功能依赖于它自己的 API，所以Wavio在你使用密钥登录时隐藏它们：",
+				"apiKeyLimits": {
+					"smartPlaylists": "智能播放列表：创建并编辑其规则",
+					"mostPlayedTracks": "主屏幕上播放次数最多的曲目",
+					"songListSorting": "排序歌曲的完整列表",
+					"albumListOrder": "重置相册列表的顺序，例如先添加最老的列表",
+					"shareTranscoding": "共享链接选项：让人们下载文件，或者将音乐转换为另一种格式",
+					"serverScrobbleLinkStatus": "检查Navidrome是否已经将您的播放发送到ListenBrainz, 后者警告您重复的播放记录",
+					"serverLastFmLinkStatus": "检查Navidrome是否已经将您的播放记录到 Last.fm, 后者警告您重复的播放记录",
+					"libraryGenres": "流派列表仅限您选择的库：每个流派都会被列出。"
+				},
+				"apiKeyPlayerSettings": "该密钥属于一个 Navidrome 玩家，因此玩家的转码、比特率和滚动设置适用于您与它一起玩的一切。 使用您的密码登录以保持所有功能。",
+				"apiKeyUsePassword": "改用密码",
+				"apiKeyUnsupported": "此服务器不接受 API 密钥。Navidrome 从 0 版本支持它们。 5; 在其他服务器上，检查OpenSubsonic API 密钥支持，或使用您的密码登录。",
+				"apiKeyUsernameUnknown": "服务器接受了API密钥，但没有说它属于哪个帐户。请用您的密码登录。",
+				"apiKeyRequired": "此服务器不接受应用程序的密码。在其设置中创建 API 密钥并使用它登录。",
+				"apiKeyServerHelp": "如何在此服务器上获取 API 密钥",
+				"apiKeyPastedAsPassword": "这看起来像一个 API 密钥，而不是密码：Wavio 已切换到 API 密钥：点击登录来使用它。",
 				"oidcToggle": "单点登录 (OpenID 连接)",
 				"oidcToggleHelp": "通过您的服务器前面的身份提供者而不是密码登录。当服务器发布密码时自动启用。",
 				"oidcIssuerPlaceholder": "发行商URL (空时自动找到)",
