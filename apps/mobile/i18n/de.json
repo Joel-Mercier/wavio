@@ -1181,6 +1181,13 @@
 							"wifiOnlyLabel": "Nur über Wi-Fi senden",
 							"wifiOnlyDescription": "Hält deine Spiele auf diesem Gerät während du auf mobilen Daten bist und sendet sie, sobald du über WLAN bist. „Jetzt abspielen“ wird nicht auf mobilen Daten angezeigt."
 						},
+						"topSongs": {
+							"title": "Top-Titel",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
+						},
 						"queue": {
 							"pendingLabel": "Wartet auf den Versand",
 							"pendingDescriptionEmpty": "Alles, was du gespielt hast, wurde gesendet.",
