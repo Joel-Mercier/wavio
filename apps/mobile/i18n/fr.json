@@ -1181,6 +1181,13 @@
 							"wifiOnlyLabel": "Envoyer uniquement via Wi-Fi",
 							"wifiOnlyDescription": "Conserve vos lectures sur cet appareil lorsque vous utilisez les données mobiles et les envoie dès que vous êtes connecté au Wi-Fi. La mention « En cours de lecture » n'apparaît pas lorsque vous utilisez les données mobiles."
 						},
+						"topSongs": {
+							"title": "Chansons les plus écoutées",
+							"rankLabel": "Rank top songs by popularity",
+							"rankDescription": "Orders an artist's top songs by how much they're played on ListenBrainz worldwide, instead of by your own play counts.",
+							"notConnectedDescription": "Connect ListenBrainz to rank an artist's top songs by how much they're played worldwide.",
+							"customServerDescription": "Only available with a listenbrainz.org account."
+						},
 						"queue": {
 							"pendingLabel": "En attente d'envoi",
 							"pendingDescriptionEmpty": "Tout ce que vous avez joué a été envoyé.",
