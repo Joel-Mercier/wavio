@@ -117,10 +117,16 @@ jest.mock("@/config/i18n", () => ({
 import { reportPlayback, scrobble } from "@/services/backend/mediaAnnotation";
 import { advanceAfterTrackEnd } from "@/services/playback/remoteAdvance";
 import {
+  activeRemoteTarget,
   type RemoteTarget,
   registerRemoteTarget,
 } from "@/services/playback/remoteTarget";
-import { playTracks, takeOverFromRemote } from "@/services/player";
+import {
+  adoptRemotePlayInProgress,
+  handOverPlayback,
+  playTracks,
+  takeOverFromRemote,
+} from "@/services/player";
 import { usePodcastPlayedBase } from "@/stores/podcastPlayed";
 import { usePodcastsBase } from "@/stores/podcasts";
 import useQueue, { type QueueTrack } from "@/stores/queue";
@@ -262,11 +268,49 @@ describe("classic scrobble on a remote target", () => {
     expect(scrobble).not.toHaveBeenCalled();
   });
 
-  test("leaves the jukebox to the server", () => {
+  test("counts a jukebox play like any other remote (#323)", () => {
     fake.playsOnServer = true;
     playTracks([song("a", 213)]);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 1 });
+    expect(nowPlaying()).toEqual([[`a-${run}`, { submission: false }]]);
+    remoteUpdate({ currentTime: 150 });
+    expect(submissions()).toEqual([
+      [`a-${run}`, expect.objectContaining({ submission: true })],
+    ]);
+  });
+
+  test("a jukebox advancing on its own starts a new play", () => {
+    fake.playsOnServer = true;
+    playTracks([song("a", 213), song("b", 213)], 0);
     remoteUpdate({ playing: true, duration: 213, currentTime: 150 });
-    expect(scrobble).not.toHaveBeenCalled();
+    useQueue.getState().setCurrentIndex(1);
+    remoteUpdate({ currentTime: 2 });
+    expect(nowPlaying().map(([id]) => id)).toEqual([`a-${run}`, `b-${run}`]);
+    remoteUpdate({ currentTime: 150 });
+    expect(submissions().map(([id]) => id)).toEqual([`a-${run}`, `b-${run}`]);
+  });
+
+  test("a jukebox play picked up past its threshold isn't counted again", () => {
+    fake.playsOnServer = true;
+    playTracks([song("a", 213)]);
+    adoptRemotePlayInProgress(150);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 150 });
+    remoteUpdate({ currentTime: 200 });
+    expect(nowPlaying().map(([id]) => id)).toEqual([`a-${run}`]);
+    expect(submissions()).toHaveLength(0);
+  });
+
+  test("a jukebox play picked up early counts from when it started", () => {
+    fake.playsOnServer = true;
+    playTracks([song("a", 213)]);
+    const before = Date.now();
+    adoptRemotePlayInProgress(40);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 40 });
+    remoteUpdate({ currentTime: 120 });
+    expect(submissions()).toHaveLength(1);
+    const [, options] = submissions()[0];
+    expect(options.time).toBeLessThanOrEqual(Date.now() - 40_000);
+    expect(options.time).toBeGreaterThanOrEqual(before - 40_000);
   });
 
   test("a track that ends counts even with no known length", () => {
@@ -357,6 +401,34 @@ describe("playbackReport on a remote target", () => {
       expect.objectContaining({ mediaId: `a-${run}`, ignoreScrobble: true }),
     ]);
   });
+
+  test("a jukebox play picked up past its threshold stops with ignoreScrobble", () => {
+    fake.playsOnServer = true;
+    playTracks([song("a", 213), song("b", 213)], 0);
+    adoptRemotePlayInProgress(150);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 150 });
+    useQueue.getState().setCurrentIndex(1);
+    expect(reports("stopped")).toEqual([
+      expect.objectContaining({ mediaId: `a-${run}`, ignoreScrobble: true }),
+    ]);
+  });
+
+  test("a jukebox advancing on its own reports each track once", () => {
+    fake.playsOnServer = true;
+    playTracks([song("a", 213), song("b", 213)], 0);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 0 });
+    remoteUpdate({ currentTime: 108 });
+    expect(submissions()).toHaveLength(1);
+    useQueue.getState().setCurrentIndex(1);
+    remoteUpdate({ currentTime: 3 });
+    expect(reports("stopped")).toEqual([
+      expect.objectContaining({ mediaId: `a-${run}`, ignoreScrobble: true }),
+    ]);
+    expect(reports("starting").map((params) => params.mediaId)).toEqual([
+      `a-${run}`,
+      `b-${run}`,
+    ]);
+  });
 });
 
 describe("podcast episodes on a remote target", () => {
@@ -381,5 +453,32 @@ describe("podcast episodes on a remote target", () => {
         .getState()
         .podcastProgress.some((entry) => entry.id === `ep-${run}`),
     ).toBe(false);
+  });
+});
+
+describe("handing over to another output", () => {
+  test("releases a remote where it is, without bringing it back here", async () => {
+    playTracks([song("a", 213)]);
+    remoteUpdate({ playing: true, duration: 213, currentTime: 150 });
+    // biome-ignore lint/suspicious/noExplicitAny: test-only handle on the engine
+    const engine = (globalThis as any).__audioPlayer;
+    engine.play.mockClear();
+    const release = activeRemoteTarget()?.release;
+    expect(await handOverPlayback()).toEqual({
+      position: 150,
+      playing: true,
+      fromRemote: true,
+    });
+    expect(release).toHaveBeenCalled();
+    expect(engine.play).not.toHaveBeenCalled();
+  });
+
+  test("pauses this device when it was the one playing", async () => {
+    fake.active = false;
+    // biome-ignore lint/suspicious/noExplicitAny: test-only handle on the engine
+    const engine = (globalThis as any).__audioPlayer;
+    engine.pause.mockClear();
+    expect((await handOverPlayback()).fromRemote).toBe(false);
+    expect(engine.pause).toHaveBeenCalled();
   });
 });

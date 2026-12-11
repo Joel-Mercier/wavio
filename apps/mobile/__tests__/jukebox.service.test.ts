@@ -45,8 +45,11 @@ jest.mock("@/services/backend/jukebox", () => ({
 }));
 
 const mockRestoreServerQueue = jest.fn();
+const mockAdoptRemotePlay = jest.fn();
 jest.mock("@/services/player", () => ({
   restoreServerQueue: (...args: unknown[]) => mockRestoreServerQueue(...args),
+  adoptRemotePlayInProgress: (position: number) =>
+    mockAdoptRemotePlay(position),
 }));
 
 jest.mock("@/utils/childToTrack", () => ({
@@ -56,6 +59,7 @@ jest.mock("@/utils/childToTrack", () => ({
 type MockQueue = {
   queue: { id: string }[];
   currentIndex: number | null;
+  getCurrent: () => { id: string } | null;
   setCurrentIndex: jest.Mock;
   next: jest.Mock;
   previous: jest.Mock;
@@ -64,6 +68,10 @@ type MockQueue = {
 const mockQueueState: MockQueue = {
   queue: [],
   currentIndex: 0,
+  getCurrent: () =>
+    mockQueueState.currentIndex == null
+      ? null
+      : (mockQueueState.queue[mockQueueState.currentIndex] ?? null),
   setCurrentIndex: jest.fn(),
   next: jest.fn(),
   previous: jest.fn(),
@@ -94,6 +102,7 @@ function emitQueue(queue: { id: string }[], currentIndex: number | null) {
 import {
   activate,
   deactivate,
+  initJukeboxOnLaunch,
   jukeboxCommitGain,
   jukeboxReconcileFromServer,
   jukeboxRefreshStatus,
@@ -102,6 +111,7 @@ import {
   jukeboxSkipPrevious,
 } from "@/services/jukebox";
 import type { JukeboxStatus } from "@/services/openSubsonic/types";
+import { activeRemoteTarget } from "@/services/playback/remoteTarget";
 import useJukebox from "@/stores/jukebox";
 
 const status = (currentIndex: number): { jukeboxStatus: JukeboxStatus } => ({
@@ -135,6 +145,7 @@ beforeEach(() => {
   mockStopJukebox.mockReset().mockResolvedValue(undefined);
   mockAddJukebox.mockReset().mockResolvedValue(undefined);
   mockRestoreServerQueue.mockReset();
+  mockAdoptRemotePlay.mockReset();
   mockQueueState.queue = [];
   mockQueueState.currentIndex = 0;
   mockQueueState.setCurrentIndex = jest.fn();
@@ -187,6 +198,115 @@ describe("jukebox service - refreshStatus reconciliation", () => {
     mockStatusJukebox.mockRejectedValue(new Error("network"));
     await expect(jukeboxRefreshStatus()).resolves.toBeUndefined();
     expect(mockQueueState.setCurrentIndex).not.toHaveBeenCalled();
+  });
+
+  test("moves the queue before publishing the new track's status", async () => {
+    useJukebox.setState({ active: true }, false);
+    mockQueueState.currentIndex = 0;
+    let statusWhenMoved: JukeboxStatus | null | undefined;
+    mockQueueState.setCurrentIndex = jest.fn(() => {
+      statusWhenMoved = useJukebox.getState().status;
+    });
+    mockStatusJukebox.mockResolvedValue(status(1));
+    await jukeboxRefreshStatus();
+    expect(statusWhenMoved).toBeNull();
+    expect(useJukebox.getState().status?.currentIndex).toBe(1);
+  });
+});
+
+describe("jukebox service - remote snapshot", () => {
+  const playingAt = (currentIndex: number, position: number) => ({
+    jukeboxStatus: { currentIndex, gain: 0.5, playing: true, position },
+  });
+
+  beforeEach(() => {
+    mockQueueState.queue = [{ id: "a" }, { id: "b" }];
+    mockQueueState.currentIndex = 0;
+    useJukebox.setState({ active: true }, false);
+  });
+
+  test("reports the server position for the track it describes", async () => {
+    mockStatusJukebox.mockResolvedValue(playingAt(0, 150));
+    await jukeboxRefreshStatus();
+    expect(activeRemoteTarget()?.readSnapshot()).toEqual(
+      expect.objectContaining({ playing: true, buffering: false }),
+    );
+    expect(activeRemoteTarget()?.readSnapshot().currentTime).toBeGreaterThan(
+      149,
+    );
+  });
+
+  test("never lends the previous track's position to the next one", async () => {
+    mockStatusJukebox.mockResolvedValue(playingAt(0, 150));
+    await jukeboxRefreshStatus();
+    mockQueueState.currentIndex = 1;
+    useJukebox.getState().setGain(0.2);
+    expect(activeRemoteTarget()?.readSnapshot()).toEqual(
+      expect.objectContaining({
+        playing: true,
+        buffering: true,
+        currentTime: 0,
+      }),
+    );
+    mockStatusJukebox.mockResolvedValue(playingAt(1, 2));
+    await jukeboxRefreshStatus();
+    expect(activeRemoteTarget()?.readSnapshot()).toEqual(
+      expect.objectContaining({ playing: true, buffering: false }),
+    );
+  });
+
+  test("ignores a status read before the handover", async () => {
+    useJukebox.setState({ active: false }, false);
+    mockStatusJukebox.mockResolvedValue(playingAt(0, 150));
+    await jukeboxRefreshStatus();
+    const handover = activate({ position: 0, autoplay: true });
+    useJukebox.setState({ active: true }, false);
+    expect(activeRemoteTarget()?.readSnapshot()).toEqual(
+      expect.objectContaining({ buffering: true, currentTime: 0 }),
+    );
+    await handover;
+  });
+});
+
+describe("jukebox service - launch", () => {
+  test("mirrors the server queue and adopts its play before publishing the status", async () => {
+    useJukebox.setState({ active: true }, false);
+    mockQueueState.queue = [{ id: "x" }];
+    const order: string[] = [];
+    mockRestoreServerQueue.mockImplementation(() => {
+      order.push(`queue:${useJukebox.getState().status ? "status" : "none"}`);
+    });
+    mockAdoptRemotePlay.mockImplementation((position: number) => {
+      order.push(`adopt:${position}`);
+    });
+    mockGetJukebox.mockResolvedValue({
+      jukeboxPlaylist: {
+        currentIndex: 1,
+        gain: 0.5,
+        playing: true,
+        position: 150,
+        entry: [{ id: "x" }, { id: "y" }],
+      },
+    });
+    await initJukeboxOnLaunch();
+    expect(order).toEqual(["queue:none", "adopt:150"]);
+    expect(useJukebox.getState().status?.position).toBe(150);
+    expect(useJukebox.getState().pendingResume).toBe(true);
+  });
+
+  test("a regular poll does not adopt", async () => {
+    mockQueueState.queue = [{ id: "a" }];
+    mockGetJukebox.mockResolvedValue({
+      jukeboxPlaylist: {
+        currentIndex: 0,
+        gain: 0.5,
+        playing: true,
+        position: 150,
+        entry: [{ id: "a" }],
+      },
+    });
+    await jukeboxReconcileFromServer();
+    expect(mockAdoptRemotePlay).not.toHaveBeenCalled();
   });
 });
 

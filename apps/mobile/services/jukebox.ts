@@ -21,7 +21,11 @@ import type {
   JukeboxStatus,
 } from "@/services/openSubsonic/types";
 import { registerRemoteTarget } from "@/services/playback/remoteTarget";
-import { restoreServerQueue, takeOverFromRemote } from "@/services/player";
+import {
+  adoptRemotePlayInProgress,
+  restoreServerQueue,
+  takeOverFromRemote,
+} from "@/services/player";
 import { useSleepTimer } from "@/services/sleepTimer";
 import useJukebox from "@/stores/jukebox";
 import useQueue, { type QueueTrack } from "@/stores/queue";
@@ -104,12 +108,13 @@ async function refreshStatus() {
     const rsp = await statusJukebox();
     const status = (rsp as { jukeboxStatus?: JukeboxStatus }).jukeboxStatus;
     if (status) {
-      useJukebox.getState().setStatus(status);
       // The server auto-advances through the playlist on its own; reconcile the
       // local queue index to the server's so the UI doesn't show a stale track.
       // Only when jukebox is the active device — otherwise a stale server-side
       // playlist (e.g. a prior session sitting at index 0) would yank the local
       // queue back to its first track just from opening the device sheet.
+      // Before the status: published first, the new track's position would be
+      // read as the outgoing track's.
       if (useJukebox.getState().active) {
         const local = useQueue.getState().currentIndex ?? 0;
         const serverIndex = status.currentIndex;
@@ -119,6 +124,7 @@ async function refreshStatus() {
           );
         }
       }
+      useJukebox.getState().setStatus(status);
     }
   } catch {
     // Transient errors should not bounce the user out of jukebox mode.
@@ -148,14 +154,23 @@ async function reconcileFromServer() {
   }
 }
 
-function applyServerPlaylist(playlist: JukeboxPlaylist) {
+// The queue goes first, so the status never describes a track the queue hasn't
+// moved to yet.
+function applyServerPlaylist(
+  playlist: JukeboxPlaylist,
+  { adopting = false }: { adopting?: boolean } = {},
+) {
+  mirrorServerQueue(playlist);
+  if (adopting) adoptRemotePlayInProgress(playlist.position ?? 0);
   useJukebox.getState().setStatus({
     currentIndex: playlist.currentIndex,
     gain: playlist.gain,
     playing: playlist.playing,
     position: playlist.position,
   });
+}
 
+function mirrorServerQueue(playlist: JukeboxPlaylist) {
   const serverIds = (playlist.entry ?? []).map((e) => e.id);
 
   if (sameIds(serverIds, readQueueIds())) {
@@ -372,6 +387,9 @@ async function selectTrack(index: number, offset: number, autoplay: boolean) {
 }
 
 export async function activate(opts: ActivateOptions): Promise<void> {
+  // A status read while the jukebox was idle (opening the output sheet) is
+  // about whatever the server last played, not the track being handed over.
+  baseKey = null;
   const ids = readQueueIds();
   const idx = currentIndex();
   const offset = Math.max(0, Math.floor(opts.position));
@@ -433,15 +451,9 @@ export async function initJukeboxOnLaunch(): Promise<void> {
   }
   // Raise the resume prompt before mirroring the queue so a rebuild hiccup can
   // never suppress the dialog.
-  useJukebox.getState().setStatus({
-    currentIndex: playlist.currentIndex,
-    gain: playlist.gain,
-    playing: playlist.playing,
-    position: playlist.position,
-  });
   useJukebox.getState().setPendingResume(true);
   try {
-    applyServerPlaylist(playlist);
+    applyServerPlaylist(playlist, { adopting: true });
   } catch (error) {
     logError(error);
   }
@@ -621,6 +633,15 @@ export {
 // interpolation error can never accumulate.
 let basePosition = 0;
 let baseAt = Date.now();
+// Which queue entry that position belongs to. Once the queue moves (a skip, a
+// tap, a handover), the last status is about the previous track until the
+// server reports again.
+let baseKey: string | null = null;
+
+function currentKey(): string {
+  const { currentIndex, getCurrent } = useQueue.getState();
+  return `${currentIndex}:${getCurrent()?.id ?? ""}`;
+}
 
 registerRemoteTarget({
   id: "jukebox",
@@ -655,8 +676,17 @@ registerRemoteTarget({
     useJukebox.getState().active &&
     (useJukebox.getState().status?.playing ?? false),
   readSnapshot: (): PlaybackSnapshot => {
-    const playing = useJukebox.getState().status?.playing ?? false;
+    const status = useJukebox.getState().status;
     const duration = useQueue.getState().getCurrent()?.duration ?? 0;
+    if (status && baseKey !== currentKey()) {
+      return {
+        playing: status.playing ?? false,
+        buffering: true,
+        currentTime: 0,
+        duration,
+      };
+    }
+    const playing = status?.playing ?? false;
     const elapsed = playing ? (Date.now() - baseAt) / 1000 : 0;
     let currentTime = basePosition + elapsed;
     if (duration > 0) currentTime = Math.min(currentTime, duration);
@@ -667,6 +697,7 @@ registerRemoteTarget({
       if (state.status !== prev.status) {
         basePosition = state.status?.position ?? 0;
         baseAt = Date.now();
+        baseKey = currentKey();
       }
       onChange();
     }),

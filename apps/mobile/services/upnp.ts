@@ -40,7 +40,8 @@ import { remoteStartPosition } from "@/services/playback/remoteStartPosition";
 import { registerRemoteTarget } from "@/services/playback/remoteTarget";
 import { sameStreamUri } from "@/services/playback/streamUri";
 import {
-  getCurrentTime as getLocalTime,
+  adoptRemotePlayInProgress,
+  handOverPlayback,
   isPlaying as isLocalPlaying,
   pause as pauseLocal,
   takeOverFromRemote,
@@ -682,16 +683,18 @@ async function probeKnownRenderers(): Promise<void> {
 }
 
 /**
- * Move playback to a renderer, picking up where this device left off.
+ * Move playback to a renderer, picking up where the current output is.
  */
 export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
   if (!Native) return false;
   upnpTrace(
     `connect to ${device.name} (${device.id}, sonos=${!!device.isSonos}) on ${getConnectionType()}`,
   );
-  const position = getLocalTime();
-  const wasLocallyPlaying = isLocalPlaying();
-  pauseLocal();
+  const {
+    position,
+    playing: shouldPlay,
+    fromRemote,
+  } = await handOverPlayback();
 
   let connected = false;
   try {
@@ -704,18 +707,21 @@ export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
     // It answered a search or a probe and then nothing since: off, most likely,
     // and a row that fails on every tap is worse than none until it shows again.
     useUpnpBase.getState().forgetDevice(device.id);
-    if (wasLocallyPlaying) {
+    if (shouldPlay || fromRemote) {
       const current = useQueue.getState().getCurrent();
-      if (current) takeOverFromRemote(position, true);
+      if (current) takeOverFromRemote(position, shouldPlay);
     }
     return false;
   }
 
-  attach(device, { trackId: "", trackUrl: "" });
   const current = useQueue.getState().getCurrent();
+  // Loading from the start: attach announces the renderer as the output, and a
+  // stale idle state would read as the previous output's play pausing at 0.
+  if (current) resetPlaybackState(position, current.duration ?? 0);
+  attach(device, { trackId: "", trackUrl: "" });
   if (current) {
     const request = loadRequests + 1;
-    const loaded = await loadOnRenderer(current, wasLocallyPlaying, position);
+    const loaded = await loadOnRenderer(current, shouldPlay, position);
     // A skip while the first track was being handed over started a newer load,
     // which owns the session now; this one only stood down for it.
     if (!loaded && loadRequests <= request) {
@@ -727,7 +733,7 @@ export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
       } catch (error) {
         reportError(error, { area: "player", endpoint: "upnp.disconnect" });
       }
-      takeOverFromRemote(position, wasLocallyPlaying);
+      takeOverFromRemote(position, shouldPlay);
       return false;
     }
   }
@@ -1047,6 +1053,7 @@ export async function reattach(): Promise<void> {
     probe.device.id,
     probe.session.trackUrl,
   );
+  adoptRemotePlayInProgress(probe.state.positionMs / 1000);
   seedFromProbe(probe.state);
   attach(probe.device, probe.session);
   adoptLoad(probe.session, probe.state);

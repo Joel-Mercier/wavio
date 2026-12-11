@@ -73,10 +73,9 @@ import {
   takeOverLocally,
 } from "@/services/jukebox";
 import {
-  getCurrentTime,
-  isPlaying as isLocalPlaying,
-  pause as pauseLocal,
+  handOverPlayback,
   play as playLocal,
+  takeOverFromRemote,
 } from "@/services/player";
 import {
   upnpAddToGroup,
@@ -257,30 +256,19 @@ export default function OutputSheet() {
 
   const selectJukebox = async () => {
     if (jukeboxActive) return;
+    const { position, playing, fromRemote } = await handOverPlayback();
     try {
-      await releaseCurrentOutput();
-    } catch (e) {
-      logError(e);
-    }
-    const position = getCurrentTime();
-    const wasPlaying = isLocalPlaying();
-    pauseLocal();
-    try {
-      await activateJukebox({ position, autoplay: wasPlaying });
+      await activateJukebox({ position, autoplay: playing });
     } catch (error) {
       logError(error);
-      if (wasPlaying) playLocal();
+      if (fromRemote) takeOverFromRemote(position, playing);
+      else if (playing) playLocal();
       showError(t("app.player.jukeboxErrorMessage"));
     }
   };
 
   const selectUpnpDevice = async (device: UpnpDevice) => {
     if (upnpDeviceId === device.id) return;
-    try {
-      await releaseCurrentOutput();
-    } catch (e) {
-      logError(e);
-    }
     const connected = await upnpConnect(device);
     if (!connected) {
       showError(

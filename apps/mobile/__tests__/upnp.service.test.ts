@@ -195,12 +195,27 @@ jest.mock("@/stores/playbackNotice", () => ({
 
 const localPlayer = { playing: true };
 const mockTakeOverFromRemote = jest.fn();
-jest.mock("@/services/player", () => ({
-  getCurrentTime: () => 0,
-  isPlaying: () => localPlayer.playing,
-  pause: jest.fn(),
-  takeOverFromRemote: (...args: unknown[]) => mockTakeOverFromRemote(...args),
-}));
+const mockAdoptRemotePlay = jest.fn();
+const mockHandOverPlayback = jest.fn();
+jest.mock("@/services/player", () => {
+  const player = {
+    adoptRemotePlayInProgress: (position: number) =>
+      mockAdoptRemotePlay(position),
+    getCurrentTime: () => 0,
+    isPlaying: () => localPlayer.playing,
+    pause: jest.fn(),
+    takeOverFromRemote: (...args: unknown[]) => mockTakeOverFromRemote(...args),
+    handOverPlayback: async () => {
+      const handOver = mockHandOverPlayback();
+      if (handOver) return handOver;
+      const position = player.getCurrentTime();
+      const playing = player.isPlaying();
+      player.pause();
+      return { position, playing, fromRemote: false };
+    },
+  };
+  return player;
+});
 
 jest.mock("@/stores/auth", () => ({
   useAuthBase: { getState: () => ({ serverType: "navidrome" }) },
@@ -283,7 +298,10 @@ jest.mock("@/stores/queue", () => ({
 }));
 
 import { localTrackId } from "@/services/local/keys";
-import { activeRemoteTarget } from "@/services/playback/remoteTarget";
+import {
+  activeRemoteTarget,
+  subscribeRemoteChange,
+} from "@/services/playback/remoteTarget";
 import {
   castMime,
   initUpnpOnLaunch,
@@ -1405,6 +1423,61 @@ describe("finding renderers", () => {
     ]);
   });
 
+  it("picks up where another output was and hands back there if the renderer never answers", async () => {
+    mockQueueState.queue = [TRACK, { id: "t2", duration: 100 }];
+    mockQueueState.currentIndex = 0;
+    mockHandOverPlayback.mockReturnValueOnce({
+      position: 150,
+      playing: false,
+      fromRemote: true,
+    });
+    mockNative.connect.mockResolvedValueOnce(false);
+    expect(await upnpConnect(device)).toBe(false);
+    expect(mockTakeOverFromRemote).toHaveBeenCalledWith(150, false);
+  });
+
+  it("starts the renderer where another output was playing", async () => {
+    mockQueueState.queue = [TRACK, { id: "t2", duration: 100 }];
+    mockQueueState.currentIndex = 0;
+    mockHandOverPlayback.mockReturnValueOnce({
+      position: 150,
+      playing: true,
+      fromRemote: true,
+    });
+    await upnpConnect(device);
+    const [, , autoplay, startPositionMs] = mockNative.load.mock
+      .calls[0] as unknown as [string, unknown, boolean, number];
+    expect(autoplay).toBe(true);
+    expect(startPositionMs).toBe(150_000);
+  });
+
+  it("announces itself loading at the handed-over position, not idle at 0", async () => {
+    mockQueueState.queue = [TRACK, { id: "t2", duration: 100 }];
+    mockQueueState.currentIndex = 0;
+    mockHandOverPlayback.mockReturnValueOnce({
+      position: 42,
+      playing: true,
+      fromRemote: true,
+    });
+    const seen: { playing: boolean; buffering: boolean; at: number }[] = [];
+    const unsubscribe = subscribeRemoteChange(() => {
+      const snapshot = activeRemoteTarget()?.readSnapshot();
+      if (snapshot) {
+        seen.push({
+          playing: snapshot.playing,
+          buffering: snapshot.buffering,
+          at: Math.round(snapshot.currentTime),
+        });
+      }
+    });
+    try {
+      await upnpConnect(device);
+    } finally {
+      unsubscribe();
+    }
+    expect(seen[0]).toEqual({ playing: false, buffering: true, at: 42 });
+  });
+
   it("forgets a renderer that is listed but cannot be connected to", async () => {
     upnpStartDiscovery();
     mockDeviceListener?.({ ...device, id: "uuid-9", name: "Bedroom" });
@@ -1686,6 +1759,16 @@ describe("resuming after a restart", () => {
     expect(target?.id).toBe("upnp");
     expect(target?.isPlaying()).toBe(true);
     expect(target?.getCurrentTime()).toBeCloseTo(42, 0);
+  });
+
+  it("resume adopts the play the renderer kept going before it reports on it", async () => {
+    mockNative.probe.mockResolvedValue(probe("PLAYING"));
+    await initUpnpOnLaunch();
+    mockAdoptRemotePlay.mockImplementationOnce(() => {
+      expect(activeRemoteTarget()).toBeNull();
+    });
+    await reattach();
+    expect(mockAdoptRemotePlay).toHaveBeenCalledWith(42);
   });
 
   it("resume seeds the end-of-track inference so the track's ending still advances", async () => {

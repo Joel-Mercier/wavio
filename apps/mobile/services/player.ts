@@ -229,6 +229,9 @@ let submittedScrobbleId: string | null = null;
 // server answered and refused, so that play falls back to the stopped-count.
 let earlyScrobbledId: string | null = null;
 let scrobbleStartedAt: number | null = null;
+// A remote play already under way when this run picked it up, so its start lies
+// before the first time this run saw it.
+let adoptedPlay: { id: string; startedAt: number } | null = null;
 // ListenBrainz and Last.fm each get their own "already submitted this track"
 // marker rather than sharing `submittedScrobbleId`: they are enabled
 // independently, and a single marker would let whichever ran first suppress the
@@ -257,7 +260,9 @@ function isScrobblable(track: QueueTrack): boolean {
 function reportNowPlaying(track: QueueTrack) {
   if (nowPlayingScrobbledId === track.id) return;
   nowPlayingScrobbledId = track.id;
-  scrobbleStartedAt = Date.now();
+  scrobbleStartedAt =
+    adoptedPlay?.id === track.id ? adoptedPlay.startedAt : Date.now();
+  adoptedPlay = null;
   // Log every track the user actually starts playing to the Activity feed,
   // decoupled from the scrobble-count gate below so short/skipped plays (and the
   // very first track after navigating to a list) still register.
@@ -555,8 +560,28 @@ function resetScrobbleState() {
   submittedScrobbleId = null;
   earlyScrobbledId = null;
   scrobbleStartedAt = null;
+  adoptedPlay = null;
   listenBrainzSubmittedId = null;
   lastFmSubmittedId = null;
+}
+
+// A jukebox or renderer plays on while the app is dead, so the run before this
+// one may have counted the current play already. Past the threshold there is no telling,
+// and counting it again would scrobble it twice: leave it counted.
+export function adoptRemotePlayInProgress(positionSeconds: number) {
+  const current = useQueue.getState().getCurrent();
+  if (!current || nowPlayingScrobbledId === current.id) return;
+  adoptedPlay = {
+    id: current.id,
+    startedAt: Date.now() - positionSeconds * 1000,
+  };
+  if (!reachedSubmissionThreshold(positionSeconds, current.duration ?? 0)) {
+    return;
+  }
+  submittedScrobbleId = current.id;
+  earlyScrobbledId = current.id;
+  listenBrainzSubmittedId = current.id;
+  lastFmSubmittedId = current.id;
 }
 
 // A track that played to its end counts even if it never crossed the threshold
@@ -582,9 +607,12 @@ function countFinishedPlay(track: QueueTrack, played: number) {
 // A renderer or Cast receiver fetches the stream itself, which no server counts
 // as a play (issue #237), and the local engine is parked meanwhile, so its ticks
 // say nothing. Drive the same announce/count pipeline from the target's state.
+// The jukebox too (issue #323): no server forwards a jukebox play to its
+// scrobblers, and Navidrome and gonic don't even count it. Airsonic does count
+// it, so there a jukebox play adds two to the play count, as with DSub.
 subscribeRemoteChange(() => {
   const remote = activeRemoteTarget();
-  if (!remote || remote.playsOnServer) return;
+  if (!remote) return;
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   const { playing, buffering, currentTime, duration } = remote.readSnapshot();
@@ -620,7 +648,6 @@ onRemoteTrackEnd((track) => {
   // declared no duration: the outgoing-progress flush can't hit the end guard.
   if (isPodcastTrack(track)) markPodcastTrackFinished(track);
   markAudiobookTrackFinished(track);
-  if (activeRemoteTarget()?.playsOnServer) return;
   countFinishedPlay(
     track,
     track.duration || activeRemoteTarget()?.getCurrentTime() || 0,
@@ -2756,6 +2783,24 @@ export function isPlaying() {
   const remote = activeRemoteTarget();
   if (remote) return remote.isPlaying();
   return player.playing;
+}
+
+// Where the next output picks up. Another remote is released outright rather
+// than handed back here first: the hand-back would still be loading when the
+// next output asks this device where it is, and answer 0:00, paused.
+export async function handOverPlayback(): Promise<{
+  position: number;
+  playing: boolean;
+  fromRemote: boolean;
+}> {
+  const remote = activeRemoteTarget();
+  const position = remote
+    ? remote.readSnapshot().currentTime
+    : getCurrentTime();
+  const playing = isPlaying();
+  if (remote) await remote.release();
+  else pause();
+  return { position, playing, fromRemote: !!remote };
 }
 
 function audiobookChapterEnd(
