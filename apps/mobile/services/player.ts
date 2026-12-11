@@ -146,6 +146,7 @@ import { hiddenReasonNow, withoutHiddenFromStart } from "@/stores/hiddenTracks";
 import useOffline from "@/stores/offline";
 import usePlaybackNotice from "@/stores/playbackNotice";
 import usePlayHistory from "@/stores/playHistory";
+import usePlaylists from "@/stores/playlists";
 import useQueue, {
   nextRepeatMode,
   type QueueSource,
@@ -2426,6 +2427,13 @@ export function playTracks(
   useQueue.getState().playNow(tracks, index, source, shuffle);
   const current = useQueue.getState().getCurrent();
   if (!current) return false;
+  if (
+    source?.type === "playlist" &&
+    source.id &&
+    usePlaylists.persist.hasHydrated()
+  ) {
+    usePlaylists.getState().markPlaylistPlayed(source.id);
+  }
   // Starting a new track normally auto-plays via the queue subscription, which
   // fires on the id change. Two cases need an explicit push instead: the id
   // didn't change (subscription never fired), or the subscription took a silent

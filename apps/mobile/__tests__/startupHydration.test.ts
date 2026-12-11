@@ -33,6 +33,10 @@ jest.mock("@/stores/offline", () => ({
   __esModule: true,
   default: { persist: { rehydrate: mockRehydrate("offline") } },
 }));
+jest.mock("@/stores/playlists", () => ({
+  __esModule: true,
+  default: { persist: { rehydrate: mockRehydrate("playlists") } },
+}));
 jest.mock("@/stores/carAuto", () => ({
   useCarAutoBase: { persist: { rehydrate: mockRehydrate("carAuto") } },
 }));
@@ -150,6 +154,7 @@ describe("hydratePlaybackStores", () => {
       "offline",
       "offlineMutationReplayInit",
       "offlineMutations",
+      "playlists",
       "queue",
       "recentPlays",
       "scrobblerInit",

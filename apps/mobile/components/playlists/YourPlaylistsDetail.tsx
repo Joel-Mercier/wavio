@@ -1,6 +1,9 @@
+import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import ArrowDown from "lucide-react-native/icons/arrow-down";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Extrapolation,
@@ -14,23 +17,34 @@ import {
   DetailHero,
   DetailStickyHeader,
 } from "@/components/DetailScreenHeader";
+import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import SortOptionsSheet, {
+  useSortFieldLabel,
+} from "@/components/SortOptionsSheet";
 import { Box } from "@/components/ui/box";
-import { usePlaylists } from "@/hooks/backend/usePlaylists";
+import { Text } from "@/components/ui/text";
 import { useIsPlaying } from "@/hooks/player";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
+import { useYourPlaylists } from "@/hooks/useYourPlaylists";
 import { getPlaylist } from "@/services/backend/playlists";
 import type { Playlist } from "@/services/openSubsonic/types";
 import { playTracks, togglePlayPause } from "@/services/player";
+import useApp from "@/stores/app";
 import { everyTrackHidden } from "@/stores/hiddenTracks";
 import useQueue, { MAX_QUEUE_TRACKS, type QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 import { loadingData } from "@/utils/loadingData";
 import { mapWithConcurrency } from "@/utils/mapWithConcurrency";
 import { playlistFolderPlacements } from "@/utils/playlistFolders";
-import { shuffleWithSeed } from "@/utils/shuffle";
+import { randomSeed } from "@/utils/shuffle";
+import { parseSortType } from "@/utils/sort";
+import {
+  YOUR_PLAYLISTS_LOCKED_DIRECTIONS,
+  type YourPlaylistsSort,
+} from "@/utils/yourPlaylistsSort";
 import EmptyDisplay from "../EmptyDisplay";
 import ErrorDisplay from "../ErrorDisplay";
 import PlayPauseButton from "../PlayPauseButton";
@@ -48,7 +62,7 @@ export default function YourPlaylistsDetail() {
   const { showErrorToast } = useSettingsToast();
   const screenBottomPadding = useScreenBottomPadding();
   const queryClient = useQueryClient();
-  const [seed] = useState(() => Date.now());
+  const [seed, setSeed] = useState(() => Date.now());
   const offsetY = useSharedValue(0);
   const headerStyle = useAnimatedStyle(() => ({
     opacity: interpolate(offsetY.value, [0, 50], [0, 1], Extrapolation.CLAMP),
@@ -56,11 +70,17 @@ export default function YourPlaylistsDetail() {
   const scrollHandler = useAnimatedScrollHandler((event) => {
     offsetY.value = event.contentOffset.y;
   });
-  const { data, isLoading, error } = usePlaylists({});
-  const playlists = useMemo<Playlist[]>(() => {
-    const all = data?.playlists?.playlist ?? [];
-    return shuffleWithSeed(all, seed);
-  }, [data, seed]);
+  const { playlists, sortFields, activeSort, isLoading, error } =
+    useYourPlaylists(seed);
+  const setSort = useApp((store) => store.setYourPlaylistsSort);
+  const sortFieldLabel = useSortFieldLabel();
+  const sortSheetRef = useRef<BottomSheetModal>(null);
+  const { field: activeSortField, direction: activeSortDirection } =
+    parseSortType(activeSort);
+  const handleSortSelect = (next: YourPlaylistsSort) => {
+    if (parseSortType(next).field === "random") setSeed(randomSeed());
+    setSort(next);
+  };
   const folderOptions = usePlaylistFolderOptions();
   const placements = useMemo(
     () => playlistFolderPlacements(playlists, folderOptions),
@@ -158,7 +178,22 @@ export default function YourPlaylistsDetail() {
           <>
             <DetailHero title={heading} />
             <VStack className="px-6">
-              <HStack className="items-center justify-end mb-4">
+              <HStack className="items-center justify-between mb-4">
+                <FadeOutScaleDown
+                  onPress={() => sortSheetRef.current?.present()}
+                >
+                  <HStack className="items-center gap-x-2">
+                    {activeSortField !== "random" &&
+                      (activeSortDirection === "desc" ? (
+                        <ArrowDown size={16} color={white} />
+                      ) : (
+                        <ArrowUp size={16} color={white} />
+                      ))}
+                    <Text className="text-white font-bold">
+                      {sortFieldLabel(activeSortField)}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
                 <HStack className="items-center gap-x-4">
                   <ShuffleToggle
                     active={shuffle}
@@ -184,6 +219,13 @@ export default function YourPlaylistsDetail() {
           paddingBottom: screenBottomPadding,
         }}
         showsVerticalScrollIndicator={false}
+      />
+      <SortOptionsSheet
+        ref={sortSheetRef}
+        fields={sortFields}
+        sort={activeSort}
+        onSelect={handleSortSelect}
+        lockedDirections={YOUR_PLAYLISTS_LOCKED_DIRECTIONS}
       />
     </Box>
   );

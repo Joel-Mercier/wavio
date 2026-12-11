@@ -48,6 +48,7 @@ export const APP_SETTING_RULES: Record<AppSettingKey, FieldRule> = {
   waveformSeekbarEnabled: "value",
   librarySort: "value",
   libraryFilter: "value",
+  yourPlaylistsSort: "value",
   playlistFolderDetection: "value",
   playlistFolderSeparator: "value",
   genresSort: "value",

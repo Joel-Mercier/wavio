@@ -4,11 +4,9 @@ import { useSectionEnabled } from "@/components/home/enabledSections";
 import HomeSection from "@/components/home/sections/HomeSection";
 import { PLAYLIST_CAROUSEL_SKELETON } from "@/components/home/sections/skeletons";
 import PlaylistListItem from "@/components/playlists/PlaylistListItem";
-import { usePlaylists } from "@/hooks/backend/usePlaylists";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
-import type { Playlist } from "@/services/openSubsonic/types";
+import { useYourPlaylists } from "@/hooks/useYourPlaylists";
 import { playlistFolderPlacements } from "@/utils/playlistFolders";
-import { sampleWithSeed } from "@/utils/shuffle";
 
 interface PlaylistCarouselSectionProps {
   sectionIndex: number;
@@ -25,16 +23,17 @@ function PlaylistCarouselSection({
   const { t } = useTranslation();
   const [mountSeed] = useState(() => Date.now());
   const seed = shuffleSeed ?? mountSeed;
-  const { data, isLoading, error } = usePlaylists({}, { enabled });
-  const playlists = useMemo<Playlist[]>(() => {
-    const all = data?.playlists?.playlist ?? [];
-    return sampleWithSeed(all, size, seed);
-  }, [data?.playlists?.playlist, seed, size]);
+  const {
+    playlists: sorted,
+    all,
+    isLoading,
+    error,
+  } = useYourPlaylists(seed, enabled);
+  const playlists = useMemo(() => sorted.slice(0, size), [sorted, size]);
   const folderOptions = usePlaylistFolderOptions();
   const placements = useMemo(
-    () =>
-      playlistFolderPlacements(data?.playlists?.playlist ?? [], folderOptions),
-    [data?.playlists?.playlist, folderOptions],
+    () => playlistFolderPlacements(all, folderOptions),
+    [all, folderOptions],
   );
   const hasFolders = playlists.some((playlist) => placements.has(playlist.id));
   return (

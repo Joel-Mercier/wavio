@@ -112,6 +112,7 @@ export function hasLocalData(): boolean {
   const playlists = usePlaylists.getState();
   if (Object.keys(playlists.playlistTrackOrders).length > 0) return true;
   if (Object.keys(playlists.playlistSorts).length > 0) return true;
+  if (Object.keys(playlists.playlistLastPlayed).length > 0) return true;
   // Entries the remap deliberately leaves alone don't count as data to repair —
   // notably the synthetic "favorites" shortcut, which is pinned into every
   // scope on hydration and would otherwise make a fresh install look populated.

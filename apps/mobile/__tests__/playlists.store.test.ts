@@ -28,7 +28,12 @@ const get = () => usePlaylists.getState();
 
 beforeEach(() => {
   usePlaylists.setState(
-    { playlistSorts: {}, playlistTrackOrders: {}, smartPlaylistSnapshots: {} },
+    {
+      playlistSorts: {},
+      playlistTrackOrders: {},
+      smartPlaylistSnapshots: {},
+      playlistLastPlayed: {},
+    },
     false,
   );
 });
@@ -159,5 +164,19 @@ describe("playlists store - folders", () => {
     get().savePlaylistFolder("rock", { name: "Rock music", color: null }, {});
     get().savePlaylistFolder("rock music", { name: "Rock", color: null }, {});
     expect(get().playlistFolders.rock.renamedFrom).toEqual(["rock music"]);
+  });
+});
+
+describe("playlists store - last played", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("stamps a play and forgets it with the playlist", () => {
+    jest.spyOn(Date, "now").mockReturnValue(1000);
+    get().markPlaylistPlayed("p1");
+    expect(get().playlistLastPlayed).toEqual({ p1: 1000 });
+    get().clearPlaylistPreferences("p1");
+    expect(get().playlistLastPlayed).toEqual({});
   });
 });

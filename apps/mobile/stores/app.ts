@@ -24,6 +24,10 @@ import { DEFAULT_PLAYLIST_FOLDER_SEPARATOR } from "@/utils/playlistFolders";
 import { DEFAULT_SONG_SORT, type SongSortType } from "@/utils/songSort";
 import type { SortType } from "@/utils/sort";
 import type { OfflineTrackSortType, TrackSortType } from "@/utils/trackSort";
+import {
+  DEFAULT_YOUR_PLAYLISTS_SORT,
+  type YourPlaylistsSort,
+} from "@/utils/yourPlaylistsSort";
 
 // Width (dp) at or above which the app switches to its "wide" layout: left
 // sidebar nav, docked player, two-column player, larger grids.
@@ -236,6 +240,8 @@ interface AppStore {
   setLibrarySort: (librarySort: LibrarySort) => void;
   libraryFilter: LibraryFilter[];
   setLibraryFilter: (libraryFilter: LibraryFilter[]) => void;
+  yourPlaylistsSort: YourPlaylistsSort;
+  setYourPlaylistsSort: (yourPlaylistsSort: YourPlaylistsSort) => void;
   // Group playlists named "<folder><separator><title>" into folders (issue
   // #224). Off by default so existing libraries don't suddenly regroup.
   playlistFolderDetection: boolean;
@@ -553,6 +559,10 @@ export const useAppBase = create<AppStore>()(
       libraryFilter: [],
       setLibraryFilter: (libraryFilter: LibraryFilter[]) => {
         set({ libraryFilter });
+      },
+      yourPlaylistsSort: DEFAULT_YOUR_PLAYLISTS_SORT,
+      setYourPlaylistsSort: (yourPlaylistsSort: YourPlaylistsSort) => {
+        set({ yourPlaylistsSort });
       },
       playlistFolderDetection: false,
       setPlaylistFolderDetection: (playlistFolderDetection: boolean) => {

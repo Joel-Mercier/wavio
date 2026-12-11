@@ -18,6 +18,7 @@ import useLastFm from "@/stores/lastFm";
 import useListenBrainz from "@/stores/listenBrainz";
 import useOffline from "@/stores/offline";
 import useOfflineMutations from "@/stores/offlineMutations";
+import usePlaylists from "@/stores/playlists";
 import useQueue from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 
@@ -82,6 +83,9 @@ export function hydratePlaybackStores(): Promise<void> {
     // let them all through.
     Promise.resolve(useHiddenTracks.persist.rehydrate()),
     Promise.resolve(useQueue.persist.rehydrate()),
+    // A playlist played in the car is stamped here; writing into an
+    // unhydrated store would overwrite the scope's playlist settings.
+    Promise.resolve(usePlaylists.persist.rehydrate()),
     // The car's tabs and buttons, and the audiobook account and positions its
     // Audiobooks section reads, all have to be there on a headless boot.
     Promise.resolve(useCarAutoBase.persist.rehydrate()),

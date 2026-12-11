@@ -203,6 +203,7 @@ function collectIds(): Set<string> {
 
   const playlists = usePlaylists.getState();
   for (const key of Object.keys(playlists.playlistSorts)) add(key);
+  for (const key of Object.keys(playlists.playlistLastPlayed)) add(key);
   for (const [key, order] of Object.entries(playlists.playlistTrackOrders)) {
     add(key);
     for (const trackId of order) add(trackId);
@@ -490,6 +491,7 @@ function applyRemap(remap: Remap): void {
   const playlists = usePlaylists.getState();
   usePlaylists.setState({
     playlistSorts: remapKeys(playlists.playlistSorts, remap),
+    playlistLastPlayed: remapKeys(playlists.playlistLastPlayed, remap),
     playlistTrackOrders: Object.fromEntries(
       Object.entries(playlists.playlistTrackOrders).map(([key, order]) => [
         remap(key),
