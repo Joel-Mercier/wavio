@@ -105,7 +105,7 @@ export default function RecordingSearchScreen() {
   );
   const { data: identifiedTracks, isLoading: isHydratingIdentified } =
     useHydratedTracks(identifiedIds);
-  const identifiedTrack = identifiedTracks?.[0];
+  const identifiedTrack = identifiedTracks?.tracks[0];
 
   const title = outcome?.identified
     ? (identifiedTrack?.title ?? outcome.identified.title ?? "")

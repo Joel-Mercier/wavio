@@ -2,6 +2,8 @@ import { LegendList } from "@legendapp/list/react-native";
 import { useRouter } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import AudioLines from "lucide-react-native/icons/audio-lines";
+import Disc3 from "lucide-react-native/icons/disc-3";
+import Tag from "lucide-react-native/icons/tag";
 import User from "lucide-react-native/icons/user";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,20 +19,57 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { allowArtist, unhideTrack } from "@/services/hiddenTracks";
+import {
+  allowArtist,
+  recommendAlbum,
+  recommendArtist,
+  recommendCause,
+  recommendTrack,
+  unhideTrack,
+} from "@/services/hiddenTracks";
 import useApp from "@/stores/app";
 import useHiddenTracks, {
   type HiddenArtistEntry,
   type HiddenTrackEntry,
+  type UnrecommendedAlbumEntry,
+  type UnrecommendedGenreEntry,
 } from "@/stores/hiddenTracks";
 import { ARTWORK_THUMB_SIZE, artworkUrl } from "@/utils/artwork";
 import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
 
+type List = "hidden" | "unrecommended";
+
 type Row =
   | { kind: "header"; key: string; label: string }
-  | { kind: "track"; key: string; id: string; entry: HiddenTrackEntry }
-  | { kind: "artist"; key: string; id: string; entry: HiddenArtistEntry };
+  | {
+      kind: "track";
+      list: List;
+      key: string;
+      id: string;
+      entry: HiddenTrackEntry;
+    }
+  | {
+      kind: "artist";
+      list: List;
+      key: string;
+      id: string;
+      entry: HiddenArtistEntry;
+    }
+  | {
+      kind: "album";
+      list: "unrecommended";
+      key: string;
+      id: string;
+      entry: UnrecommendedAlbumEntry;
+    }
+  | {
+      kind: "genre";
+      list: "unrecommended";
+      key: string;
+      id: string;
+      entry: UnrecommendedGenreEntry;
+    };
 
 const newestFirst = <T extends { hiddenAt: number }>(
   record: Record<string, T>,
@@ -46,6 +85,18 @@ export default function HiddenTracksDetail() {
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const tracks = useHiddenTracks((state) => state.tracks);
   const artists = useHiddenTracks((state) => state.artists);
+  const unrecommendedTracks = useHiddenTracks(
+    (state) => state.unrecommendedTracks,
+  );
+  const unrecommendedArtists = useHiddenTracks(
+    (state) => state.unrecommendedArtists,
+  );
+  const unrecommendedAlbums = useHiddenTracks(
+    (state) => state.unrecommendedAlbums,
+  );
+  const unrecommendedGenres = useHiddenTracks(
+    (state) => state.unrecommendedGenres,
+  );
   const showToast = useHiddenTracksToast();
   const [showClearAll, setShowClearAll] = useState(false);
 
@@ -62,7 +113,13 @@ export default function HiddenTracksDetail() {
         }),
       });
       for (const [id, entry] of artistRows) {
-        next.push({ kind: "artist", key: `artist:${id}`, id, entry });
+        next.push({
+          kind: "artist",
+          list: "hidden",
+          key: `artist:${id}`,
+          id,
+          entry,
+        });
       }
     }
     if (trackRows.length > 0) {
@@ -74,11 +131,101 @@ export default function HiddenTracksDetail() {
         }),
       });
       for (const [id, entry] of trackRows) {
-        next.push({ kind: "track", key: `track:${id}`, id, entry });
+        next.push({
+          kind: "track",
+          list: "hidden",
+          key: `track:${id}`,
+          id,
+          entry,
+        });
+      }
+    }
+    const unrecommendedArtistRows = newestFirst(unrecommendedArtists);
+    if (unrecommendedArtistRows.length > 0) {
+      next.push({
+        kind: "header",
+        key: "header:unrecommendedArtists",
+        label: t("app.hiddenTracks.unrecommendedArtistsHeading", {
+          count: unrecommendedArtistRows.length,
+        }),
+      });
+      for (const [id, entry] of unrecommendedArtistRows) {
+        next.push({
+          kind: "artist",
+          list: "unrecommended",
+          key: `unrecommendedArtist:${id}`,
+          id,
+          entry,
+        });
+      }
+    }
+    const unrecommendedAlbumRows = newestFirst(unrecommendedAlbums);
+    if (unrecommendedAlbumRows.length > 0) {
+      next.push({
+        kind: "header",
+        key: "header:unrecommendedAlbums",
+        label: t("app.hiddenTracks.unrecommendedAlbumsHeading", {
+          count: unrecommendedAlbumRows.length,
+        }),
+      });
+      for (const [id, entry] of unrecommendedAlbumRows) {
+        next.push({
+          kind: "album",
+          list: "unrecommended",
+          key: `unrecommendedAlbum:${id}`,
+          id,
+          entry,
+        });
+      }
+    }
+    const unrecommendedGenreRows = newestFirst(unrecommendedGenres);
+    if (unrecommendedGenreRows.length > 0) {
+      next.push({
+        kind: "header",
+        key: "header:unrecommendedGenres",
+        label: t("app.hiddenTracks.unrecommendedGenresHeading", {
+          count: unrecommendedGenreRows.length,
+        }),
+      });
+      for (const [id, entry] of unrecommendedGenreRows) {
+        next.push({
+          kind: "genre",
+          list: "unrecommended",
+          key: `unrecommendedGenre:${id}`,
+          id,
+          entry,
+        });
+      }
+    }
+    const unrecommendedTrackRows = newestFirst(unrecommendedTracks);
+    if (unrecommendedTrackRows.length > 0) {
+      next.push({
+        kind: "header",
+        key: "header:unrecommendedTracks",
+        label: t("app.hiddenTracks.unrecommendedTracksHeading", {
+          count: unrecommendedTrackRows.length,
+        }),
+      });
+      for (const [id, entry] of unrecommendedTrackRows) {
+        next.push({
+          kind: "track",
+          list: "unrecommended",
+          key: `unrecommendedTrack:${id}`,
+          id,
+          entry,
+        });
       }
     }
     return next;
-  }, [tracks, artists, t]);
+  }, [
+    tracks,
+    artists,
+    unrecommendedTracks,
+    unrecommendedArtists,
+    unrecommendedAlbums,
+    unrecommendedGenres,
+    t,
+  ]);
 
   const handleUnhideTrack = (id: string, entry: HiddenTrackEntry) => {
     unhideTrack(id);
@@ -98,6 +245,71 @@ export default function HiddenTracksDetail() {
     );
   };
 
+  const handleRecommendTrack = (id: string, entry: HiddenTrackEntry) => {
+    recommendTrack(id);
+    showToast(
+      t("app.hiddenTracks.trackRecommendedMessage", {
+        title: entry.title || t("app.shared.unknown"),
+      }),
+    );
+  };
+
+  const handleRecommendArtist = (id: string, entry: HiddenArtistEntry) => {
+    recommendArtist(id);
+    showToast(
+      t("app.hiddenTracks.artistRecommendedMessage", {
+        name: entry.name || t("app.shared.unknownArtist"),
+      }),
+    );
+  };
+
+  const handleRestore = (item: Exclude<Row, { kind: "header" }>) => {
+    if (item.kind === "album") {
+      recommendAlbum(item.id);
+      showToast(
+        t("app.hiddenTracks.albumRecommendedMessage", {
+          name: item.entry.name || t("app.shared.unknownAlbum"),
+        }),
+      );
+      return;
+    }
+    if (item.kind === "genre") {
+      recommendCause({ kind: "genre", key: item.id });
+      showToast(
+        t("app.hiddenTracks.genreRecommendedMessage", {
+          name: item.entry.name,
+        }),
+      );
+      return;
+    }
+    if (item.kind === "artist") {
+      if (item.list === "hidden") handleAllowArtist(item.id, item.entry);
+      else handleRecommendArtist(item.id, item.entry);
+    } else if (item.list === "hidden") {
+      handleUnhideTrack(item.id, item.entry);
+    } else {
+      handleRecommendTrack(item.id, item.entry);
+    }
+  };
+
+  const restoreLabel = (item: Exclude<Row, { kind: "header" }>) => {
+    if (item.list === "unrecommended") return t("app.hiddenTracks.recommend");
+    return item.kind === "artist"
+      ? t("app.hiddenTracks.allow")
+      : t("app.hiddenTracks.unhide");
+  };
+
+  const rowTitle = (item: Exclude<Row, { kind: "header" }>) => {
+    if (item.kind === "artist") {
+      return item.entry.name || t("app.shared.unknownArtist");
+    }
+    if (item.kind === "album") {
+      return item.entry.name || t("app.shared.unknownAlbum");
+    }
+    if (item.kind === "genre") return item.entry.name;
+    return item.entry.title || t("app.shared.unknown");
+  };
+
   const handleClearAll = () => {
     setShowClearAll(false);
     useHiddenTracks.getState().clearAll();
@@ -113,20 +325,26 @@ export default function HiddenTracksDetail() {
       );
     }
     const isArtist = item.kind === "artist";
-    const fallbackIcon = isArtist ? (
-      <User size={24} color={white} />
-    ) : (
-      <AudioLines size={24} color={white} />
-    );
+    const fallbackIcon =
+      item.kind === "artist" ? (
+        <User size={24} color={white} />
+      ) : item.kind === "album" ? (
+        <Disc3 size={24} color={white} />
+      ) : item.kind === "genre" ? (
+        <Tag size={24} color={white} />
+      ) : (
+        <AudioLines size={24} color={white} />
+      );
+    const coverArt = item.kind === "genre" ? undefined : item.entry.coverArt;
     return (
       <HStack
-        testID={`hidden-${item.kind}-row`}
+        testID={`${item.list}-${item.kind}-row`}
         className="items-center gap-x-4 py-2"
       >
         <ImageWithFallback
           source={
-            item.entry.coverArt
-              ? { uri: artworkUrl(item.entry.coverArt, ARTWORK_THUMB_SIZE) }
+            coverArt
+              ? { uri: artworkUrl(coverArt, ARTWORK_THUMB_SIZE) }
               : undefined
           }
           className={cn("w-12 h-12 aspect-square", {
@@ -151,30 +369,20 @@ export default function HiddenTracksDetail() {
             size="sm"
             numberOfLines={1}
           >
-            {item.kind === "artist"
-              ? item.entry.name || t("app.shared.unknownArtist")
-              : item.entry.title || t("app.shared.unknown")}
+            {rowTitle(item)}
           </Heading>
-          {item.kind === "track" && (
+          {(item.kind === "track" || item.kind === "album") && (
             <Text className="text-primary-100" size="sm" numberOfLines={1}>
               {item.entry.artist || t("app.shared.unknownArtist")}
             </Text>
           )}
         </VStack>
         <FadeOutScaleDown
-          testID={`hidden-${item.kind}-restore-button`}
-          onPress={() =>
-            item.kind === "artist"
-              ? handleAllowArtist(item.id, item.entry)
-              : handleUnhideTrack(item.id, item.entry)
-          }
+          testID={`${item.list}-${item.kind}-restore-button`}
+          onPress={() => handleRestore(item)}
           className="py-2 px-4 rounded-full border border-white"
         >
-          <Text className="text-white font-bold">
-            {isArtist
-              ? t("app.hiddenTracks.allow")
-              : t("app.hiddenTracks.unhide")}
-          </Text>
+          <Text className="text-white font-bold">{restoreLabel(item)}</Text>
         </FadeOutScaleDown>
       </HStack>
     );

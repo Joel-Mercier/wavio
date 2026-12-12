@@ -31,7 +31,9 @@ export type PlaybackNoticeCode =
   /** The one song the user picked is hidden or by a blocked artist. */
   | "TRACK_HIDDEN"
   /** "Shuffle library" found nothing it could play. */
-  | "SHUFFLE_LIBRARY_FAILED";
+  | "SHUFFLE_LIBRARY_FAILED"
+  /** Every song "Shuffle library" drew is one the user chose not to have recommended. */
+  | "SHUFFLE_LIBRARY_ALL_UNRECOMMENDED";
 
 export type PlaybackNoticeParams = Record<string, string>;
 

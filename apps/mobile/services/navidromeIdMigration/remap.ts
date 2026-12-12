@@ -200,6 +200,19 @@ function collectIds(): Set<string> {
     add(key);
     for (const artistKey of entry.artistKeys) add(artistKey);
   }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedTracks)) {
+    add(key);
+    add(entry.albumId);
+    addArtwork(entry.coverArt);
+  }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedArtists)) {
+    add(key);
+    addArtwork(entry.coverArt);
+  }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedAlbums)) {
+    add(key);
+    addArtwork(entry.coverArt);
+  }
 
   const playlists = usePlaylists.getState();
   for (const key of Object.keys(playlists.playlistSorts)) add(key);
@@ -484,6 +497,28 @@ function applyRemap(remap: Remap): void {
       Object.entries(hidden.allowed).map(([key, entry]) => [
         remap(key),
         { ...entry, artistKeys: entry.artistKeys.map(remap) },
+      ]),
+    ),
+    unrecommendedTracks: Object.fromEntries(
+      Object.entries(hidden.unrecommendedTracks).map(([key, entry]) => [
+        remap(key),
+        {
+          ...entry,
+          albumId: remapOptional(entry.albumId, remap),
+          coverArt: remapArtworkId(entry.coverArt, remap),
+        },
+      ]),
+    ),
+    unrecommendedArtists: Object.fromEntries(
+      Object.entries(hidden.unrecommendedArtists).map(([key, entry]) => [
+        remap(key),
+        { ...entry, coverArt: remapArtworkId(entry.coverArt, remap) },
+      ]),
+    ),
+    unrecommendedAlbums: Object.fromEntries(
+      Object.entries(hidden.unrecommendedAlbums).map(([key, entry]) => [
+        remap(key),
+        { ...entry, coverArt: remapArtworkId(entry.coverArt, remap) },
       ]),
     ),
   });

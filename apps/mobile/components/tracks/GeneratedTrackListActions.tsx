@@ -25,6 +25,8 @@ import {
   playTracks,
   togglePlayPause,
 } from "@/services/player";
+import { withoutHidden } from "@/stores/hiddenTracks";
+import usePlaybackNotice from "@/stores/playbackNotice";
 import type { QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 
@@ -61,6 +63,7 @@ export default function GeneratedTrackListActions({
   ]) as string[];
   const { showSuccessToast } = useSettingsToast();
   const [isSaveOpen, setIsSaveOpen] = useState(false);
+  const [saveTrackIds, setSaveTrackIds] = useState<string[]>([]);
 
   const isPlaying = useIsPlaying();
   const playingTrack = usePlayingTrack();
@@ -94,6 +97,16 @@ export default function GeneratedTrackListActions({
     showSuccessToast(queuedMessage(added));
   };
 
+  const handleSavePress = () => {
+    const ids = withoutHidden(tracks).map((track) => track.id);
+    if (ids.length === 0) {
+      usePlaybackNotice.getState().raise("ALL_TRACKS_HIDDEN");
+      return;
+    }
+    setSaveTrackIds(ids);
+    setIsSaveOpen(true);
+  };
+
   const hasTracks = tracks.length > 0;
   const actionColor = hasTracks ? white : gray500;
 
@@ -114,7 +127,7 @@ export default function GeneratedTrackListActions({
             <HStack className="items-center gap-x-6">
               {canSave && (
                 <FadeOutScaleDown
-                  onPress={hasTracks ? () => setIsSaveOpen(true) : undefined}
+                  onPress={hasTracks ? handleSavePress : undefined}
                 >
                   <HStack className="items-center gap-x-2">
                     <Save size={16} color={actionColor} />
@@ -180,7 +193,7 @@ export default function GeneratedTrackListActions({
       <SaveGeneratedPlaylistDialog
         isOpen={isSaveOpen}
         onClose={() => setIsSaveOpen(false)}
-        trackIds={tracks.map((track) => track.id)}
+        trackIds={saveTrackIds}
         defaultName={defaultPlaylistName}
         target={saveTarget}
       />

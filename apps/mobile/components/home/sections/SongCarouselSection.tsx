@@ -8,6 +8,7 @@ import {
   useRandomSongs,
   useSongsByGenre,
 } from "@/hooks/backend/useLists";
+import { useWithoutUnrecommended } from "@/hooks/useHiddenTracks";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 
 interface BaseProps {
@@ -22,7 +23,7 @@ function RandomSongs({ title, sectionIndex }: BaseProps) {
     { size: 12, musicFolderIds },
     { enabled },
   );
-  const songs = data?.songs?.song;
+  const songs = useWithoutUnrecommended(data?.songs?.song);
   return (
     <HomeSection
       title={title}

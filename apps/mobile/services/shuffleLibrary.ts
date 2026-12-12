@@ -6,7 +6,7 @@ import { getIsEffectivelyOnline } from "@/services/network";
 import { offlineTrackToChild } from "@/services/offline/collections";
 import type { Child } from "@/services/openSubsonic/types";
 import { playTracks } from "@/services/player";
-import { everyTrackHidden } from "@/stores/hiddenTracks";
+import { everyTrackHidden, withoutUnrecommended } from "@/stores/hiddenTracks";
 import useOffline from "@/stores/offline";
 import usePlaybackNotice from "@/stores/playbackNotice";
 import useQueue, { MAX_QUEUE_TRACKS, type QueueSource } from "@/stores/queue";
@@ -90,11 +90,17 @@ function downloadedLibraryWindow(limit: number): Child[] {
 // where it doesn't, and the downloads when the server can't be reached. The
 // order is random whoever plays it, so a caller that doesn't force the queue's
 // shuffle (Android Auto) still plays a shuffle.
-export async function libraryShuffleWindow({
+export async function libraryShuffleWindow(
+  options: { limit?: number } = {},
+): Promise<Child[]> {
+  return withoutUnrecommended(await drawLibraryWindow(options));
+}
+
+async function drawLibraryWindow({
   limit = MAX_QUEUE_TRACKS,
 }: {
   limit?: number;
-} = {}): Promise<Child[]> {
+}): Promise<Child[]> {
   if (!getIsEffectivelyOnline()) return downloadedLibraryWindow(limit);
   const { musicFolderIds } = currentLibrarySearchContext();
   try {
@@ -126,7 +132,12 @@ const setInFlight = (next: Promise<boolean> | null) => {
 
 async function drawAndPlay(): Promise<boolean> {
   try {
-    const tracks = (await libraryShuffleWindow()).map(childToTrack);
+    const drawn = await drawLibraryWindow({});
+    const tracks = withoutUnrecommended(drawn).map(childToTrack);
+    if (drawn.length > 0 && tracks.length === 0) {
+      usePlaybackNotice.getState().raise("SHUFFLE_LIBRARY_ALL_UNRECOMMENDED");
+      return false;
+    }
     if (
       playTracks(tracks, 0, {
         shuffleFromRandom: true,

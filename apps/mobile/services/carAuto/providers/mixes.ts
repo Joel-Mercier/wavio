@@ -3,6 +3,7 @@ import { getRandomSongs } from "@/services/backend/lists";
 import { generateArtistMix } from "@/services/mixes/artistMix";
 import { generateGenreMix } from "@/services/mixes/genreMix";
 import { libraryShuffleWindow } from "@/services/shuffleLibrary";
+import { withoutUnrecommended } from "@/stores/hiddenTracks";
 import type { QueueSource, QueueTrack } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import { childToTrack } from "@/utils/childToTrack";
@@ -67,7 +68,7 @@ export async function mixTracks(
   if (mix === "random") {
     const rsp = await getRandomSongs({ size: SHUFFLE_SIZE, musicFolderIds });
     return {
-      tracks: (rsp.songs?.song ?? []).map(childToTrack),
+      tracks: withoutUnrecommended(rsp.songs?.song ?? []).map(childToTrack),
       source: { type: "mix", name: t("shuffleAll") },
     };
   }

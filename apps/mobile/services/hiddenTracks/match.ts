@@ -10,6 +10,9 @@ export type HiddenMatchable = {
   artist?: string;
   artistId?: string;
   artists?: { id?: string; name?: string }[] | null;
+  albumId?: string;
+  genre?: string;
+  genres?: { name?: string }[] | null;
 };
 
 export type HiddenIndex = {
@@ -127,4 +130,123 @@ export function filterHiddenFromStart<T extends HiddenMatchable>(
     tracks: visible,
     startIndex: start === -1 ? Math.max(0, visible.length - 1) : start,
   };
+}
+
+export type UnrecommendedIndex = {
+  unrecommendedTracks: Record<string, unknown>;
+  unrecommendedArtists: Record<string, unknown>;
+  unrecommendedAlbums: Record<string, unknown>;
+  unrecommendedGenres: Record<string, unknown>;
+};
+
+export type UnrecommendedReason = "track" | "artist" | "album" | "genre" | null;
+
+// What a generated list was asked for: an artist's own mix keeps that artist,
+// a genre's own mix keeps that genre.
+export type UnrecommendedExceptions = {
+  exceptArtistId?: string;
+  exceptGenre?: string;
+};
+
+export const isUnrecommendedIndexEmpty = (index: UnrecommendedIndex): boolean =>
+  isRecordEmpty(index.unrecommendedTracks) &&
+  isRecordEmpty(index.unrecommendedArtists) &&
+  isRecordEmpty(index.unrecommendedAlbums) &&
+  isRecordEmpty(index.unrecommendedGenres);
+
+// Genres are matched by name on every server: Subsonic has no genre ids, and a
+// song's genre list is the only place every backend names them.
+export const genreKey = (name: string | undefined): string | undefined => {
+  const key = name?.trim().toLowerCase();
+  return key || undefined;
+};
+
+export function trackGenreKeys(track: HiddenMatchable): string[] {
+  const keys = new Set<string>();
+  for (const genre of track.genres ?? []) {
+    const key = genreKey(genre.name);
+    if (key) keys.add(key);
+  }
+  const primary = genreKey(track.genre);
+  if (primary) keys.add(primary);
+  return [...keys];
+}
+
+export function unrecommendedArtistKey(
+  index: UnrecommendedIndex,
+  track: HiddenMatchable,
+  serverType: ServerType | undefined,
+  exceptArtistId?: string,
+): string | null {
+  if (isRecordEmpty(index.unrecommendedArtists)) return null;
+  for (const key of artistMatchKeys(track, serverType)) {
+    if (key !== exceptArtistId && has(index.unrecommendedArtists, key)) {
+      return key;
+    }
+  }
+  return null;
+}
+
+export function unrecommendedGenreKey(
+  index: UnrecommendedIndex,
+  track: HiddenMatchable,
+  exceptGenre?: string,
+): string | null {
+  if (isRecordEmpty(index.unrecommendedGenres)) return null;
+  const excepted = genreKey(exceptGenre);
+  for (const key of trackGenreKeys(track)) {
+    if (key !== excepted && has(index.unrecommendedGenres, key)) return key;
+  }
+  return null;
+}
+
+export function unrecommendedReason(
+  index: UnrecommendedIndex,
+  track: HiddenMatchable,
+  serverType: ServerType | undefined,
+  { exceptArtistId, exceptGenre }: UnrecommendedExceptions = {},
+): UnrecommendedReason {
+  if (!isLibraryTrack(track)) return null;
+  if (has(index.unrecommendedTracks, track.id)) return "track";
+  if (unrecommendedArtistKey(index, track, serverType, exceptArtistId)) {
+    return "artist";
+  }
+  if (has(index.unrecommendedAlbums, track.albumId)) return "album";
+  return unrecommendedGenreKey(index, track, exceptGenre) ? "genre" : null;
+}
+
+export type UnrecommendedCause = {
+  kind: "artist" | "album" | "genre";
+  key: string;
+};
+
+export function unrecommendedCause(
+  index: UnrecommendedIndex,
+  track: HiddenMatchable,
+  serverType: ServerType | undefined,
+): UnrecommendedCause | null {
+  if (!isLibraryTrack(track) || has(index.unrecommendedTracks, track.id)) {
+    return null;
+  }
+  const artist = unrecommendedArtistKey(index, track, serverType);
+  if (artist) return { kind: "artist", key: artist };
+  if (track.albumId && has(index.unrecommendedAlbums, track.albumId)) {
+    return { kind: "album", key: track.albumId };
+  }
+  const genre = unrecommendedGenreKey(index, track);
+  return genre ? { kind: "genre", key: genre } : null;
+}
+
+export function filterUnrecommended<T extends HiddenMatchable>(
+  tracks: T[],
+  index: UnrecommendedIndex,
+  serverType: ServerType | undefined,
+  exceptions: UnrecommendedExceptions = {},
+): T[] {
+  if (isUnrecommendedIndexEmpty(index)) return tracks;
+  const kept = tracks.filter(
+    (track) =>
+      unrecommendedReason(index, track, serverType, exceptions) == null,
+  );
+  return kept.length === tracks.length ? tracks : kept;
 }

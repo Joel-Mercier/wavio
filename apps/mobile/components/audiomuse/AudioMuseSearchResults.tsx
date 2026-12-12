@@ -59,6 +59,7 @@ export default function AudioMuseSearchResults({
       source={source}
       emptyMessage={t(`app.audiomuse.search.${mode}Empty`)}
       indexScope={mode === "sound" ? "clap" : "lyrics"}
+      isSearch
     />
   );
 }

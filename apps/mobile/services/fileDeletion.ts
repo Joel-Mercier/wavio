@@ -156,7 +156,11 @@ export async function deleteTracks(
     collectionId != null,
   );
   const recentPlays = useRecentPlays.getState();
-  for (const albumId of emptied) recentPlays.removeRecentPlay(albumId);
+  const hidden = useHiddenTracks.getState();
+  for (const albumId of emptied) {
+    recentPlays.removeRecentPlay(albumId);
+    if (hidden.unrecommendedAlbums[albumId]) hidden.recommendAlbum(albumId);
+  }
   if (collectionId && complete) recentPlays.removeRecentPlay(collectionId);
   invalidateLibraryQueries();
   if (emptied.length > 0) {
@@ -252,6 +256,7 @@ async function forgetDeletedTracks(ids: string[]): Promise<void> {
   const hidden = useHiddenTracks.getState();
   for (const id of ids) {
     if (hidden.tracks[id]) hidden.unhideTrack(id);
+    if (hidden.unrecommendedTracks[id]) hidden.recommendTrack(id);
   }
   const { downloadedTracks } = useOffline.getState();
   const downloaded = ids.filter((id) => downloadedTracks[id]);

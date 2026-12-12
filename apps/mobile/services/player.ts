@@ -199,8 +199,12 @@ let playbackInitialized = false;
 // fires once per tail (the status listener ticks ~4×/s); `endlessResumeWhenReady`
 // flags that the tail track finished mid-fetch, so the in-flight extension must
 // advance onto the first appended track and start it rather than just append.
+// `endlessSeedExtended` says the fetch for that tail added tracks: if the tail is
+// the tail again, they were removed since (a prune, a hide, a manual removal),
+// so it is worth another fetch rather than stopping as if it came back empty.
 let endlessFetchInFlight = false;
 let endlessPrefetchedSeedId: string | null = null;
+let endlessSeedExtended = false;
 let endlessResumeWhenReady = false;
 
 // A resume seek can't be applied the instant a source is replaced — expo-audio
@@ -1382,6 +1386,21 @@ function atEndlessQueueTail(): boolean {
   );
 }
 
+// Keeps the finished track loaded so the player still shows it. Pausing comes
+// first: the engine keeps playing after a seek on an ended track.
+function stopAtQueueEnd() {
+  try {
+    player.pause();
+    // Go through seekTo (not player.seekTo) so a transcoded stream is
+    // reloaded at offset 0 and its streamStartOffset is cleared; a raw
+    // seek would land at the start of the offset segment, leaving the
+    // position stuck at the last seek point instead of the beginning.
+    seekTo(0);
+  } catch (error) {
+    logSwallowed("stop at queue end", error);
+  }
+}
+
 // Fetch similar tracks for `seed` and append them to the queue. Guarded to a
 // single in-flight fetch. When the tail track finished while a fetch was still
 // running (`endlessResumeWhenReady`), this also advances onto the first appended
@@ -1391,20 +1410,15 @@ function extendEndlessQueue(seed: QueueTrack) {
   if (endlessFetchInFlight) return;
   endlessFetchInFlight = true;
   endlessPrefetchedSeedId = seed.id;
+  endlessSeedExtended = false;
   const parkedId = useQueue.getState().getCurrent()?.id ?? null;
   fetchEndlessExtension(seed)
     .then((tracks) => {
       if (tracks.length === 0) {
-        if (endlessResumeWhenReady) {
-          try {
-            player.seekTo(0);
-          } catch (error) {
-            logSwallowed("rewind after empty endless fetch", error);
-          }
-        }
+        if (endlessResumeWhenReady) stopAtQueueEnd();
         return;
       }
-      useQueue.getState().enqueueEnd(tracks);
+      endlessSeedExtended = useQueue.getState().enqueueEnd(tracks) > 0;
       if (endlessResumeWhenReady) {
         useQueue.getState().next();
         // The queue subscription loads the new track on the id change; only
@@ -1419,13 +1433,7 @@ function extendEndlessQueue(seed: QueueTrack) {
         endpoint: "endlessRadio",
         extra: { seedId: seed.id, source: seed.source },
       });
-      if (endlessResumeWhenReady) {
-        try {
-          player.seekTo(0);
-        } catch (rewindError) {
-          logSwallowed("rewind after failed endless fetch", rewindError);
-        }
-      }
+      if (endlessResumeWhenReady) stopAtQueueEnd();
     })
     .finally(() => {
       endlessFetchInFlight = false;
@@ -1895,7 +1903,7 @@ function handlePlaybackStatus(status: AudioStatus) {
     if (
       seed &&
       !isSpokenWordTrack(seed) &&
-      endlessPrefetchedSeedId !== seed.id &&
+      (endlessPrefetchedSeedId !== seed.id || endlessSeedExtended) &&
       remaining <= ENDLESS_PREFETCH_LEAD_SECONDS &&
       atEndlessQueueTail()
     ) {
@@ -1950,21 +1958,15 @@ function handlePlaybackStatus(status: AudioStatus) {
         useAppBase.getState().endlessPlaybackEnabled &&
         !isSpokenWordTrack(seed);
       const triedThisTail =
-        !!seed && endlessPrefetchedSeedId === seed.id && !endlessFetchInFlight;
+        !!seed &&
+        endlessPrefetchedSeedId === seed.id &&
+        !endlessSeedExtended &&
+        !endlessFetchInFlight;
       if (!endless || !seed || triedThisTail) {
         // Endless off, nothing to seed from, or a prefetch for this tail already
         // came back empty (a hit would have extended the queue, so we'd no
         // longer be at the tail) — genuinely out of content, stop at the end.
-        try {
-          player.pause();
-          // Go through seekTo (not player.seekTo) so a transcoded stream is
-          // reloaded at offset 0 and its streamStartOffset is cleared; a raw
-          // seek would land at the start of the offset segment, leaving the
-          // position stuck at the last seek point instead of the beginning.
-          seekTo(0);
-        } catch (error) {
-          logSwallowed("stop at queue end", error);
-        }
+        stopAtQueueEnd();
         void maybeRequestReview();
         return;
       }

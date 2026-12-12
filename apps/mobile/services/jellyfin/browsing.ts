@@ -417,6 +417,18 @@ export const getSong = async (id: string) => {
   return fakeEnvelope({ song });
 };
 
+// A recursive ParentId becomes TopParentIds server-side, even alongside Ids.
+export const songIdsInMusicFolders = async (
+  ids: string[],
+  musicFolderIds: string[],
+): Promise<string[]> => {
+  const items = await fetchItems({
+    Ids: ids.join(","),
+    ParentId: musicFolderIds[0],
+  });
+  return (items.Items ?? []).map((item) => item.Id);
+};
+
 // One call hydrates the whole set. /Items?Ids= answers in its own order, so
 // re-key by id to give the caller its ranking back; ids Jellyfin no longer knows
 // simply drop out.

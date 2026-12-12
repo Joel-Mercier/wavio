@@ -150,3 +150,18 @@ export const getArtistSongs = async (
     nextCursor: song.length > 0 ? cursor + song.length : undefined,
   };
 };
+
+export const songIdsInLibraries = async (
+  ids: string[],
+  musicFolderIds: string[],
+): Promise<string[]> => {
+  const rsp = await navidromeApiInstance.get<NavidromeSong[]>("/song", {
+    params: {
+      id: ids,
+      library_id: musicFolderIds,
+      _start: 0,
+      _end: ids.length,
+    },
+  });
+  return asList<NavidromeSong>(rsp.data).map((song) => song.id);
+};

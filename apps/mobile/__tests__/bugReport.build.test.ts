@@ -241,6 +241,10 @@ jest.mock("@/stores/hiddenTracks", () => ({
     tracks: { t1: {}, t2: {} },
     artists: { a1: {} },
     allowed: {},
+    unrecommendedTracks: { t3: {} },
+    unrecommendedArtists: {},
+    unrecommendedAlbums: { al1: {}, al2: {} },
+    unrecommendedGenres: { christmas: {} },
   }),
 }));
 jest.mock("@/stores/carAuto", () => ({
@@ -307,6 +311,9 @@ describe("buildBugReport", () => {
     expect(report).toContain("listenbrainz send only on wifi: false");
     expect(report).toContain("hidden songs: 2");
     expect(report).toContain("blocked artists: 1");
+    expect(report).toContain("not recommended songs: 1");
+    expect(report).toContain("not recommended albums: 2");
+    expect(report).toContain("not recommended genres: 1");
     expect(report).toContain("collection tap: open");
     expect(report).toContain("player buttons: favorite");
     expect(report).toContain("item actions: radio");

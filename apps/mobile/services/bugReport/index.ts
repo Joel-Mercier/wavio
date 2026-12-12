@@ -269,6 +269,19 @@ function settingsSection(): ReportSection {
       ["hidden songs", Object.keys(hidden.tracks).length],
       ["blocked artists", Object.keys(hidden.artists).length],
       ["allowed despite artist block", Object.keys(hidden.allowed).length],
+      ["not recommended songs", Object.keys(hidden.unrecommendedTracks).length],
+      [
+        "not recommended artists",
+        Object.keys(hidden.unrecommendedArtists).length,
+      ],
+      [
+        "not recommended albums",
+        Object.keys(hidden.unrecommendedAlbums).length,
+      ],
+      [
+        "not recommended genres",
+        Object.keys(hidden.unrecommendedGenres).length,
+      ],
     ],
   };
 }

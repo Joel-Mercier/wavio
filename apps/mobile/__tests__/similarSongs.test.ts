@@ -11,7 +11,20 @@ jest.mock("@/stores/serverExtensions", () => ({
   },
 }));
 
+jest.mock("@/services/selectedLibraries", () => ({
+  selectedMusicFolderIds: () => mockSelection,
+  songsInSelectedLibraries: async (songs: { id: string }[]) => {
+    if (mockCheckFails) throw new Error("library check failed");
+    return mockSelection
+      ? songs.filter((song) => mockInSelection.has(song.id))
+      : songs;
+  },
+}));
+
 let mockHasSonicSimilarity = false;
+let mockSelection: string[] | undefined;
+let mockInSelection = new Set<string>();
+let mockCheckFails = false;
 
 import {
   getSimilarSongs2,
@@ -31,6 +44,9 @@ beforeEach(() => {
   mockSubsonic.mockReset();
   mockLastFm.mockReset();
   mockHasSonicSimilarity = false;
+  mockSelection = undefined;
+  mockInSelection = new Set();
+  mockCheckFails = false;
   mockSonic.mockResolvedValue({});
   mockSubsonic.mockResolvedValue({});
   mockLastFm.mockResolvedValue([]);
@@ -106,5 +122,71 @@ describe("fetchSimilarSongs", () => {
     await fetchSimilarSongs("track-1", 20);
 
     expect(mockLastFm).toHaveBeenCalledWith(undefined, { count: 20 });
+  });
+
+  it("asks for the requested count when no library is selected", async () => {
+    await fetchSimilarSongs("track-1", 20, seed);
+
+    expect(mockSubsonic).toHaveBeenCalledWith("track-1", { count: 20 });
+  });
+
+  describe("with a library selection", () => {
+    beforeEach(() => {
+      mockSelection = ["lib-music"];
+    });
+
+    it("over-asks, keeps the selected library's songs and trims to count", async () => {
+      mockInSelection = new Set(["a", "c", "d"]);
+      mockSubsonic.mockResolvedValue({
+        similarSongs2: {
+          song: [{ id: "a" }, { id: "xmas" }, { id: "c" }, { id: "d" }],
+        },
+      });
+
+      expect(await fetchSimilarSongs("track-1", 2, seed)).toEqual([
+        { id: "a" },
+        { id: "c" },
+      ]);
+      expect(mockSubsonic).toHaveBeenCalledWith("track-1", { count: 4 });
+    });
+
+    it("falls through when sonicSimilarity only names other libraries", async () => {
+      mockHasSonicSimilarity = true;
+      mockInSelection = new Set(["sub-1"]);
+      mockSonic.mockResolvedValue({
+        sonicSimilarTracks: { sonicMatch: [{ entry: { id: "xmas" } }] },
+      });
+      mockSubsonic.mockResolvedValue({
+        similarSongs2: { song: [{ id: "sub-1" }] },
+      });
+
+      expect(await fetchSimilarSongs("track-1", 20, seed)).toEqual([
+        { id: "sub-1" },
+      ]);
+    });
+
+    it("throws when the library check fails, so it is never cached as empty", async () => {
+      mockCheckFails = true;
+      mockSubsonic.mockResolvedValue({
+        similarSongs2: { song: [{ id: "a" }] },
+      });
+      mockLastFm.mockResolvedValue([{ id: "lfm-1" }]);
+
+      await expect(fetchSimilarSongs("track-1", 20, seed)).rejects.toThrow(
+        "library check failed",
+      );
+    });
+
+    it("falls through to Last.fm, which is scoped by its own search", async () => {
+      mockSubsonic.mockResolvedValue({
+        similarSongs2: { song: [{ id: "xmas" }] },
+      });
+      mockLastFm.mockResolvedValue([{ id: "lfm-1" }]);
+
+      expect(await fetchSimilarSongs("track-1", 20, seed)).toEqual([
+        { id: "lfm-1" },
+      ]);
+      expect(mockLastFm).toHaveBeenCalledWith(seed, { count: 20 });
+    });
   });
 });

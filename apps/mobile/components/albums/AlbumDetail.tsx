@@ -24,6 +24,8 @@ import ListStart from "lucide-react-native/icons/list-start";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import Share2 from "lucide-react-native/icons/share-2";
 import Star from "lucide-react-native/icons/star";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import User from "lucide-react-native/icons/user";
 import X from "lucide-react-native/icons/x";
 import React, {
@@ -98,6 +100,8 @@ import {
 import { useIsPlaying } from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useFileDeletionAvailable } from "@/hooks/useFileDeletion";
+import { useIsAlbumUnrecommended } from "@/hooks/useHiddenTracks";
+import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useRefreshRecentPlay } from "@/hooks/useRefreshRecentPlay";
@@ -105,6 +109,11 @@ import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
+import {
+  recommendAlbum,
+  restoreToQueue,
+  unrecommendAlbum,
+} from "@/services/hiddenTracks";
 import { isNotFoundError } from "@/services/notFound";
 import { playTracks, togglePlayPause } from "@/services/player";
 import useApp from "@/stores/app";
@@ -155,6 +164,8 @@ export default function AlbumDetail() {
   const canTranscodeShares = useCanTranscodeShares();
   const doSetRating = useSetRating();
   const capabilities = useCapabilities();
+  const isAlbumUnrecommended = useIsAlbumUnrecommended(id);
+  const showHiddenToast = useHiddenTracksToast();
   const fileDeletionAvailable = useFileDeletionAvailable();
   const [showDeleteFilesDialog, setShowDeleteFilesDialog] = useState(false);
   const isOnline = useIsOnline();
@@ -445,6 +456,34 @@ export default function AlbumDetail() {
       return;
     }
     createShareLink();
+  };
+
+  const handleUnrecommendAlbumPress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    const name = data?.album?.name || t("app.shared.unknownAlbum");
+    const removed = unrecommendAlbum({
+      id,
+      name: data?.album?.name,
+      artist: data?.album?.artist,
+      coverArt: data?.album?.coverArt,
+    });
+    showHiddenToast(
+      t("app.hiddenTracks.albumUnrecommendedMessage", { name }),
+      () => {
+        recommendAlbum(id);
+        restoreToQueue(removed);
+      },
+    );
+  };
+
+  const handleRecommendAlbumPress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    recommendAlbum(id);
+    showHiddenToast(
+      t("app.hiddenTracks.albumRecommendedMessage", {
+        name: data?.album?.name || t("app.shared.unknownAlbum"),
+      }),
+    );
   };
 
   const handleAddToPlaylistPress = () => {
@@ -1381,6 +1420,31 @@ export default function AlbumDetail() {
                   </Text>
                 </HStack>
               </FadeOutScaleDown>
+              {isAlbumUnrecommended ? (
+                <FadeOutScaleDown
+                  testID="album-recommend-button"
+                  onPress={handleRecommendAlbumPress}
+                >
+                  <HStack className="items-center">
+                    <ThumbsUp size={24} color={gray200} />
+                    <Text className="ml-4 text-lg text-gray-200">
+                      {t("app.hiddenTracks.recommendAlbum")}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              ) : (
+                <FadeOutScaleDown
+                  testID="album-unrecommend-button"
+                  onPress={handleUnrecommendAlbumPress}
+                >
+                  <HStack className="items-center">
+                    <ThumbsDown size={24} color={gray200} />
+                    <Text className="ml-4 text-lg text-gray-200">
+                      {t("app.hiddenTracks.unrecommendAlbum")}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              )}
               {capabilities.setRating && (
                 <FadeOutScaleDown onPress={handleRatingPress}>
                   <HStack className="items-center justify-between">

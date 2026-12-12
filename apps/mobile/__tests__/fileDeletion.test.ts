@@ -103,7 +103,11 @@ jest.mock("@/stores/offline", () => ({
 
 const mockHidden = {
   tracks: {} as Record<string, unknown>,
+  unrecommendedTracks: {} as Record<string, unknown>,
+  unrecommendedAlbums: {} as Record<string, unknown>,
   unhideTrack: jest.fn(),
+  recommendTrack: jest.fn(),
+  recommendAlbum: jest.fn(),
 };
 jest.mock("@/stores/hiddenTracks", () => ({
   __esModule: true,
@@ -143,6 +147,8 @@ beforeEach(() => {
   mockQueueState.queue = [];
   mockQueueState.currentIndex = null;
   mockHidden.tracks = {};
+  mockHidden.unrecommendedTracks = {};
+  mockHidden.unrecommendedAlbums = {};
 });
 
 describe("deleteTracks", () => {
@@ -348,9 +354,11 @@ describe("deleteTracks", () => {
   it("drops the downloads and hidden entries of what was deleted", async () => {
     mockOfflineState.downloadedTracks = { a: {} };
     mockHidden.tracks = { b: {} };
+    mockHidden.unrecommendedTracks = { a: {} };
     await deleteTracks(tracks("a", "b"));
     expect(mockOffline.removeDownloadedTracks).toHaveBeenCalledWith(["a"]);
     expect(mockHidden.unhideTrack).toHaveBeenCalledWith("b");
+    expect(mockHidden.recommendTrack).toHaveBeenCalledWith("a");
   });
 
   it("forgets an album only once all of it is deleted", async () => {
@@ -367,6 +375,15 @@ describe("deleteTracks", () => {
     });
     expect(mockRemoveRecentPlay).toHaveBeenCalledWith("album-1");
     expect(mockOffline.removeCollection).toHaveBeenCalledWith("album-1", []);
+  });
+
+  it("drops a not-recommended mark from an album it emptied", async () => {
+    mockHidden.unrecommendedAlbums = { "album-1": {}, "album-2": {} };
+    await deleteTracks(ofAlbum("album-1", "a", "b"), {
+      collectionId: "album-1",
+    });
+    expect(mockHidden.recommendAlbum).toHaveBeenCalledWith("album-1");
+    expect(mockHidden.recommendAlbum).not.toHaveBeenCalledWith("album-2");
   });
 
   it("forgets every album an artist delete emptied", async () => {

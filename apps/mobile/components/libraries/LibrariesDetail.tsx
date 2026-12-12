@@ -1,7 +1,7 @@
 import { LegendList } from "@legendapp/list/react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import EmptyDisplay from "@/components/EmptyDisplay";
@@ -41,8 +41,9 @@ export default function LibrariesDetail() {
   // the server — offline it would just blank the library, so keep the current
   // selection until the server is reachable again.
   const isOnline = useIsOnline();
-  // Multi-select ticks are applied once, when the screen goes away, so a few
-  // taps cost one refetch.
+  // Multi-select ticks are applied once, when the screen loses focus, so a few
+  // taps cost one refetch. Blur, not unmount: switching tabs keeps the screen
+  // mounted in its stack, and the ticks would otherwise never apply.
   const [draft, setDraft] = useState<{ ids: MusicFolderSelection } | null>(
     null,
   );
@@ -52,11 +53,14 @@ export default function LibrariesDetail() {
   useEffect(() => {
     pending.current = changed;
   }, [changed]);
-  useEffect(
-    () => () => {
-      if (pending.current) apply(pending.current.ids);
-    },
-    [apply],
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (pending.current) apply(pending.current.ids);
+        setDraft(null);
+      },
+      [apply],
+    ),
   );
   const shown = draft ? draft.ids : selection;
   const allIds = folders.map((f) => String(f.id));

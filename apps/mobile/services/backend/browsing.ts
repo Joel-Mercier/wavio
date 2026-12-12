@@ -76,6 +76,16 @@ export const getArtistsByIds = dispatch(
   L.getArtistsByIds,
 );
 export const songsExist = dispatch(S.songsExist, J.songsExist, L.songsExist);
+const subsonicSongIdsInMusicFolders = async (
+  ids: string[],
+  musicFolderIds: string[],
+): Promise<string[] | null> =>
+  isNavidromeNative() ? NS.songIdsInLibraries(ids, musicFolderIds) : null;
+export const songIdsInMusicFolders = dispatch(
+  subsonicSongIdsInMusicFolders,
+  J.songIdsInMusicFolders,
+  async () => null,
+);
 export const getTopSongs = dispatch(
   S.getTopSongs,
   J.getTopSongs,

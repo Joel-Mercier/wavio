@@ -29,12 +29,16 @@ import type {
   ArtistsID3,
   Child,
 } from "@/services/openSubsonic/types";
+import { songsInSelectedLibraries } from "@/services/selectedLibraries";
 import { fetchTopSongs } from "@/services/topSongs";
 import {
   selectSimilarArtistsAvailable,
   useAudioMuseBase,
 } from "@/stores/audioMuse";
-import { withoutHidden } from "@/stores/hiddenTracks";
+import useHiddenTracks, {
+  withoutHidden,
+  withoutUnrecommended,
+} from "@/stores/hiddenTracks";
 import { isArtistInLibrary } from "@/utils/artistPresence";
 import { mapWithConcurrency } from "@/utils/mapWithConcurrency";
 import { AbortedError } from "@/utils/rateLimitedQueue";
@@ -279,6 +283,25 @@ async function genreFallbackPool(
   return pools.flat();
 }
 
+const mixable = (tracks: Child[], seedId: string) =>
+  withoutUnrecommended(withoutHidden(tracks), { exceptArtistId: seedId });
+
+async function playablePools(
+  pools: Child[][],
+  seedId: string,
+  musicFolderIds: string[] | undefined,
+  signal?: AbortSignal,
+): Promise<Child[][]> {
+  const kept = pools.map((pool) => mixable(pool, seedId));
+  const inSelection = new Set(
+    (
+      await songsInSelectedLibraries(kept.flat(), musicFolderIds, { signal })
+    ).map((track) => track.id),
+  );
+  throwIfAborted(signal);
+  return kept.map((pool) => pool.filter((track) => inSelection.has(track.id)));
+}
+
 // Tracks by artists the similar tiers didn't name, within the default cap.
 function fallbackCapacity(
   pool: readonly Child[],
@@ -311,17 +334,28 @@ export async function generateArtistMix(
     signal,
   }: { musicFolderIds?: string[]; rand: () => number; signal?: AbortSignal },
 ): Promise<GeneratedMix> {
-  const [similar, seedPool] = await Promise.all([
+  const [resolved, rawSeedPool] = await Promise.all([
     resolveMixArtists(seed, { musicFolderIds, signal }),
-    artistPool(seed, 2, rand, signal).then(withoutHidden),
+    artistPool(seed, 2, rand, signal),
   ]);
-
-  // Hidden tracks are dropped from each pool before any capacity is counted, so
-  // the genre top-up below fills in for them instead of the mix coming out short.
-  const similarPools = await mapWithConcurrency(
+  const { unrecommendedArtists } = useHiddenTracks.getState();
+  const similar = resolved.filter(
+    (artist) => !(artist.id in unrecommendedArtists),
+  );
+  const rawSimilarPools = await mapWithConcurrency(
     similar,
     POOL_CONCURRENCY,
-    (artist) => artistPool(artist, 1, rand, signal).then(withoutHidden),
+    (artist) => artistPool(artist, 1, rand, signal),
+  );
+
+  // Hidden tracks and other libraries' tracks are dropped from each pool before
+  // any capacity is counted, so the genre top-up below fills in for them
+  // instead of the mix coming out short.
+  const [seedPool, ...similarPools] = await playablePools(
+    [rawSeedPool, ...rawSimilarPools],
+    seed.id,
+    musicFolderIds,
+    signal,
   );
   const candidates = [...seedPool, ...similarPools.flat()];
 
@@ -335,7 +369,14 @@ export async function generateArtistMix(
   );
   const fallback =
     similarCapacity < MIX_TARGET / 2
-      ? withoutHidden(await genreFallbackPool(seedPool, musicFolderIds, signal))
+      ? mixable(
+          await genreFallbackPool(
+            seedPool.length > 0 ? seedPool : rawSeedPool,
+            musicFolderIds,
+            signal,
+          ),
+          seed.id,
+        )
       : [];
   candidates.push(...fallback);
 

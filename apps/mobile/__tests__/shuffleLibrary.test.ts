@@ -23,8 +23,11 @@ jest.mock("@/services/offline/collections", () => ({
 jest.mock("@/services/player", () => ({
   playTracks: (...args: unknown[]) => mockPlayTracks(...args),
 }));
+let mockUnrecommended = new Set<string>();
 jest.mock("@/stores/hiddenTracks", () => ({
   everyTrackHidden: () => false,
+  withoutUnrecommended: <T extends { id: string }>(tracks: T[]) =>
+    tracks.filter((track) => !mockUnrecommended.has(track.id)),
 }));
 jest.mock("@/stores/offline", () => ({
   __esModule: true,
@@ -67,6 +70,7 @@ beforeEach(() => {
   mockOnline = true;
   mockDownloaded = {};
   mockHydrationListeners = [];
+  mockUnrecommended = new Set();
 });
 
 describe("libraryShuffleWindow", () => {
@@ -85,6 +89,15 @@ describe("libraryShuffleWindow", () => {
       musicFolderIds: ["f1"],
     });
     expect(mockGetSongs).not.toHaveBeenCalled();
+  });
+
+  it("leaves out what the listener asked not to have recommended", async () => {
+    mockUnrecommended = new Set(["a1"]);
+    mockGetRandomSongs.mockResolvedValue(page(songs("a", 3)));
+
+    const window = await libraryShuffleWindow();
+
+    expect(window.map((s) => s.id)).toEqual(["a0", "a2"]);
   });
 
   it("stops drawing once a draw brings nothing new", async () => {
@@ -175,6 +188,16 @@ describe("shuffleLibrary", () => {
       },
     );
     expect(mockRaise).not.toHaveBeenCalled();
+  });
+
+  it("says when everything it drew is not recommended", async () => {
+    mockUnrecommended = new Set(["a0", "a1"]);
+    mockGetRandomSongs.mockResolvedValueOnce(page(songs("a", 2)));
+    mockGetRandomSongs.mockResolvedValue(page([]));
+
+    await expect(shuffleLibrary()).resolves.toBe(false);
+    expect(mockPlayTracks).not.toHaveBeenCalled();
+    expect(mockRaise).toHaveBeenCalledWith("SHUFFLE_LIBRARY_ALL_UNRECOMMENDED");
   });
 
   it("joins a draw already in flight instead of starting another", async () => {

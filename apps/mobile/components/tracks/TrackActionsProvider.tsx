@@ -28,6 +28,8 @@ import Radar from "lucide-react-native/icons/radar";
 import Share2 from "lucide-react-native/icons/share-2";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import Star from "lucide-react-native/icons/star";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import User from "lucide-react-native/icons/user";
 import UserCheck from "lucide-react-native/icons/user-check";
 import Waypoints from "lucide-react-native/icons/waypoints";
@@ -95,7 +97,12 @@ import {
 } from "@/hooks/offline";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useFileDeletionAvailable } from "@/hooks/useFileDeletion";
-import { useBlockedArtist, useHiddenReason } from "@/hooks/useHiddenTracks";
+import {
+  useBlockedArtist,
+  useHiddenReason,
+  useUnrecommendedCause,
+  useUnrecommendedReason,
+} from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
@@ -105,8 +112,11 @@ import {
   allowArtist,
   allowTrack,
   hideTrack,
+  recommendCause,
+  recommendTrack,
   restoreToQueue,
   unhideTrack,
+  unrecommendTrack,
 } from "@/services/hiddenTracks";
 import { isPermanentWriteRefusal } from "@/services/notFound";
 import { offlineDownloadService } from "@/services/offline";
@@ -124,6 +134,10 @@ import { ARTWORK_THUMB_SIZE, artworkUrl } from "@/utils/artwork";
 import { childToTrack } from "@/utils/childToTrack";
 import { logError } from "@/utils/log";
 import { TOAST_DURATION } from "@/utils/toastDuration";
+import {
+  recommendCauseLabel,
+  recommendedCauseMessage,
+} from "@/utils/unrecommendedCauseText";
 
 export interface TrackActionsContextValue {
   index?: number;
@@ -226,6 +240,8 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const hiddenReason = useHiddenReason(track);
   const blockedArtist = useBlockedArtist(track);
   const isTrackHidden = hiddenReason != null;
+  const unrecommendedReason = useUnrecommendedReason(track);
+  const unrecommendedCause = useUnrecommendedCause(track);
   const isUpcomingInQueue = useQueue((state) =>
     track
       ? removableQueueIndices(
@@ -552,6 +568,38 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
         name: blockedArtist.name || t("app.shared.unknownArtist"),
       }),
     );
+  };
+
+  const handleUnrecommendPress = () => {
+    if (!track) return;
+    bottomSheetModalRef.current?.dismiss();
+    const unrecommended = track;
+    const removed = unrecommendTrack(unrecommended);
+    showHiddenToast(
+      t("app.hiddenTracks.trackUnrecommendedMessage", {
+        title: unrecommended.title,
+      }),
+      () => {
+        recommendTrack(unrecommended.id);
+        restoreToQueue(removed);
+      },
+    );
+  };
+
+  const handleRecommendPress = () => {
+    if (!track) return;
+    bottomSheetModalRef.current?.dismiss();
+    recommendTrack(track.id);
+    showHiddenToast(
+      t("app.hiddenTracks.trackRecommendedMessage", { title: track.title }),
+    );
+  };
+
+  const handleRecommendCausePress = () => {
+    if (!unrecommendedCause) return;
+    bottomSheetModalRef.current?.dismiss();
+    recommendCause(unrecommendedCause);
+    showHiddenToast(recommendedCauseMessage(t, unrecommendedCause));
   };
 
   const createShareLink = (options?: ShareLinkOptions) => {
@@ -1270,6 +1318,48 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
                           name:
                             blockedArtist.name || t("app.shared.unknownArtist"),
                         })}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                )}
+                {hiddenReason === null && unrecommendedReason === null && (
+                  <FadeOutScaleDown
+                    testID="track-unrecommend-button"
+                    onPress={handleUnrecommendPress}
+                  >
+                    <HStack className="items-center">
+                      <ThumbsDown size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.hiddenTracks.unrecommendTrack")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                )}
+                {hiddenReason === null && unrecommendedReason === "track" && (
+                  <FadeOutScaleDown
+                    testID="track-recommend-button"
+                    onPress={handleRecommendPress}
+                  >
+                    <HStack className="items-center">
+                      <ThumbsUp size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.hiddenTracks.recommendTrack")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                )}
+                {hiddenReason === null && unrecommendedCause && (
+                  <FadeOutScaleDown
+                    testID={`track-recommend-${unrecommendedCause.kind}-button`}
+                    onPress={handleRecommendCausePress}
+                  >
+                    <HStack className="items-center">
+                      <ThumbsUp size={24} color={gray200} />
+                      <Text
+                        className="ml-4 text-lg text-gray-200 flex-1"
+                        numberOfLines={1}
+                      >
+                        {recommendCauseLabel(t, unrecommendedCause)}
                       </Text>
                     </HStack>
                   </FadeOutScaleDown>

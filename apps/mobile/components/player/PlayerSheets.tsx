@@ -25,6 +25,8 @@ import RadioIcon from "lucide-react-native/icons/radio";
 import Share2 from "lucide-react-native/icons/share-2";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import TextSearch from "lucide-react-native/icons/text-search";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import Type from "lucide-react-native/icons/type";
 import User from "lucide-react-native/icons/user";
 import Waypoints from "lucide-react-native/icons/waypoints";
@@ -64,6 +66,10 @@ import {
 } from "@/hooks/offline";
 import { usePlaybackProgress } from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import {
+  useUnrecommendedCause,
+  useUnrecommendedReason,
+} from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useTrackArtwork } from "@/hooks/useTrackArtwork";
@@ -72,8 +78,11 @@ import { isTlsTrustFailure } from "@/services/errorReporting";
 import { useEnabledFeatures } from "@/services/features";
 import {
   hideTrack,
+  recommendCause,
+  recommendTrack,
   restoreToQueue,
   unhideTrack,
+  unrecommendTrack,
 } from "@/services/hiddenTracks";
 import { getCurrentTime } from "@/services/player";
 import { saveTrackToDevice } from "@/services/saveTrackToDevice";
@@ -91,6 +100,10 @@ import { logError } from "@/utils/log";
 import type { LyricLayers } from "@/utils/lyrics";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 import { isLibraryTrack } from "@/utils/trackSource";
+import {
+  recommendCauseLabel,
+  recommendedCauseMessage,
+} from "@/utils/unrecommendedCauseText";
 
 // Live label for the "set bookmark at" action. Isolated in its own component so
 // only this row re-renders on the ~4 Hz progress tick (it's only mounted while
@@ -155,6 +168,8 @@ export default function PlayerSheets({
   const queryClient = useQueryClient();
   const toast = useToast();
   const showHiddenToast = useHiddenTracksToast();
+  const unrecommendedReason = useUnrecommendedReason(playingTrack);
+  const unrecommendedCause = useUnrecommendedCause(playingTrack);
   const [shareUrl, setShareUrl] = useState("");
   const [showInfoModal, setShowInfoModal] = useState(false);
   const ownLyricsPickerSheetRef = useRef<BottomSheetModal>(null);
@@ -367,6 +382,38 @@ export default function PlayerSheets({
         unhideTrack(hidden.id);
         restoreToQueue(removed);
       },
+    );
+  };
+
+  const handleUnrecommendPress = () => {
+    if (!playingTrack) return;
+    actionsSheetRef.current?.dismiss();
+    const unrecommended = playingTrack;
+    const removed = unrecommendTrack(unrecommended);
+    showHiddenToast(
+      t("app.hiddenTracks.trackUnrecommendedMessage", {
+        title: unrecommended.title ?? "",
+      }),
+      () => {
+        recommendTrack(unrecommended.id);
+        restoreToQueue(removed);
+      },
+    );
+  };
+
+  const handleRecommendPress = () => {
+    if (!playingTrack) return;
+    actionsSheetRef.current?.dismiss();
+    if (unrecommendedCause) {
+      recommendCause(unrecommendedCause);
+      showHiddenToast(recommendedCauseMessage(t, unrecommendedCause));
+      return;
+    }
+    recommendTrack(playingTrack.id);
+    showHiddenToast(
+      t("app.hiddenTracks.trackRecommendedMessage", {
+        title: playingTrack.title ?? "",
+      }),
     );
   };
 
@@ -772,6 +819,37 @@ export default function PlayerSheets({
                     </HStack>
                   </FadeOutScaleDown>
                 )}
+                {isLibraryTrack(playingTrack) &&
+                  (unrecommendedReason === null ? (
+                    <FadeOutScaleDown
+                      testID="player-unrecommend-button"
+                      onPress={handleUnrecommendPress}
+                    >
+                      <HStack className="items-center">
+                        <ThumbsDown size={24} color={gray200} />
+                        <Text className="ml-4 text-lg text-gray-200">
+                          {t("app.hiddenTracks.unrecommendTrack")}
+                        </Text>
+                      </HStack>
+                    </FadeOutScaleDown>
+                  ) : (
+                    <FadeOutScaleDown
+                      testID="player-recommend-button"
+                      onPress={handleRecommendPress}
+                    >
+                      <HStack className="items-center">
+                        <ThumbsUp size={24} color={gray200} />
+                        <Text
+                          className="ml-4 text-lg text-gray-200 flex-1"
+                          numberOfLines={1}
+                        >
+                          {unrecommendedCause
+                            ? recommendCauseLabel(t, unrecommendedCause)
+                            : t("app.hiddenTracks.recommendTrack")}
+                        </Text>
+                      </HStack>
+                    </FadeOutScaleDown>
+                  ))}
                 <FadeOutScaleDown onPress={handleSetBookmarkPress}>
                   <HStack className="items-center">
                     <BookmarkPlus size={24} color={gray200} />

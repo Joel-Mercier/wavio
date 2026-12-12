@@ -21,6 +21,8 @@ const NOTICE_KEY: Record<PlaybackNoticeCode, string> = {
   ALL_TRACKS_HIDDEN: "app.player.notices.allTracksHidden",
   TRACK_HIDDEN: "app.player.notices.trackHidden",
   SHUFFLE_LIBRARY_FAILED: "app.player.notices.shuffleLibraryFailed",
+  SHUFFLE_LIBRARY_ALL_UNRECOMMENDED:
+    "app.player.notices.shuffleLibraryAllUnrecommended",
 };
 
 const INFO_NOTICES = new Set<PlaybackNoticeCode>(["REMOTE_RELAY_FALLBACK"]);
