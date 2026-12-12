@@ -61,7 +61,8 @@ export function isPermanentWaveformError(error: unknown): boolean {
  * one path that already works, and both platforms' native code stay identical.
  *
  * Runs on a module-owned background thread and never touches the audio session,
- * so it can't disturb playback. Decoding is capped by a 30 s wall-clock deadline.
+ * so it can't disturb playback. Decoding is capped by a wall-clock deadline: on Android it scales
+ * with the track's length (at least 30 s); on iOS it is a fixed 30 s.
  *
  * @param uri A `file://` URI, a bare absolute path, or (Android) a `content://`
  *   URI from the local library's SAF tree.

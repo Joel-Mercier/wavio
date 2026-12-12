@@ -15,7 +15,15 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 private const val DEQUEUE_TIMEOUT_US = 5_000L
-private const val HARD_DEADLINE_MS = 30_000L
+
+// The slowest decode still worth finishing, as a multiple of realtime. The
+// deadline allows 1.5x the time a decode at this speed would take, so a decode
+// slowed by CPU contention still finishes.
+private const val MIN_SPEEDUP = 4L
+
+// Floor for the deadline, and the whole deadline when the container declares no
+// duration and the caller gave no limit.
+private const val MIN_DEADLINE_MS = 30_000L
 
 class PeakResult(val peaks: IntArray, val durationMs: Long)
 
@@ -144,11 +152,11 @@ object PeakExtractor {
       val info = MediaCodec.BufferInfo()
       var sawInputEOS = false
       var sawOutputEOS = false
-      val deadline = SystemClock.elapsedRealtime() + HARD_DEADLINE_MS
+      val deadline = SystemClock.elapsedRealtime() + deadlineMs(declaredDurationUs, maxDurationMs)
 
       while (!sawOutputEOS) {
         if (SystemClock.elapsedRealtime() > deadline) {
-          throw WaveformTimeoutException("decode exceeded ${HARD_DEADLINE_MS}ms")
+          throw WaveformTimeoutException("decode exceeded its deadline")
         }
 
         if (!sawInputEOS) {
@@ -210,6 +218,12 @@ object PeakExtractor {
       if (outputRate > 0) accumulator.frames() * 1000L / outputRate
       else declaredDurationUs / 1000L
     return PeakResult(accumulator.toPeaks(buckets), durationMs)
+  }
+
+  /** Scales with the track: a fixed 30 s fails every track past ~10 min. */
+  private fun deadlineMs(declaredDurationUs: Long, maxDurationMs: Long): Long {
+    val durationMs = if (declaredDurationUs > 0L) declaredDurationUs / 1_000L else maxDurationMs
+    return maxOf(MIN_DEADLINE_MS, durationMs * 3 / (2 * MIN_SPEEDUP))
   }
 
   private fun accumulate(
