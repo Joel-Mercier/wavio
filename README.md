@@ -153,7 +153,7 @@ A single `bun install` at the repo root installs both. Most scripts are exposed 
 
 You do **not** need an NDK or CMake: the only C++ in the repo (TagLib in `apps/mobile/modules/audio-tagger`, FFmpeg's ALAC decoder in `apps/mobile/modules/alac-decoder`) ships as prebuilt `.so` files committed under `jniLibs/`, and Gradle only packages them.
 
-You also do **not** need a Sentry account to develop the app — Sentry is disabled in `__DEV__` and only matters for release builds. An Expo account is optional too: it's needed for EAS builds and for the `bun run mobile:start`/`android`/`ios`/`web` scripts, but not for the `bunx expo …` workflow below. See [Using your own Expo account](#using-your-own-expo-account).
+You also do **not** need a Sentry account to develop the app — Sentry is disabled in `__DEV__`, and a release build from source doesn't report either unless it was built with a `SENTRY_AUTH_TOKEN` (so the events can be symbolicated). To opt in, set your own `EXPO_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN` at build time; without a DSN override, events go to the official project. An Expo account is optional too: it's needed for EAS builds and for the `bun run mobile:start`/`android`/`ios`/`web` scripts, but not for the `bunx expo …` workflow below. See [Using your own Expo account](#using-your-own-expo-account).
 
 ### Getting started
 
@@ -216,7 +216,7 @@ Optional. Do this if you want the `mobile:start` / `mobile:android` / `mobile:io
 | `EXPO_PUBLIC_OPENSUBSONIC_API_VERSION`                                       | Sent as `v=` on **every** Subsonic/Navidrome request | Requests go out with `v=`, and servers reject them with error 10 _"Required parameter is missing"_ — login fails against any OpenSubsonic server |
 | `EXPO_PUBLIC_CLIENT_NAME`                                                    | Sent as `c=` on **every** Subsonic/Navidrome request | Same as above                                                                                                                                    |
 | `EXPO_PUBLIC_TADDY_PODCASTS_API_USER_ID` / `_KEY` / `_LANGUAGE` / `_COUNTRY` | Seeds the Taddy podcast config                       | Podcasts simply need to be configured by hand in Settings; nothing else breaks                                                                   |
-| `SENTRY_AUTH_TOKEN`                                                          | Sourcemap upload during **release** builds only      | Nothing — Sentry is disabled in `__DEV__`                                                                                                        |
+| `SENTRY_AUTH_TOKEN`                                                          | Sourcemap upload during **release** builds only      | Nothing — Sentry only reports from builds that have it (and never in `__DEV__`)                                                                  |
 
 The values in `.env.example` are the correct defaults for the first two, so copying the file verbatim is enough to get a working app. Every `EXPO_PUBLIC_*` value is inlined into the JS bundle at build time, so none of them are secret in a shipped build.
 

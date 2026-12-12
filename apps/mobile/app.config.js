@@ -37,8 +37,19 @@ const withFirebaseConfig = (config) =>
         },
       };
 
+// Only a boolean reaches the app, never the token itself: Sentry reports from a
+// build only when SENTRY_AUTH_TOKEN was present at build time, i.e. when the
+// build also uploads source maps (see utils/sentryConfig.ts).
+const withSentryEnabled = (config) => ({
+  ...config,
+  extra: {
+    ...config.extra,
+    sentryEnabled: Boolean(process.env.SENTRY_AUTH_TOKEN),
+  },
+});
+
 module.exports = ({ config: staticConfig }) => {
-  const config = withFirebaseConfig(staticConfig);
+  const config = withSentryEnabled(withFirebaseConfig(staticConfig));
   const variant = VARIANTS[process.env.APP_VARIANT ?? ""];
   if (!variant) return config;
 
