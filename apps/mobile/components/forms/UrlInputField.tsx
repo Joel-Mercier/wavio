@@ -2,6 +2,7 @@ import ChevronsUpDown from "lucide-react-native/icons/chevrons-up-down";
 import { InputField, InputSlot } from "@/components/ui/input";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
+import { stripHostWhitespace } from "@/utils/serverUrl";
 
 export const WEB_PROTOCOLS = ["https://", "http://"];
 
@@ -66,7 +67,7 @@ export default function UrlInputField({
     onChangeText(`${next}${host}`);
   };
   const handleHostChange = (text: string) => {
-    onChangeText(`${protocol}${stripProtocol(text)}`);
+    onChangeText(`${protocol}${stripProtocol(stripHostWhitespace(text))}`);
   };
   return (
     <>
