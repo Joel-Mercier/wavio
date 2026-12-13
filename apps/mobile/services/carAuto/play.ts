@@ -1,4 +1,4 @@
-import { playAudiobook } from "@/services/audiobookshelf/play";
+import { playAudiobook } from "@/services/audiobooks/play";
 import { getArtistSongs, getSong } from "@/services/backend/browsing";
 import { isFeatureEnabled } from "@/services/features";
 import { playTracks, refuseHiddenPick } from "@/services/player";

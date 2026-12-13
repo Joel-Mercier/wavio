@@ -12,7 +12,7 @@ let mockQueueState: { source: unknown; current: unknown } = {
 };
 
 const mockPlayAudiobook = jest.fn(async (..._args: unknown[]) => true);
-jest.mock("@/services/audiobookshelf/play", () => ({
+jest.mock("@/services/audiobooks/play", () => ({
   playAudiobook: (...args: unknown[]) => mockPlayAudiobook(...args),
 }));
 jest.mock("@/stores/app", () => ({

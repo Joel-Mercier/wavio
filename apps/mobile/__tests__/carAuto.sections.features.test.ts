@@ -21,8 +21,8 @@ jest.mock("@/stores/app", () => ({
   default: { getState: () => ({ homeShortcutsCount: 8 }) },
   useAppBase: { getState: () => ({ hiddenFeatures: mockHiddenFeatures }) },
 }));
-jest.mock("@/stores/audiobookshelf", () => ({
-  isAudiobookshelfConnected: () => true,
+jest.mock("@/services/audiobooks", () => ({
+  hasAudiobookSource: () => true,
 }));
 jest.mock("@/stores/auth", () => ({ currentAuthScope: () => "scope" }));
 jest.mock("@/stores/carAuto", () => ({

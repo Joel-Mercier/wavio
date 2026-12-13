@@ -79,6 +79,7 @@ export const SCOPED_STORE_NAMES = [
   "audiobookshelfStore",
   "audiobookProgressStore",
   "audiobookDownloadsStore",
+  "jellyfinAudiobooksStore",
   "listenBrainzStore",
   "lastFmStore",
   "gpodderSyncStore",
@@ -124,6 +125,9 @@ export const BACKUP_EXCLUDED_SCOPED_STORE_NAMES = [
   // Which audiobook files sit in this device's storage; meaningless anywhere
   // else, like the music downloads' own registry.
   "audiobookDownloadsStore",
+  // Which Jellyfin libraries hold audiobooks: read from the server again on
+  // the next visit.
+  "jellyfinAudiobooksStore",
   // The React Query cache (`wavio-rq:*` per query, plus the legacy
   // `wavio-rq-cache` blob): server responses, re-fetched on demand, and big
   // enough (tens of MB on a large library) to dominate an export.

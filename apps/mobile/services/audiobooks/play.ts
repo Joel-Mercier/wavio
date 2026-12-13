@@ -7,10 +7,12 @@ import {
   requestAudiobookStart,
   setAudiobookFinished,
 } from "@/services/audiobookPlayback";
-import { absServerUrl } from "@/services/audiobookshelf/index";
-import { getLibraryItem } from "@/services/audiobookshelf/library";
-import type { AbsLibraryItem } from "@/services/audiobookshelf/types";
-import { getIsOnline } from "@/services/network";
+import {
+  audiobookCoverUri,
+  getBook,
+  isAudiobookServerReachable,
+} from "@/services/audiobooks/index";
+import type { BookDetail } from "@/services/audiobooks/types";
 import {
   isPlaying,
   play,
@@ -23,10 +25,9 @@ import {
   type AudiobookSnapshot,
   useAudiobookProgressBase,
 } from "@/stores/audiobookProgress";
-import { isAudiobookshelfConnected } from "@/stores/audiobookshelf";
 import useQueue from "@/stores/queue";
 import { locateInBook } from "@/utils/audiobookTimeline";
-import { audiobookToTracks, snapshotFromItem } from "@/utils/audiobookToTrack";
+import { audiobookToTracks } from "@/utils/audiobookToTrack";
 
 export class AudiobookUnavailableError extends Error {
   constructor() {
@@ -36,31 +37,38 @@ export class AudiobookUnavailableError extends Error {
 }
 
 /** Save what the player needs to know about a book, keeping downloaded ones. */
-export function rememberAudiobook(
-  item: AbsLibraryItem,
-): AudiobookSnapshot | null {
-  const snapshot = snapshotFromItem(item);
+export function rememberAudiobook(book: BookDetail): AudiobookSnapshot | null {
+  const { snapshot } = book;
   if (!snapshot) return null;
   const downloaded = new Set(
     Object.keys(useAudiobookDownloadsBase.getState().downloads),
   );
   useAudiobookProgressBase.getState().saveBook(snapshot, downloaded);
-  reconcileAudiobookPosition(item.id, item.userMediaProgress ?? null);
+  reconcileAudiobookPosition(
+    book.id,
+    book.progress
+      ? {
+          currentTime: book.progress.currentTime,
+          duration: book.progress.duration,
+          isFinished: book.progress.isFinished,
+          lastUpdate: book.progress.updatedAt,
+        }
+      : null,
+  );
   return snapshot;
 }
 
 async function resolveSnapshot(
   itemId: string,
-  item?: AbsLibraryItem,
+  book?: BookDetail,
 ): Promise<AudiobookSnapshot> {
-  if (item?.media.tracks?.length) {
-    const snapshot = rememberAudiobook(item);
+  if (book?.snapshot) {
+    const snapshot = rememberAudiobook(book);
     if (snapshot) return snapshot;
   }
-  if (getIsOnline() && isAudiobookshelfConnected()) {
+  if (isAudiobookServerReachable(itemId)) {
     try {
-      const fetched = await getLibraryItem(itemId);
-      const snapshot = rememberAudiobook(fetched);
+      const snapshot = rememberAudiobook(await getBook(itemId));
       if (snapshot) return snapshot;
     } catch (error) {
       const cached = getAudiobookSnapshot(itemId);
@@ -84,7 +92,7 @@ export function isPlayingBook(itemId: string): boolean {
  */
 export async function playAudiobook(
   itemId: string,
-  options: { startAt?: number; item?: AbsLibraryItem } = {},
+  options: { startAt?: number; book?: BookDetail } = {},
 ): Promise<boolean> {
   if (isPlayingBook(itemId)) {
     if (options.startAt != null) {
@@ -96,7 +104,7 @@ export async function playAudiobook(
     return true;
   }
 
-  const book = await resolveSnapshot(itemId, options.item);
+  const book = await resolveSnapshot(itemId, options.book);
   const saved = useAudiobookProgressBase.getState().positions[itemId];
   let start = options.startAt ?? getAudiobookPosition(itemId) ?? 0;
   if (options.startAt == null && saved?.isFinished) {
@@ -104,7 +112,7 @@ export async function playAudiobook(
     void setAudiobookFinished(itemId, false).catch(() => {});
   }
 
-  const tracks = audiobookToTracks(book, absServerUrl());
+  const tracks = audiobookToTracks(book, audiobookCoverUri(book.itemId));
   const { fileIndex, offset } = locateInBook(book.files, start);
   const queue = useQueue.getState();
   // A shuffled or repeated book is never what anyone wants, and the player

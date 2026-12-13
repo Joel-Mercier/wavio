@@ -1,7 +1,4 @@
-import {
-  audiobookCoverUrl,
-  audiobookTrackId,
-} from "@/services/audiobookshelf/keys";
+import { audiobookTrackId } from "@/services/audiobookshelf/keys";
 import type {
   AbsAudioTrack,
   AbsLibraryItem,
@@ -69,12 +66,9 @@ export function snapshotFromItem(
 // otherwise persist once per file.
 export function audiobookToTracks(
   book: AudiobookSnapshot,
-  serverUrl: string,
+  coverUri: string | undefined,
 ): QueueTrack[] {
-  const artwork =
-    serverUrl && book.hasCover !== false
-      ? audiobookCoverUrl(serverUrl, book.itemId)
-      : undefined;
+  const artwork = book.hasCover !== false ? coverUri : undefined;
   const multiFile = book.files.length > 1;
   return book.files.map((file, position) => ({
     id: audiobookTrackId(book.itemId, file.ino),

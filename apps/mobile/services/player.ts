@@ -25,6 +25,8 @@ import {
   requestAudiobookStart,
   resetAudiobookPlaybackRuntime,
 } from "@/services/audiobookPlayback";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
+import { isAudiobookServerReachable } from "@/services/audiobooks/index";
 import { refreshAccessToken as refreshAudiobookshelfToken } from "@/services/audiobookshelf/index";
 import { audiobookTrackId } from "@/services/audiobookshelf/keys";
 import { isIndexBacked } from "@/services/backend/dispatch";
@@ -140,7 +142,6 @@ import {
   type MediaControlButton,
   useAppBase,
 } from "@/stores/app";
-import { isAudiobookshelfConnected } from "@/stores/audiobookshelf";
 import { registerLogoutHandler, useAuthBase } from "@/stores/auth";
 import { hiddenReasonNow, withoutHiddenFromStart } from "@/stores/hiddenTracks";
 import useOffline from "@/stores/offline";
@@ -916,7 +917,7 @@ function resolveTrackUrl(
 function isPlayableNow(track: QueueTrack): boolean {
   if (isAudiobookTrack(track)) {
     if (audiobookPlaybackUrl(track)?.isOffline) return true;
-    return getIsOnline() && isAudiobookshelfConnected();
+    return isAudiobookServerReachable(track.audiobookItemId);
   }
   // Both on-disk answers are conditional on the same thing resolveTrackUrl
   // checks: a copy this device already failed to decode is not a copy that can
@@ -1605,6 +1606,7 @@ function handlePlaybackStatus(status: AudioStatus) {
       resolved &&
       !resolved.isOffline &&
       isAudiobookTrack(current) &&
+      !isJellyfinAudiobookId(current.audiobookItemId) &&
       canRetryAfterTokenRefresh(current.id)
     ) {
       void retryAudiobookAfterTokenRefresh(

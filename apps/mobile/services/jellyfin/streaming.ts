@@ -184,6 +184,14 @@ export function hlsStreamUrl(id: string, opts?: StreamOptions): string {
   );
 }
 
+// The file exactly as stored, with byte ranges: what an audiobook plays from, so
+// a seek stays a seek (a transcode can't) and chapter offsets stay exact.
+export function staticAudioUrl(id: string): string {
+  return resolveServerBase(
+    `${baseUrl()}/Audio/${id}/stream?static=true&${authParam()}`,
+  );
+}
+
 export function downloadUrl(id: string): string {
   return resolveServerBase(`${baseUrl()}/Items/${id}/Download?${authParam()}`);
 }

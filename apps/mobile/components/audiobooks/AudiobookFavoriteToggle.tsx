@@ -1,25 +1,25 @@
 import Heart from "lucide-react-native/icons/heart";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
-import useAudiobookshelf, { type AbsFavorite } from "@/stores/audiobookshelf";
+import {
+  type FavoriteTarget,
+  useAudiobookFavorite,
+} from "@/hooks/audiobooks/useAudiobooks";
 
 export default function AudiobookFavoriteToggle({
   favorite,
   size = 24,
 }: {
-  favorite: Omit<AbsFavorite, "addedAt">;
+  favorite: FavoriteTarget;
   size?: number;
 }) {
   const [white, emerald] = Uniwind.getCSSVariable([
     "--color-white",
     "--color-emerald-500",
   ]) as string[];
-  const isFavorite = useAudiobookshelf((s) =>
-    s.favorites.some((f) => f.kind === favorite.kind && f.id === favorite.id),
-  );
-  const toggleFavorite = useAudiobookshelf((s) => s.toggleFavorite);
+  const { isFavorite, toggle } = useAudiobookFavorite(favorite);
   return (
-    <FadeOutScaleDown onPress={() => toggleFavorite(favorite)}>
+    <FadeOutScaleDown onPress={toggle}>
       <Heart
         size={size}
         color={isFavorite ? emerald : white}

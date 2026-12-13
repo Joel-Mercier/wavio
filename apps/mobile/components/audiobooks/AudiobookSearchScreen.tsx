@@ -20,12 +20,11 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import {
-  useAbsProgressMap,
-  useAbsSearch,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookSearch,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import useDebounce from "@/hooks/useDebounce";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
 import { goBackOrHome } from "@/utils/navigation";
 
 export default function AudiobookSearchScreen() {
@@ -41,8 +40,8 @@ export default function AudiobookSearchScreen() {
   const [term, setTerm] = useState("");
   const [debouncedTerm, setDebouncedTerm] = useState("");
   const debounce = useDebounce(400);
-  const { data, isFetching, error } = useAbsSearch(debouncedTerm);
-  const progress = useAbsProgressMap();
+  const { data, isFetching, error } = useAudiobookSearch(debouncedTerm);
+  const progressOf = useBookProgress();
   const hasQuery = debouncedTerm.trim().length >= 2;
 
   const handleChange = (value: string) => {
@@ -56,11 +55,8 @@ export default function AudiobookSearchScreen() {
     setDebouncedTerm("");
   };
 
-  const books = data?.book ?? [];
-  const series = (data?.series ?? []).map((entry) => ({
-    ...entry.series,
-    books: entry.books,
-  }));
+  const books = data?.books ?? [];
+  const series = data?.series ?? [];
   const authors = data?.authors ?? [];
   const empty =
     hasQuery &&
@@ -130,13 +126,13 @@ export default function AudiobookSearchScreen() {
                     {t("app.audiobooks.browse.books")}
                   </Heading>
                 </Box>
-                {books.map(({ libraryItem }) => (
+                {books.map((book) => (
                   <AudiobookCard
-                    key={libraryItem.id}
-                    itemId={libraryItem.id}
-                    title={absTitle(libraryItem)}
-                    subtitle={absAuthorName(libraryItem)}
-                    progress={progress.get(libraryItem.id)}
+                    key={book.id}
+                    itemId={book.id}
+                    title={book.title}
+                    subtitle={book.author}
+                    progress={progressOf(book)}
                     layout="vertical"
                   />
                 ))}
@@ -145,12 +141,12 @@ export default function AudiobookSearchScreen() {
             <AudiobookShelfRow
               title={t("app.audiobooks.browse.series")}
               shelf={{ type: "series", entities: series }}
-              progress={progress}
+              progressOf={progressOf}
             />
             <AudiobookShelfRow
               title={t("app.audiobooks.browse.authors")}
               shelf={{ type: "authors", entities: authors }}
-              progress={progress}
+              progressOf={progressOf}
             />
           </>
         )}

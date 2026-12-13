@@ -45,6 +45,11 @@ jest.mock("@/stores/audiobookshelf", () => ({
     persist: { rehydrate: mockRehydrate("audiobookshelf") },
   },
 }));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    persist: { rehydrate: mockRehydrate("jellyfinAudiobooks") },
+  },
+}));
 jest.mock("@/stores/audiobookProgress", () => ({
   useAudiobookProgressBase: {
     persist: { rehydrate: mockRehydrate("audiobookProgress") },
@@ -148,6 +153,7 @@ describe("hydratePlaybackStores", () => {
       "audiobookshelf",
       "carAuto",
       "hiddenTracks",
+      "jellyfinAudiobooks",
       "lastFm",
       "lastFmScrobblerInit",
       "listenBrainz",

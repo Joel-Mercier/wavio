@@ -10,11 +10,22 @@ import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { Text } from "@/components/ui/text";
-import { useAbsProgressMap } from "@/hooks/audiobookshelf/useAudiobookshelf";
+import {
+  useAudiobookServerFavorites,
+  useAudiobookSources,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import type { BookProgress } from "@/services/audiobooks/types";
 import useAudiobookshelf, {
+  type AbsFavorite,
   type AbsFavoriteKind,
 } from "@/stores/audiobookshelf";
+
+type FavoriteRow = Omit<AbsFavorite, "addedAt"> & {
+  hasImage?: boolean;
+  progress?: BookProgress;
+};
 
 const SECTIONS: { kind: AbsFavoriteKind; label: string }[] = [
   { kind: "book", label: "app.audiobooks.browse.books" },
@@ -26,8 +37,29 @@ export default function AudiobookFavoritesScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
   const isConnected = useAudiobookshelf((s) => s.isConnected);
-  const favorites = useAudiobookshelf((s) => s.favorites);
-  const progress = useAbsProgressMap();
+  const localFavorites = useAudiobookshelf((s) => s.favorites);
+  const sources = useAudiobookSources();
+  const { data: serverFavorites } = useAudiobookServerFavorites();
+  const progressOf = useBookProgress();
+  const favorites = useMemo<FavoriteRow[]>(
+    () => [
+      ...localFavorites,
+      ...(serverFavorites?.books ?? []).map((book) => ({
+        kind: "book" as const,
+        id: book.id,
+        name: book.title,
+        subtitle: book.author,
+        progress: book.progress,
+      })),
+      ...(serverFavorites?.authors ?? []).map((author) => ({
+        kind: "author" as const,
+        id: author.id,
+        name: author.name,
+        hasImage: author.hasImage,
+      })),
+    ],
+    [localFavorites, serverFavorites],
+  );
   const byKind = useMemo(
     () =>
       Object.fromEntries(
@@ -35,7 +67,7 @@ export default function AudiobookFavoritesScreen() {
           kind,
           favorites.filter((f) => f.kind === kind),
         ]),
-      ) as Record<AbsFavoriteKind, typeof favorites>,
+      ) as Record<AbsFavoriteKind, FavoriteRow[]>,
     [favorites],
   );
 
@@ -47,7 +79,7 @@ export default function AudiobookFavoritesScreen() {
         contentContainerStyle={{ paddingBottom: screenBottomPadding }}
         showsVerticalScrollIndicator={false}
       >
-        {!isConnected && favorites.length === 0 ? (
+        {!isConnected && sources.length === 0 && favorites.length === 0 ? (
           <AudiobooksNotConfigured />
         ) : favorites.length === 0 ? (
           <Text className="text-primary-100 text-center px-10 mt-10">
@@ -55,9 +87,11 @@ export default function AudiobookFavoritesScreen() {
           </Text>
         ) : (
           <>
-            <Text className="text-primary-100 text-sm px-6 mb-2">
-              {t("app.audiobooks.favoritesOnDevice")}
-            </Text>
+            {localFavorites.length > 0 && (
+              <Text className="text-primary-100 text-sm px-6 mb-2">
+                {t("app.audiobooks.favoritesOnDevice")}
+              </Text>
+            )}
             {SECTIONS.map(({ kind, label }) =>
               byKind[kind].length === 0 ? null : (
                 <Box key={kind}>
@@ -73,7 +107,7 @@ export default function AudiobookFavoritesScreen() {
                         itemId={favorite.id}
                         title={favorite.name}
                         subtitle={favorite.subtitle}
-                        progress={progress.get(favorite.id)}
+                        progress={progressOf(favorite)}
                         layout="vertical"
                       />
                     ) : kind === "series" ? (
@@ -89,7 +123,7 @@ export default function AudiobookFavoritesScreen() {
                         key={favorite.id}
                         authorId={favorite.id}
                         name={favorite.name}
-                        hasImage
+                        hasImage={favorite.hasImage ?? true}
                         layout="vertical"
                       />
                     ),

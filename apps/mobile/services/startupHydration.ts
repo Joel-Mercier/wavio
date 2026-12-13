@@ -14,6 +14,7 @@ import { useAudiobookshelfBase } from "@/stores/audiobookshelf";
 import { useAuthBase } from "@/stores/auth";
 import { useCarAutoBase } from "@/stores/carAuto";
 import useHiddenTracks from "@/stores/hiddenTracks";
+import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useLastFm from "@/stores/lastFm";
 import useListenBrainz from "@/stores/listenBrainz";
 import useOffline from "@/stores/offline";
@@ -91,6 +92,7 @@ export function hydratePlaybackStores(): Promise<void> {
     Promise.resolve(useCarAutoBase.persist.rehydrate()),
     Promise.resolve(useAudiobookshelfBase.persist.rehydrate()),
     Promise.resolve(useAudiobookProgressBase.persist.rehydrate()),
+    Promise.resolve(useJellyfinAudiobooksBase.persist.rehydrate()),
     // Playback in the car scrobbles like any other playback, and nothing under
     // app/ mounts here to hydrate this store or start the drain loop.
     Promise.resolve(useListenBrainz.persist.rehydrate()).then(() => {
