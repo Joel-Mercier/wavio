@@ -3200,6 +3200,7 @@
 					"language": "Язык приложения"
 				},
 				"notConfigured": "Audiobooks приходят с сервера Audiobookshelf. Подключите ваше в настройках интеграции, чтобы увидеть вашу библиотеку здесь.",
+				"notConfiguredAnySource": "Audiobooks come from an Audiobookshelf server or from an audiobooks library on your Jellyfin server. Connect Audiobookshelf in the integration settings, or add a books library to Jellyfin, to see them here.",
 				"configure": "Подключить Audiobookshelf",
 				"searchPlaceholder": "Поиск аудиокниг",
 				"searchPrompt": "Поиск книг, авторов и серий",
@@ -3234,6 +3235,7 @@
 				"removeDownloadDescription": "Загруженные файлы этой книги будут удалены с этого устройства.",
 				"deleteTitle": "Удалить книгу",
 				"deleteDescription": "\"{{title}}\" будет удален из библиотеки Audiobookshelf.",
+				"deleteWithFilesDescription": "\"{{title}}\" and its file will be deleted from the server. This can't be undone.",
 				"deleteFilesLabel": "Также удалить файлы",
 				"deleteFilesDescription": "Удаляет файлы книги с диска сервера. Это действие нельзя отменить.",
 				"deleteErrorMessage": "Книга не может быть удалена.",
