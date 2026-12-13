@@ -3200,6 +3200,7 @@
 					"language": "Język"
 				},
 				"notConfigured": "Audiobooki pochodzą z serwera Audiobookshelf. Połącz swoje w ustawieniach integracji, aby zobaczyć bibliotekę tutaj.",
+				"notConfiguredAnySource": "Audiobooks come from an Audiobookshelf server or from an audiobooks library on your Jellyfin server. Connect Audiobookshelf in the integration settings, or add a books library to Jellyfin, to see them here.",
 				"configure": "Połącz Audiobookshelf",
 				"searchPlaceholder": "Szukaj audiobooków",
 				"searchPrompt": "Szukaj książek, autorów i serii",
@@ -3234,6 +3235,7 @@
 				"removeDownloadDescription": "Pobrane pliki z tej książki zostaną usunięte z tego urządzenia.",
 				"deleteTitle": "Usuń książkę",
 				"deleteDescription": "\"{{title}}\" zostanie usunięty z biblioteki Audiobookshelf.",
+				"deleteWithFilesDescription": "\"{{title}}\" and its file will be deleted from the server. This can't be undone.",
 				"deleteFilesLabel": "Usuń również pliki",
 				"deleteFilesDescription": "Usuwa pliki książki z dysku serwera. Tej operacji nie można cofnąć.",
 				"deleteErrorMessage": "Książka nie mogła zostać usunięta.",
