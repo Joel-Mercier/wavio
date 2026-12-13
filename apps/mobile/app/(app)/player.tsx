@@ -54,7 +54,7 @@ import {
   useToast,
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
-import { useAudiobookChapterPlaying } from "@/hooks/audiobookshelf/useAudiobookNowPlaying";
+import { useAudiobookChapterPlaying } from "@/hooks/audiobooks/useAudiobookNowPlaying";
 import {
   useSetRating,
   useStar,

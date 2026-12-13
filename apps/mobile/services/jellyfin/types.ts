@@ -46,9 +46,14 @@ export type BaseItemDto = {
     Likes?: boolean;
     PlayCount?: number;
     PlaybackPositionTicks?: number;
+    PlayedPercentage?: number;
+    Played?: boolean;
     LastPlayedDate?: string;
     Rating?: number;
   };
+  Chapters?: { Name?: string; StartPositionTicks?: number }[];
+  Studios?: { Id?: string; Name?: string }[];
+  CanDelete?: boolean;
   // Jellyfin keeps three distinct MusicBrainz ids on an audio item
   // (MediaBrowser.Providers/MediaInfo/AudioFileProber.cs): MusicBrainzAlbum is
   // the *release*, MusicBrainzTrack the *release track*, and MusicBrainzRecording

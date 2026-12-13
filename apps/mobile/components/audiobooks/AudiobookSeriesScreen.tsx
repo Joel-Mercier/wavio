@@ -11,34 +11,22 @@ import TabHeaderGradient from "@/components/TabHeaderGradient";
 import { Box } from "@/components/ui/box";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  useAbsProgressMap,
-  useAbsSeries,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookSeries,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import type {
-  AbsLibraryItem,
-  AbsSeriesRef,
-} from "@/services/audiobookshelf/types";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
+import type { SeriesDetail } from "@/services/audiobooks/types";
 
-function sequenceOf(item: AbsLibraryItem, seriesId: string): string | null {
-  const series = item.media.metadata.series;
-  const list: AbsSeriesRef[] = Array.isArray(series)
-    ? series
-    : series
-      ? [series]
-      : [];
-  return list.find((s) => s.id === seriesId)?.sequence ?? null;
-}
+type SeriesBook = SeriesDetail["books"][number];
 
 export default function AudiobookSeriesScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
   const params = useLocalSearchParams<{ id: string; name?: string }>();
-  const { series, books } = useAbsSeries(params.id);
-  const progress = useAbsProgressMap();
+  const series = useAudiobookSeries(params.id);
+  const progressOf = useBookProgress();
   const name = series.data?.name ?? params.name ?? "";
-  const items = books.data ?? [];
+  const items = series.data?.books ?? [];
 
   return (
     <Box className="h-full">
@@ -56,17 +44,17 @@ export default function AudiobookSeriesScreen() {
           />
         }
       />
-      {books.error ? (
-        <ErrorDisplay error={books.error} />
-      ) : books.isLoading ? (
+      {series.error ? (
+        <ErrorDisplay error={series.error} />
+      ) : series.isLoading ? (
         <Spinner className="mt-10" />
       ) : (
         <LegendList
           recycleItems
           data={items}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }: { item: AbsLibraryItem }) => {
-            const sequence = sequenceOf(item, params.id);
+          renderItem={({ item }: { item: SeriesBook }) => {
+            const { sequence } = item;
             return (
               <AudiobookCard
                 itemId={item.id}
@@ -74,12 +62,12 @@ export default function AudiobookSeriesScreen() {
                   sequence
                     ? t("app.audiobooks.bookSequence", {
                         sequence,
-                        title: absTitle(item),
+                        title: item.title,
                       })
-                    : absTitle(item)
+                    : item.title
                 }
-                subtitle={absAuthorName(item)}
-                progress={progress.get(item.id)}
+                subtitle={item.author}
+                progress={progressOf(item)}
                 layout="vertical"
               />
             );

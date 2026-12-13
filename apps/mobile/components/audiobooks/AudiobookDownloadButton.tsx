@@ -1,9 +1,9 @@
-import CircleCheckBig from "lucide-react-native/icons/circle-check-big";
 import CircleX from "lucide-react-native/icons/circle-x";
 import Download from "lucide-react-native/icons/download";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
+import DownloadedBadge from "@/components/DownloadedBadge";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ConfirmActionDialog from "@/components/settings/ConfirmActionDialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -11,7 +11,8 @@ import { Text } from "@/components/ui/text";
 import {
   downloadAudiobook,
   removeAudiobookDownload,
-} from "@/services/audiobookshelf/downloads";
+} from "@/services/audiobooks/downloads";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
 import useAudiobookDownloadsBase from "@/stores/audiobookDownloads";
 import useAudiobookshelf from "@/stores/audiobookshelf";
 
@@ -23,12 +24,12 @@ export default function AudiobookDownloadButton({
   size?: number;
 }) {
   const { t } = useTranslation();
-  const [white, emerald, red] = Uniwind.getCSSVariable([
+  const [white, red] = Uniwind.getCSSVariable([
     "--color-white",
-    "--color-emerald-500",
     "--color-red-500",
   ]) as string[];
-  const canDownload = useAudiobookshelf((s) => s.canDownload);
+  const absCanDownload = useAudiobookshelf((s) => s.canDownload);
+  const canDownload = isJellyfinAudiobookId(itemId) || absCanDownload;
   const download = useAudiobookDownloadsBase((s) => s.downloads[itemId]);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -39,7 +40,7 @@ export default function AudiobookDownloadButton({
     <>
       {download?.status === "done" ? (
         <FadeOutScaleDown onPress={() => setConfirmRemove(true)}>
-          <CircleCheckBig size={size} color={emerald} />
+          <DownloadedBadge size={size} />
         </FadeOutScaleDown>
       ) : download?.status === "downloading" ||
         download?.status === "queued" ? (

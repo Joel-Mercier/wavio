@@ -5,6 +5,7 @@ import Native, {
   type CastServerSession,
 } from "@/modules/cast-server";
 import { hostnameFromUrl, isCertificateTrusted } from "@/modules/ssl-trust";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
 import { isIndexBackedType } from "@/services/backend/serverTraits";
 import { parseLocalTrackId } from "@/services/local/keys";
 import { castContentUrl } from "@/services/playback/castContentUrl";
@@ -134,11 +135,15 @@ useAuthBase.subscribe?.((state, previous) => {
   if (state.url !== previous.url) warmActiveServer(state.url);
 });
 
-// Radio streams, podcast enclosures and audiobook session URLs are public or
-// carry their own token. A bearer the app holds for the same origin (an
-// integration's) is for its API, not something a receiver needs.
+// Radio streams, podcast enclosures and Audiobookshelf session URLs are public
+// or carry their own token. A bearer the app holds for the same origin (an
+// integration's) is for its API, not something a receiver needs. A Jellyfin
+// book is the music server's file, behind the same headers as its songs.
 function needsHeaders(track: QueueTrack, url: string): boolean {
-  return !hostedElsewhere(track) && carriesCredentials(url);
+  const servedByMusicServer =
+    !hostedElsewhere(track) ||
+    isJellyfinAudiobookId(track.audiobookItemId as string | undefined);
+  return servedByMusicServer && carriesCredentials(url);
 }
 
 function relayReason(

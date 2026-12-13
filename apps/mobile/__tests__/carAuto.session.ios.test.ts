@@ -113,6 +113,12 @@ jest.mock("@/stores/offline", () => ({
   __esModule: true,
   default: { subscribe: jest.fn() },
 }));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    subscribe: () => () => {},
+    getState: () => ({ libraries: [] }),
+  },
+}));
 jest.mock("@/stores/audiobookshelf", () => ({
   useAudiobookshelfBase: { subscribe: jest.fn() },
 }));

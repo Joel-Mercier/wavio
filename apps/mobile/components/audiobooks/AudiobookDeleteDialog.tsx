@@ -19,25 +19,28 @@ import {
   ToastTitle,
   useToast,
 } from "@/components/ui/toast";
-import { useDeleteAudiobook } from "@/hooks/audiobookshelf/useAudiobookshelf";
-import { removeAudiobookDownload } from "@/services/audiobookshelf/downloads";
+import { useDeleteAudiobook } from "@/hooks/audiobooks/useAudiobooks";
+import { removeAudiobookDownload } from "@/services/audiobooks/downloads";
 import { parseAudiobookTrackId } from "@/services/audiobookshelf/keys";
 import { removeFromQueueWhere } from "@/services/queuePrune";
 import useAudiobookshelf from "@/stores/audiobookshelf";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 
-// Removing a book from the library leaves its files where they are (the next
-// scan finds it again); deleting the files too is the destructive variant.
+// On Audiobookshelf, removing a book from the library leaves its files where
+// they are (the next scan finds it again); deleting the files too is the
+// destructive variant. Jellyfin always deletes the files.
 export default function AudiobookDeleteDialog({
   isOpen,
   onClose,
   itemId,
+  deleteRemovesFiles,
   title,
   onDeleted,
 }: {
   isOpen: boolean;
   onClose: () => void;
   itemId: string;
+  deleteRemovesFiles: boolean;
   title: string;
   onDeleted: () => void;
 }) {
@@ -49,7 +52,7 @@ export default function AudiobookDeleteDialog({
 
   const handleConfirm = () => {
     mutate(
-      { itemId, deleteFiles },
+      { itemId, deleteFiles: deleteRemovesFiles || deleteFiles },
       {
         onSuccess: () => {
           removeFavorite("book", itemId);
@@ -90,14 +93,18 @@ export default function AudiobookDeleteDialog({
         </AlertDialogHeader>
         <AlertDialogBody className="mt-3 mb-2">
           <Text className="text-primary-50" size="sm">
-            {t("app.audiobooks.deleteDescription", { title })}
+            {deleteRemovesFiles
+              ? t("app.audiobooks.deleteWithFilesDescription", { title })
+              : t("app.audiobooks.deleteDescription", { title })}
           </Text>
-          <SettingsToggleRow
-            label={t("app.audiobooks.deleteFilesLabel")}
-            description={t("app.audiobooks.deleteFilesDescription")}
-            value={deleteFiles}
-            onToggle={setDeleteFiles}
-          />
+          {!deleteRemovesFiles && (
+            <SettingsToggleRow
+              label={t("app.audiobooks.deleteFilesLabel")}
+              description={t("app.audiobooks.deleteFilesDescription")}
+              value={deleteFiles}
+              onToggle={setDeleteFiles}
+            />
+          )}
         </AlertDialogBody>
         <AlertDialogFooter className="items-center justify-center">
           <FadeOutScaleDown

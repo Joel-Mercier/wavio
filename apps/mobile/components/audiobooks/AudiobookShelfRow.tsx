@@ -6,25 +6,24 @@ import PodcastSeriesListItemSkeleton from "@/components/podcasts/PodcastSeriesLi
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { ScrollView } from "@/components/ui/scroll-view";
-import type { AbsBookProgress } from "@/hooks/audiobookshelf/useAudiobookshelf";
+import type { ProgressOf } from "@/hooks/audiobooks/useAudiobooks";
 import type {
-  AbsAuthor,
-  AbsLibraryItem,
-  AbsSeries,
-} from "@/services/audiobookshelf/types";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
+  AuthorSummary,
+  BookSummary,
+  SeriesSummary,
+} from "@/services/audiobooks/types";
 import { loadingData } from "@/utils/loadingData";
 
 export type ShelfEntities =
-  | { type: "book"; entities: AbsLibraryItem[] }
-  | { type: "series"; entities: (AbsSeries & { books?: AbsLibraryItem[] })[] }
-  | { type: "authors"; entities: AbsAuthor[] };
+  | { type: "book"; entities: BookSummary[] }
+  | { type: "series"; entities: SeriesSummary[] }
+  | { type: "authors"; entities: AuthorSummary[] };
 
 interface AudiobookShelfRowProps {
   title: ReactNode;
   shelf?: ShelfEntities;
   isLoading?: boolean;
-  progress: Map<string, AbsBookProgress>;
+  progressOf: ProgressOf;
   skeletonKey?: string;
 }
 
@@ -32,7 +31,7 @@ export default function AudiobookShelfRow({
   title,
   shelf,
   isLoading,
-  progress,
+  progressOf,
   skeletonKey = "abs-shelf",
 }: AudiobookShelfRowProps) {
   if (!isLoading && (!shelf || shelf.entities.length === 0)) return null;
@@ -57,13 +56,13 @@ export default function AudiobookShelfRow({
               />
             ))
           : shelf.type === "book"
-            ? shelf.entities.map((item) => (
+            ? shelf.entities.map((book) => (
                 <AudiobookCard
-                  key={item.id}
-                  itemId={item.id}
-                  title={absTitle(item)}
-                  subtitle={absAuthorName(item)}
-                  progress={progress.get(item.id)}
+                  key={book.id}
+                  itemId={book.id}
+                  title={book.title}
+                  subtitle={book.author}
+                  progress={progressOf(book)}
                 />
               ))
             : shelf.type === "series"
@@ -72,8 +71,8 @@ export default function AudiobookShelfRow({
                     key={series.id}
                     seriesId={series.id}
                     name={series.name}
-                    coverItemId={series.books?.[0]?.id}
-                    bookCount={series.books?.length}
+                    coverItemId={series.coverBookId}
+                    bookCount={series.bookCount}
                   />
                 ))
               : shelf.entities.map((author) => (
@@ -81,8 +80,8 @@ export default function AudiobookShelfRow({
                     key={author.id}
                     authorId={author.id}
                     name={author.name}
-                    hasImage={!!author.imagePath}
-                    bookCount={author.numBooks}
+                    hasImage={author.hasImage}
+                    bookCount={author.bookCount}
                   />
                 ))}
       </ScrollView>

@@ -47,12 +47,16 @@ interface AudiobookProgressStore {
   books: Record<string, AudiobookSnapshot>;
   positions: Record<string, AudiobookPosition>;
   pendingSessions: AbsLocalSession[];
+  // Books (Jellyfin's) whose latest position here hasn't reached the server.
+  // Their server has no session upload, so the position itself is what's sent.
+  pendingPositions: string[];
   saveBook: (book: AudiobookSnapshot, keep?: ReadonlySet<string>) => void;
   setPosition: (itemId: string, position: AudiobookPosition) => void;
   removePosition: (itemId: string) => void;
   forgetBook: (itemId: string) => void;
   upsertPendingSession: (session: AbsLocalSession) => void;
   removePendingSessions: (ids: string[]) => void;
+  setPositionPending: (itemId: string, pending: boolean) => void;
   __reset: () => void;
 }
 
@@ -60,6 +64,7 @@ const initialState = {
   books: {} as Record<string, AudiobookSnapshot>,
   positions: {} as Record<string, AudiobookPosition>,
   pendingSessions: [] as AbsLocalSession[],
+  pendingPositions: [] as string[],
 };
 
 function newestFirst<T>(
@@ -135,6 +140,17 @@ const useAudiobookProgressBase = create<AudiobookProgressStore>()(
           pendingSessions: state.pendingSessions.filter((s) => !drop.has(s.id)),
         }));
       },
+      setPositionPending: (itemId, pending) => {
+        set((state) => {
+          const has = state.pendingPositions.includes(itemId);
+          if (has === pending) return state;
+          return {
+            pendingPositions: pending
+              ? [...state.pendingPositions, itemId].slice(-MAX_POSITIONS)
+              : state.pendingPositions.filter((id) => id !== itemId),
+          };
+        });
+      },
     }),
     {
       name: "audiobookProgressStore",
@@ -146,6 +162,7 @@ const useAudiobookProgressBase = create<AudiobookProgressStore>()(
         books: state.books,
         positions: state.positions,
         pendingSessions: state.pendingSessions,
+        pendingPositions: state.pendingPositions,
       }),
     },
   ),

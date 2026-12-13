@@ -9,14 +9,14 @@ import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import type { AbsBookProgress } from "@/hooks/audiobookshelf/useAudiobookshelf";
+import type { BookProgress } from "@/services/audiobooks/types";
 import { cn } from "@/utils/tailwind";
 
 interface AudiobookCardProps {
   itemId: string;
   title: string;
   subtitle?: string;
-  progress?: AbsBookProgress;
+  progress?: BookProgress;
   layout?: "horizontal" | "vertical";
 }
 
@@ -63,7 +63,7 @@ function AudiobookCard({
           <Heading
             size={vertical ? "md" : "sm"}
             className="text-white"
-            numberOfLines={2}
+            numberOfLines={vertical ? 2 : 1}
           >
             {title}
           </Heading>
