@@ -82,6 +82,9 @@ import {
   noteStreamOverOffline,
   noteTranscodeRetried,
 } from "@/services/playback/decodeFallback";
+import useLoadedSource, {
+  setLoadedSource,
+} from "@/services/playback/loadedSource";
 import { onRemoteTrackEnd } from "@/services/playback/remoteAdvance";
 // Not through targets.ts: that imports cast/upnp/jukebox, which import this
 // file, so at boot its exports are still undefined when the subscription
@@ -1327,6 +1330,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
     clearLockScreen(player);
     loadedTrackId = null;
     loadedTranscode = null;
+    setLoadedSource(null);
     syncSessionStreamOffset(null);
     return;
   }
@@ -1334,6 +1338,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   // Nothing is loaded for this track until the URL below is built, so the resume
   // decision falls back to the prediction rather than an earlier load's record.
   loadedTranscode = null;
+  setLoadedSource(null);
   // A transcoded stream can't be seeked once loaded, so a saved bookmark is
   // baked into the URL as a Subsonic `timeOffset` (the stream starts there) and
   // the seek arming below is skipped. A seekable source keeps the arm-and-seek
@@ -1355,6 +1360,11 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
     transcodeResume ? resumeAt : undefined,
   );
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+  });
   reportBreadcrumb("player", "load", {
     trackId: track.id,
     source: track.source,
@@ -2415,6 +2425,17 @@ subscribeRouteSwap(({ fromFailed }) => {
   reloadAt(current, getCurrentTime());
 });
 
+// NetInfo says "unknown" right after launch, so a restored track loaded the download; reload once resolved.
+export function reevaluateUnstartedSource() {
+  if (playbackInitialized || player.playing || activeRemoteTarget()) return;
+  const current = useQueue.getState().getCurrent();
+  if (!current || current.isRadio || isSpokenWordTrack(current)) return;
+  const loaded = useLoadedSource.getState().loaded;
+  if (loaded?.trackId !== current.id || loaded.kind !== "disk") return;
+  if (!resolveTrackUrl(current).streamedOverDownload) return;
+  reloadAt(current, getCurrentTime());
+}
+
 // Called from both the UI root and the car session (which is the only caller in
 // a headless Android Auto boot, where no screen ever mounts), so it has to be
 // safe to invoke twice in one process.
@@ -3011,11 +3032,16 @@ function reloadAt(track: QueueTrack, seconds: number) {
   const wasPlaying = player.playing;
   const at = Math.max(0, seconds);
   const plain = resolveTrackUrl(track);
-  const { url, transcoded } = plain.transcoded
+  const { url, transcoded, isOffline } = plain.transcoded
     ? resolveTrackUrl(track, at)
     : plain;
   streamStartOffset = transcoded ? at : 0;
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+  });
   syncSessionStreamOffset(transcoded ? at : null);
   player.replace(audioSource(url));
   player.volume = getReplayGainFactor(track);

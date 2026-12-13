@@ -30,6 +30,7 @@ const authState = {
 
 const network = { unmetered: true, online: true };
 const cachedUris: Record<string, string> = {};
+const transcode = { active: false };
 
 jest.mock("@/stores/auth", () => ({
   useAuthBase: {
@@ -79,7 +80,11 @@ jest.mock("expo-audio", () => {
 jest.mock("@/services/backend/streaming", () => ({
   streamUrl: (id: string, opts?: { forceTranscode?: boolean }) =>
     `https://server/stream/${id}${opts?.forceTranscode ? "?format=mp3" : ""}`,
-  trackTranscodeInfo: () => ({ active: false, fromLabel: null, toLabel: null }),
+  trackTranscodeInfo: () => ({
+    active: transcode.active,
+    fromLabel: null,
+    toLabel: null,
+  }),
 }));
 jest.mock("@/services/backend/mediaAnnotation", () => ({
   scrobble: jest.fn(async () => undefined),
@@ -112,13 +117,14 @@ jest.mock("@/config/i18n", () => ({
 }));
 
 import { __resetDecodeFallbacks } from "@/services/playback/decodeFallback";
-import { playTracks } from "@/services/player";
+import useLoadedSource from "@/services/playback/loadedSource";
+import { playTracks, reevaluateUnstartedSource } from "@/services/player";
 import { useAppBase } from "@/stores/app";
 import useOffline, { type OfflineTrack } from "@/stores/offline";
 import useQueue, { type QueueTrack } from "@/stores/queue";
 
 const { __player: player } = jest.requireMock("expo-audio") as {
-  __player: { replace: jest.Mock; addListener: jest.Mock };
+  __player: { replace: jest.Mock; addListener: jest.Mock; play: jest.Mock };
 };
 
 const emitStatus = (error: string | null) => {
@@ -162,6 +168,7 @@ beforeEach(() => {
   authState.serverType = "opensubsonic";
   network.unmetered = true;
   network.online = true;
+  transcode.active = false;
   for (const key of Object.keys(cachedUris)) delete cachedUris[key];
   __resetDecodeFallbacks();
   useAppBase.setState({
@@ -187,6 +194,52 @@ const download = (id: string) =>
   useOffline.setState({
     downloadedTracks: { [id]: lossyDownload(id) },
   } as never);
+
+// First on purpose: rehydrating the queue ends pre-launch mode for later tests.
+describe("restored track while NetInfo still says unknown", () => {
+  it("is loaded again from the stream once the link resolves as unmetered", () => {
+    network.unmetered = false;
+    download("r1");
+    const { createDynamicScopedStorage } = jest.requireMock(
+      "@/config/storage",
+    ) as { createDynamicScopedStorage: () => Storage };
+    const storage = createDynamicScopedStorage();
+    storage.setItem("queueStore:queue", JSON.stringify([track("r1")]));
+    storage.setItem(
+      "queueStore:cursor",
+      JSON.stringify({
+        currentIndex: 0,
+        repeatMode: "off",
+        shuffle: false,
+        source: null,
+      }),
+    );
+    useQueue.persist.rehydrate();
+    expect(lastUri()).toBe("/data/r1.opus");
+
+    // Nothing changed yet: still unknown, the download stays.
+    const before = loadCount();
+    reevaluateUnstartedSource();
+    expect(loadCount()).toBe(before);
+
+    network.unmetered = true;
+    reevaluateUnstartedSource();
+    expect(lastUri()).toBe("https://server/stream/r1");
+    expect(useLoadedSource.getState().loaded?.kind).toBe("stream");
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
+  it("leaves a track that already started on its source", () => {
+    network.unmetered = false;
+    download("r2");
+    playTracks([track("r2")]);
+    expect(lastUri()).toBe("/data/r2.opus");
+    const before = loadCount();
+    network.unmetered = true;
+    reevaluateUnstartedSource();
+    expect(loadCount()).toBe(before);
+  });
+});
 
 describe("stream instead of a lossy download", () => {
   it("streams a lossy download on unmetered Wi-Fi", () => {
@@ -253,5 +306,53 @@ describe("stream instead of a lossy download", () => {
     const before = loadCount();
     emitStatus("Playback was interrupted");
     expect(loadCount()).toBe(before);
+  });
+});
+
+describe("loaded source the quality line reads", () => {
+  const loaded = () => useLoadedSource.getState().loaded;
+
+  it("streamed raw", () => {
+    download("l1");
+    playTracks([track("l1")]);
+    expect(loaded()).toEqual({
+      trackId: "l1",
+      kind: "stream",
+      transcoded: false,
+    });
+  });
+
+  it("streamed with a server transcode", () => {
+    transcode.active = true;
+    download("l2");
+    playTracks([track("l2")]);
+    expect(loaded()).toEqual({
+      trackId: "l2",
+      kind: "stream",
+      transcoded: true,
+    });
+  });
+
+  it("the download", () => {
+    network.unmetered = false;
+    download("l3");
+    playTracks([track("l3")]);
+    expect(loaded()).toEqual({
+      trackId: "l3",
+      kind: "disk",
+      transcoded: false,
+    });
+  });
+
+  it("the download after the stream failed", () => {
+    download("l4");
+    playTracks([track("l4")]);
+    expect(loaded()?.kind).toBe("stream");
+    emitStatus("Source error");
+    expect(loaded()).toEqual({
+      trackId: "l4",
+      kind: "disk",
+      transcoded: false,
+    });
   });
 });

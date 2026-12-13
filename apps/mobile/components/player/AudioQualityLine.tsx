@@ -26,16 +26,12 @@ import { MaskedView } from "@/components/ui/masked-view";
 import { Text } from "@/components/ui/text";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useConnectionType } from "@/hooks/useIsOnline";
-import { trackTranscodeInfo } from "@/services/backend/streaming";
-import { downloadedFileSuffix } from "@/services/offline/fileNaming";
+import useLoadedSource from "@/services/playback/loadedSource";
 import useApp from "@/stores/app";
 import useOffline from "@/stores/offline";
 import type { QueueTrack } from "@/stores/queue";
 import useTrackCache from "@/stores/trackCache";
-import {
-  formatAudioQuality,
-  localFileTranscodeInfo,
-} from "@/utils/audioQuality";
+import { playingQuality } from "@/utils/playingQuality";
 
 const LINE_CLASS = "text-white/70 text-xs font-medium tracking-wide";
 const SWEEP_DURATION = 2800;
@@ -208,36 +204,15 @@ export default function AudioQualityLine({
     track ? (s.entries[track.id] ?? null) : null,
   );
 
-  const label = formatAudioQuality(track);
+  const loaded = useLoadedSource((s) => s.loaded);
+  const { label, transcode } = playingQuality({
+    track,
+    loaded,
+    downloaded,
+    cacheEntry,
+    isRemote,
+  });
   if (!label) return null;
-
-  // Downloads before cache, mirroring resolveTrackUrl's own precedence.
-  const onDisk = downloaded
-    ? {
-        file: {
-          suffix: downloadedFileSuffix(downloaded),
-          bytes: downloaded.size,
-        },
-        source: {
-          suffix: downloaded.sourceSuffix,
-          bitRate: downloaded.sourceBitRate,
-          samplingRate: downloaded.sourceSamplingRate,
-        },
-      }
-    : cacheEntry
-      ? { file: cacheEntry, source: undefined }
-      : null;
-
-  const transcode = !isRemote
-    ? {
-        active: false as const,
-        fromLabel: null,
-        toLabel: null,
-        comparable: true,
-      }
-    : onDisk
-      ? localFileTranscodeInfo(track, onDisk.file, onDisk.source)
-      : { ...trackTranscodeInfo(track), comparable: true };
 
   if (transcode.active && transcode.fromLabel && transcode.toLabel) {
     return (
