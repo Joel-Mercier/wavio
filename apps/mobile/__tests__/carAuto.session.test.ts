@@ -170,6 +170,12 @@ jest.mock("@/stores/auth", () => ({
     },
   },
 }));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    subscribe: () => () => {},
+    getState: () => ({ libraries: [] }),
+  },
+}));
 jest.mock("@/stores/audiobookshelf", () => ({
   useAudiobookshelfBase: {
     subscribe: (listener: (state: object, prev: object) => void) => {

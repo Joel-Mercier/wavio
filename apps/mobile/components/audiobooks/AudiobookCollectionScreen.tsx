@@ -9,18 +9,17 @@ import TabHeaderGradient from "@/components/TabHeaderGradient";
 import { Box } from "@/components/ui/box";
 import { Spinner } from "@/components/ui/spinner";
 import {
-  useAbsCollection,
-  useAbsProgressMap,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookCollection,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import type { AbsLibraryItem } from "@/services/audiobookshelf/types";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
+import type { BookSummary } from "@/services/audiobooks/types";
 
 export default function AudiobookCollectionScreen() {
   const screenBottomPadding = useScreenBottomPadding();
   const params = useLocalSearchParams<{ id: string; name?: string }>();
-  const { data, error, isLoading } = useAbsCollection(params.id);
-  const progress = useAbsProgressMap();
+  const { data, error, isLoading } = useAudiobookCollection(params.id);
+  const progressOf = useBookProgress();
 
   return (
     <Box className="h-full">
@@ -35,12 +34,12 @@ export default function AudiobookCollectionScreen() {
           recycleItems
           data={data?.books ?? []}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }: { item: AbsLibraryItem }) => (
+          renderItem={({ item }: { item: BookSummary }) => (
             <AudiobookCard
               itemId={item.id}
-              title={absTitle(item)}
-              subtitle={absAuthorName(item)}
-              progress={progress.get(item.id)}
+              title={item.title}
+              subtitle={item.author}
+              progress={progressOf(item)}
               layout="vertical"
             />
           )}

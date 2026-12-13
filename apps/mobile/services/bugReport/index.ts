@@ -39,6 +39,7 @@ import useCapabilityOverrides, {
 import { carAutoSettings } from "@/stores/carAuto";
 import { useCastBase } from "@/stores/cast";
 import { useHiddenTracksBase } from "@/stores/hiddenTracks";
+import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useJukebox from "@/stores/jukebox";
 import useLastFm from "@/stores/lastFm";
 import { useLibrarySyncBase } from "@/stores/librarySync";
@@ -393,6 +394,10 @@ function integrationsSection(): ReportSection {
       ["audiomuse version", audioMuse.serverVersion],
       ["audiobookshelf connected", abs.isConnected],
       ["audiobookshelf version", abs.serverVersion],
+      [
+        "jellyfin audiobook libraries",
+        useJellyfinAudiobooksBase.getState().libraries.length,
+      ],
       ["lidarr connected", useLidarr.getState().isConnected],
       ["soulsync connected", useSoulSync.getState().isConnected],
       ["tidarr connected", tidarr.isConnected],

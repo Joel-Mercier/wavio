@@ -29,6 +29,7 @@ import {
   useAuthBase,
 } from "@/stores/auth";
 import { useCarAutoBase } from "@/stores/carAuto";
+import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useOffline from "@/stores/offline";
 import usePodcasts from "@/stores/podcasts";
 import useQueue from "@/stores/queue";
@@ -207,7 +208,16 @@ function wireBrowse() {
       [sectionId("podcasts"), ROOT_ID],
     );
   });
-  // Audiobooks is only offered while an Audiobookshelf server is signed in.
+  // Audiobooks is only offered while Audiobookshelf is signed in or the
+  // Jellyfin server has an audiobooks library.
+  const refreshAudiobooks = () => {
+    const audiobooks = sectionId("audiobooks");
+    const listings = [ROOT_ID, sectionId("library")];
+    refreshParents(
+      (id) => id === audiobooks || listings.includes(id),
+      cachedListing(audiobooks) ? [...listings, audiobooks] : listings,
+    );
+  };
   useAudiobookshelfBase.subscribe((state, prev) => {
     if (
       state.isConnected === prev.isConnected &&
@@ -216,12 +226,11 @@ function wireBrowse() {
     ) {
       return;
     }
-    const audiobooks = sectionId("audiobooks");
-    const listings = [ROOT_ID, sectionId("library")];
-    refreshParents(
-      (id) => id === audiobooks || listings.includes(id),
-      cachedListing(audiobooks) ? [...listings, audiobooks] : listings,
-    );
+    refreshAudiobooks();
+  });
+  useJellyfinAudiobooksBase.subscribe((state, prev) => {
+    if (state.libraries.length === prev.libraries.length) return;
+    refreshAudiobooks();
   });
 }
 

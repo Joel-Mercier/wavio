@@ -197,6 +197,12 @@ jest.mock("@/stores/audioMuse", () => ({
   __esModule: true,
   default: store({ isConnected: false, serverVersion: null, serverUrl: "" }),
 }));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    subscribe: () => () => {},
+    getState: () => ({ libraries: [] }),
+  },
+}));
 jest.mock("@/stores/audiobookshelf", () => ({
   __esModule: true,
   default: store({

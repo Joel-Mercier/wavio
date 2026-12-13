@@ -1,14 +1,24 @@
 import axios from "axios";
 import { Directory, File, Paths } from "expo-file-system";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
+import {
+  getBook,
+  isAudiobookServerReachable,
+} from "@/services/audiobooks/index";
+import { rememberAudiobook } from "@/services/audiobooks/play";
 import {
   absServerUrl,
   refreshAccessToken,
 } from "@/services/audiobookshelf/index";
 import { audiobookFileDownloadUrl } from "@/services/audiobookshelf/keys";
-import { getLibraryItem } from "@/services/audiobookshelf/library";
-import { rememberAudiobook } from "@/services/audiobookshelf/play";
 import { reportError } from "@/services/errorReporting";
-import { getIsOnline, subscribeIsOnline } from "@/services/network";
+import { downloadUrl } from "@/services/jellyfin/streaming";
+import {
+  getIsEffectivelyOnline,
+  getIsOnline,
+  subscribeEffectiveOnline,
+  subscribeIsOnline,
+} from "@/services/network";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAudiobookDownloadsBase } from "@/stores/audiobookDownloads";
 import { useAudiobookProgressBase } from "@/stores/audiobookProgress";
@@ -34,7 +44,23 @@ function enqueue(task: () => Promise<void>): Promise<void> {
   return next;
 }
 
-async function fetchFile(url: string, destination: File): Promise<File> {
+function reportedSource(itemId: string) {
+  return isJellyfinAudiobookId(itemId)
+    ? { backend: "jellyfin" as const }
+    : { api: "audiobookshelf" as const };
+}
+
+function fileUrl(itemId: string, ino: string): string | null {
+  if (isJellyfinAudiobookId(itemId)) return downloadUrl(ino);
+  const serverUrl = absServerUrl();
+  return serverUrl ? audiobookFileDownloadUrl(serverUrl, itemId, ino) : null;
+}
+
+async function fetchFile(
+  itemId: string,
+  url: string,
+  destination: File,
+): Promise<File> {
   const attempt = () =>
     File.downloadFileAsync(url, destination, {
       idempotent: true,
@@ -43,6 +69,7 @@ async function fetchFile(url: string, destination: File): Promise<File> {
   try {
     return await attempt();
   } catch (error) {
+    if (isJellyfinAudiobookId(itemId)) throw error;
     // The token may have expired mid-book; one refresh, then give up.
     await refreshAccessToken();
     try {
@@ -56,16 +83,15 @@ async function fetchFile(url: string, destination: File): Promise<File> {
 async function runDownload(itemId: string): Promise<void> {
   const store = useAudiobookDownloadsBase.getState();
   const scope = currentAuthScope();
-  const serverUrl = absServerUrl();
   if (cancelled.has(itemId)) return;
-  if (!serverUrl || !getIsOnline()) {
+  if (!isAudiobookServerReachable(itemId)) {
     store.upsert(itemId, { status: "queued" });
     return;
   }
   store.upsert(itemId, { status: "downloading", error: undefined });
   try {
     const book =
-      rememberAudiobook(await getLibraryItem(itemId)) ??
+      rememberAudiobook(await getBook(itemId)) ??
       useAudiobookProgressBase.getState().books[itemId];
     if (!book) throw new Error("Audiobook has no audio files");
     store.upsert(itemId, {
@@ -79,9 +105,10 @@ async function runDownload(itemId: string): Promise<void> {
       const existing =
         useAudiobookDownloadsBase.getState().downloads[itemId]?.files[file.ino];
       if (existing && new File(existing.path).exists) continue;
-      const url = audiobookFileDownloadUrl(serverUrl, itemId, file.ino);
+      const url = fileUrl(itemId, file.ino);
+      if (!url) throw new Error("Audiobook server not configured");
       const target = new File(directory, `${file.ino}.${file.ext}`);
-      const result = await fetchFile(url, target);
+      const result = await fetchFile(itemId, url, target);
       if (cancelled.has(itemId) || currentAuthScope() !== scope) {
         try {
           result.delete();
@@ -97,7 +124,8 @@ async function runDownload(itemId: string): Promise<void> {
   } catch (error) {
     if (currentAuthScope() !== scope) return;
     const offline =
-      !getIsOnline() || (axios.isAxiosError(error) && !error.response);
+      !isAudiobookServerReachable(itemId) ||
+      (axios.isAxiosError(error) && !error.response);
     useAudiobookDownloadsBase.getState().upsert(itemId, {
       status: offline ? "queued" : "failed",
       error: error instanceof Error ? error.message : String(error),
@@ -105,7 +133,7 @@ async function runDownload(itemId: string): Promise<void> {
     if (!offline)
       reportError(error, {
         area: "storage",
-        api: "audiobookshelf",
+        ...reportedSource(itemId),
         endpoint: "audiobook-download",
       });
   }
@@ -137,7 +165,7 @@ export function removeAudiobookDownload(itemId: string): void {
   } catch (error) {
     reportError(error, {
       area: "storage",
-      api: "audiobookshelf",
+      ...reportedSource(itemId),
       endpoint: "audiobook-download-remove",
     });
   }
@@ -151,6 +179,9 @@ export function initAudiobookDownloads(): void {
     downloadsStarted = true;
     subscribeIsOnline(() => {
       if (getIsOnline()) resumeAudiobookDownloads();
+    });
+    subscribeEffectiveOnline(() => {
+      if (getIsEffectivelyOnline()) resumeAudiobookDownloads();
     });
   }
   resumeAudiobookDownloads();

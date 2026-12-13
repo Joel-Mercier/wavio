@@ -1,3 +1,4 @@
+import { hasAudiobookSource } from "@/services/audiobooks";
 import {
   getAlbumList2,
   getLeastPlayedAlbums,
@@ -6,7 +7,6 @@ import {
 import { isFeatureEnabled, visibleRecentPlays } from "@/services/features";
 import { currentLibraryCapabilities } from "@/services/libraryContext";
 import useApp from "@/stores/app";
-import { isAudiobookshelfConnected } from "@/stores/audiobookshelf";
 import { currentAuthScope } from "@/stores/auth";
 import { carAutoSettings, SECTION_FEATURES } from "@/stores/carAuto";
 import usePodcasts, { podcastFavoritesForScope } from "@/stores/podcasts";
@@ -62,7 +62,7 @@ export function isSectionAvailable(key: SectionKey): boolean {
         ).length > 0
       );
     case "audiobooks":
-      return isAudiobookshelfConnected();
+      return hasAudiobookSource();
     default:
       return true;
   }

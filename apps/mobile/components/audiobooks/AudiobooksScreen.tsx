@@ -21,29 +21,35 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import {
-  useAbsProgressMap,
-  useAbsShelves,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookShelves,
+  useAudiobookSources,
+  useBookProgress,
+  useJellyfinAudiobookLibraries,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import type { AbsShelf } from "@/services/audiobookshelf/types";
+import type { Shelf } from "@/services/audiobooks/types";
 import useAudiobookDownloadsBase from "@/stores/audiobookDownloads";
 import useAudiobookProgressBase from "@/stores/audiobookProgress";
 import useAudiobookshelf from "@/stores/audiobookshelf";
+import { useAuthBase } from "@/stores/auth";
 
 export const AUDIOBOOKSHELF_SETTINGS_HREF = "/integrations/audiobookshelf";
 
 const BROWSE_VIEWS = ["books", "series", "authors", "collections"] as const;
 
-function shelfTitle(t: TFunction, shelf: AbsShelf) {
+function shelfTitle(t: TFunction, shelf: Shelf) {
   return t(`app.audiobooks.shelves.${shelf.id}`, { defaultValue: shelf.label });
 }
 
 export function AudiobooksNotConfigured() {
   const { t } = useTranslation();
+  const isJellyfin = useAuthBase((s) => s.serverType === "jellyfin");
   return (
     <Box className="items-center px-6 mt-10">
       <Text className="text-primary-50 text-center">
-        {t("app.audiobooks.notConfigured")}
+        {isJellyfin
+          ? t("app.audiobooks.notConfiguredAnySource")
+          : t("app.audiobooks.notConfigured")}
       </Text>
       <Center>
         <FadeOutScaleDown
@@ -63,7 +69,7 @@ function DownloadedBooksRow() {
   const { t } = useTranslation();
   const downloads = useAudiobookDownloadsBase((s) => s.downloads);
   const books = useAudiobookProgressBase((s) => s.books);
-  const progress = useAbsProgressMap();
+  const progressOf = useBookProgress();
   const downloaded = useMemo(
     () =>
       Object.values(downloads)
@@ -92,7 +98,7 @@ function DownloadedBooksRow() {
             itemId={book.itemId}
             title={book.title}
             subtitle={book.author}
-            progress={progress.get(book.itemId)}
+            progress={progressOf({ id: book.itemId })}
           />
         ))}
       </ScrollView>
@@ -110,10 +116,16 @@ export default function AudiobooksScreen() {
   const libraryId = useAudiobookshelf((s) => s.libraryId);
   const setLibraryId = useAudiobookshelf((s) => s.setLibraryId);
   const librarySheetRef = useRef<BottomSheetModal>(null);
-  const { data: shelves, isLoading, error } = useAbsShelves();
-  const progress = useAbsProgressMap();
-  const configured = isConnected && !!serverUrl;
+  useJellyfinAudiobookLibraries();
+  const sources = useAudiobookSources();
+  const { shelves, isLoading, error } = useAudiobookShelves();
+  const progressOf = useBookProgress();
+  const absConnected = isConnected && !!serverUrl;
+  const configured = absConnected || sources.length > 0;
   const library = libraries.find((l) => l.id === libraryId);
+  const views = sources.includes("audiobookshelf")
+    ? BROWSE_VIEWS
+    : BROWSE_VIEWS.filter((view) => view !== "series");
 
   return (
     <Box className="flex-1 h-full">
@@ -142,7 +154,7 @@ export default function AudiobooksScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerClassName="pl-6 pr-4 mb-2 gap-x-2"
             >
-              {libraries.length > 1 && (
+              {absConnected && libraries.length > 1 && (
                 <FadeOutScaleDown
                   onPress={() => librarySheetRef.current?.present()}
                 >
@@ -156,7 +168,7 @@ export default function AudiobooksScreen() {
                   </Badge>
                 </FadeOutScaleDown>
               )}
-              {BROWSE_VIEWS.map((view) => (
+              {views.map((view) => (
                 <FadeOutScaleDown
                   key={view}
                   href={{
@@ -183,28 +195,23 @@ export default function AudiobooksScreen() {
                   <AudiobookShelfRow
                     title={t("app.audiobooks.shelves.continue-listening")}
                     isLoading
-                    progress={progress}
+                    progressOf={progressOf}
                   />
                 )}
-                {shelves?.map((shelf) =>
-                  shelf.type === "book" ||
-                  shelf.type === "series" ||
-                  shelf.type === "authors" ? (
-                    <AudiobookShelfRow
-                      key={shelf.id}
-                      title={shelfTitle(t, shelf)}
-                      shelf={shelf}
-                      progress={progress}
-                    />
-                  ) : null,
-                )}
+                {shelves.map((shelf) => (
+                  <AudiobookShelfRow
+                    key={shelf.id}
+                    title={shelfTitle(t, shelf)}
+                    shelf={shelf}
+                    progressOf={progressOf}
+                  />
+                ))}
                 <DownloadedBooksRow />
-                {!isLoading &&
-                  shelves?.every((shelf) => shelf.entities.length === 0) && (
-                    <Text className="text-primary-100 text-center px-6 mt-10">
-                      {t("app.audiobooks.emptyLibrary")}
-                    </Text>
-                  )}
+                {!isLoading && shelves.length === 0 && (
+                  <Text className="text-primary-100 text-center px-6 mt-10">
+                    {t("app.audiobooks.emptyLibrary")}
+                  </Text>
+                )}
               </>
             )}
           </>

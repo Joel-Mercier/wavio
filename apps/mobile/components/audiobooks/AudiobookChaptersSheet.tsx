@@ -13,7 +13,7 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { useAudiobookChapterPlaying } from "@/hooks/audiobookshelf/useAudiobookNowPlaying";
+import { useAudiobookChapterPlaying } from "@/hooks/audiobooks/useAudiobookNowPlaying";
 import { play, seekAudiobookTo } from "@/services/player";
 import useAudiobookProgressBase from "@/stores/audiobookProgress";
 import { formatLongSeconds } from "@/utils/date";

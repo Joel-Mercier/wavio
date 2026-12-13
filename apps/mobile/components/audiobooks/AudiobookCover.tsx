@@ -2,8 +2,7 @@ import BookHeadphones from "lucide-react-native/icons/book-headphones";
 import { Uniwind } from "uniwind";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
-import { audiobookCoverUrl } from "@/services/audiobookshelf/keys";
-import useAudiobookshelf from "@/stores/audiobookshelf";
+import { useAudiobookCoverUri } from "@/hooks/audiobooks/useAudiobooks";
 import { cn } from "@/utils/tailwind";
 
 interface AudiobookCoverProps {
@@ -20,9 +19,7 @@ export default function AudiobookCover({
   rounded = "rounded-md",
 }: AudiobookCoverProps) {
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
-  const serverUrl = useAudiobookshelf((s) => s.serverUrl);
-  const uri =
-    itemId && serverUrl ? audiobookCoverUrl(serverUrl, itemId) : undefined;
+  const uri = useAudiobookCoverUri(itemId);
   return (
     <ImageWithFallback
       source={uri ? { uri } : undefined}
