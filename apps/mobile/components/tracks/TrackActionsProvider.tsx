@@ -1,7 +1,6 @@
-import {
+import BottomSheet, {
   type BottomSheetModal,
   BottomSheetScrollView,
-  type BottomSheetScrollViewMethods,
 } from "@gorhom/bottom-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
@@ -49,7 +48,9 @@ import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import MusicBrainz from "@/assets/images/musicbrainz.svg";
-import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
+import CenteredBottomSheetModal, {
+  renderBackdrop,
+} from "@/components/CenteredBottomSheetModal";
 import DangerZone, {
   DangerZoneDeleteRow,
 } from "@/components/deletion/DangerZone";
@@ -96,6 +97,7 @@ import {
   useIsTrackAvailableOffline,
 } from "@/hooks/offline";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useCenteredSheetStyle } from "@/hooks/useCenteredSheetStyle";
 import { useFileDeletionAvailable } from "@/hooks/useFileDeletion";
 import {
   useBlockedArtist,
@@ -105,6 +107,7 @@ import {
 } from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { usePersistentBottomSheet } from "@/hooks/usePersistentBottomSheet";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
 import { isTlsTrustFailure } from "@/services/errorReporting";
@@ -173,6 +176,8 @@ function removableQueueIndices(
     ? [queueIndex]
     : [];
 }
+
+const TRACK_MENU_SNAP_POINTS = ["50%", "100%"];
 
 const TrackActionsContext = createContext<TrackActionsApi | null>(null);
 
@@ -260,9 +265,16 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const [clipboardText, setClipboardText] = useState("");
   const [clipoardCopyDone, setClipoardCopyDone] = useState(false);
 
-  const bottomSheetModalRef = useRef<BottomSheetModal>(null);
-
-  const sheetScrollRef = useRef<BottomSheetScrollViewMethods>(null);
+  const {
+    sheetRef: menuRef,
+    scrollRef: sheetScrollRef,
+    openCount: menuOpenCount,
+    isOpen: menuIsOpen,
+    requestOpen: requestMenuOpen,
+    close: closeMenu,
+    handleChange: handleMenuChange,
+  } = usePersistentBottomSheet();
+  const menuStyle = useCenteredSheetStyle();
   const bottomSheetShareModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetShareOptionsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetArtistsModalRef = useRef<BottomSheetModal>(null);
@@ -271,9 +283,9 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
     (nextTrack: Child, nextCtx: TrackActionsContextValue = {}) => {
       setTrack(nextTrack);
       setCtx(nextCtx);
-      bottomSheetModalRef.current?.present();
+      requestMenuOpen();
     },
-    [],
+    [requestMenuOpen],
   );
 
   const addToQueue = useCallback(
@@ -446,7 +458,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   );
 
   const handleGoToArtistPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (hasMultipleArtists) {
       bottomSheetArtistsModalRef.current?.present();
       return;
@@ -464,7 +476,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleGoToAlbumPress = () => {
     if (!track?.albumId) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate(`/albums/${track.albumId}`);
   };
 
@@ -476,7 +488,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handlePlayNextPress = () => {
     if (!track) return;
     const added = useQueue.getState().enqueueNext(childToTrack(track));
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (added === 0) return;
     toast.show({
       placement: "top",
@@ -495,7 +507,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleAddToQueuePress = () => {
     if (!track) return;
     const added = useQueue.getState().addToQueue(childToTrack(track));
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (added === 0) return;
     toast.show({
       placement: "top",
@@ -513,7 +525,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRemoveFromQueuePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const { queue, currentIndex, removeAtIndices } = useQueue.getState();
     const indices = removableQueueIndices(
       queue,
@@ -529,7 +541,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleHidePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const hidden = track;
     const removed = hideTrack(hidden);
     showHiddenToast(
@@ -543,7 +555,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleUnhidePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     unhideTrack(track.id);
     showHiddenToast(
       t("app.hiddenTracks.trackUnhiddenMessage", { title: track.title }),
@@ -552,7 +564,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAllowTrackPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     allowTrack(track);
     showHiddenToast(
       t("app.hiddenTracks.trackAllowedMessage", { title: track.title }),
@@ -561,7 +573,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAllowArtistPress = () => {
     if (!blockedArtist) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     allowArtist(blockedArtist.id);
     showHiddenToast(
       t("app.hiddenTracks.artistAllowedMessage", {
@@ -572,7 +584,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleUnrecommendPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const unrecommended = track;
     const removed = unrecommendTrack(unrecommended);
     showHiddenToast(
@@ -588,7 +600,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRecommendPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     recommendTrack(track.id);
     showHiddenToast(
       t("app.hiddenTracks.trackRecommendedMessage", { title: track.title }),
@@ -597,7 +609,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRecommendCausePress = () => {
     if (!unrecommendedCause) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     recommendCause(unrecommendedCause);
     showHiddenToast(recommendedCauseMessage(t, unrecommendedCause));
   };
@@ -608,7 +620,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
       { id: track.id, ...options },
       {
         onSuccess: (data) => {
-          bottomSheetModalRef.current?.dismiss();
+          closeMenu();
           setClipboardText(data?.shares?.share?.[0]?.url ?? "");
           queryClient.invalidateQueries({ queryKey: ["shares"] });
           bottomSheetShareModalRef.current?.present();
@@ -646,7 +658,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleSharePress = () => {
     if (!track) return;
     if (canTranscodeShares) {
-      bottomSheetModalRef.current?.dismiss();
+      closeMenu();
       bottomSheetShareOptionsModalRef.current?.present();
       return;
     }
@@ -655,7 +667,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAddToPlaylistPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/playlists/add-to-playlist",
       params: { ids: [track.id] },
@@ -669,7 +681,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   // round trip on the one action that exists to be instant.
   const handleQuickAddToPlaylistPress = () => {
     if (!track || !quickTarget) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const cached = queryClient.getQueryData<{ playlist: PlaylistWithSongs }>([
       "playlist",
       quickTarget.id,
@@ -742,25 +754,25 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleSelectMultiplePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     useTrackSelection.getState().enter(track);
   };
 
   const handleRemoveFromPlaylistPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (ctx.handleRemoveFromPlaylist && ctx.index !== undefined) {
       ctx.handleRemoveFromPlaylist(ctx.index.toString());
     }
   };
 
   const handleInfoPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowInfoModal(true);
   };
 
   const handleDeleteFilePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setDeleteTarget({
       kind: "tracks",
       tracks: [{ id: track.id, title: track.title, albumId: track.albumId }],
@@ -769,7 +781,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleSimilarSongsPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/tracks/[id]/similar",
       params: { id: track.id, title: track.title, artist: track.artist },
@@ -778,7 +790,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAudioMuseSimilarPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/tracks/[id]/audiomuse-similar",
       params: { id: track.id, title: track.title },
@@ -789,7 +801,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   // screen.
   const handleAudioMuseSongPathPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/playlists/new-path",
       params: {
@@ -803,7 +815,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleCloseInfoModal = () => setShowInfoModal(false);
 
   const handleCreditsPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowCreditsModal(true);
   };
 
@@ -816,7 +828,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (permissionResponse?.status !== "granted") {
       await requestPermission();
     }
@@ -856,7 +868,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   };
 
   const handleRatingPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowRatingModal(true);
   };
 
@@ -949,7 +961,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleMusicBrainzPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (
       track?.musicBrainzId &&
       (await Linking.canOpenURL(
@@ -964,7 +976,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleOfflineDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     try {
       await offlineDownloadService.downloadTrack(track);
       toast.show({
@@ -998,7 +1010,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRemoveOfflineDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     try {
       await offlineDownloadService.removeDownloadedTrack(track.id);
       toast.show({
@@ -1116,13 +1128,26 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
           </Box>
         </BottomSheetScrollView>
       </CenteredBottomSheetModal>
-      <CenteredBottomSheetModal
-        ref={bottomSheetModalRef}
+      <BottomSheet
+        ref={menuRef}
+        index={-1}
+        enablePanDownToClose
+        enableDynamicSizing={false}
+        snapPoints={TRACK_MENU_SNAP_POINTS}
+        topInset={insets.top}
+        style={menuStyle}
+        backdropComponent={renderBackdrop}
+        onChange={handleMenuChange}
         backgroundStyle={{ backgroundColor: "rgb(41, 41, 41)" }}
         handleIndicatorStyle={{ backgroundColor: "#b3b3b3" }}
       >
         <BottomSheetScrollView
           ref={sheetScrollRef}
+          // The closed sheet stays mounted: keep screen readers out of it.
+          accessibilityElementsHidden={!menuIsOpen}
+          importantForAccessibility={
+            menuIsOpen ? "auto" : "no-hide-descendants"
+          }
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ alignItems: "center" }}
         >
@@ -1526,6 +1551,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
                 )}
                 {fileDeletionAvailable && (
                   <DangerZone
+                    key={menuOpenCount}
                     onReveal={() => sheetScrollRef.current?.scrollToEnd()}
                     itemId={track.id}
                   >
@@ -1539,7 +1565,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
             </Box>
           )}
         </BottomSheetScrollView>
-      </CenteredBottomSheetModal>
+      </BottomSheet>
       <RatingModal
         isOpen={showRatingModal}
         onClose={handleCloseRatingModal}

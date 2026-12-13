@@ -4,6 +4,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
 } from "react";
 import Animated, { useSharedValue, withSpring } from "react-native-reanimated";
 import { Pressable } from "@/components/ui/pressable";
@@ -45,7 +46,10 @@ const FadeOutScaleDown = React.forwardRef<
     const opacity = useSharedValue(restingOpacity);
     const scale = useSharedValue(1);
 
+    const appliedRestingOpacity = useRef(restingOpacity);
     useEffect(() => {
+      if (appliedRestingOpacity.current === restingOpacity) return;
+      appliedRestingOpacity.current = restingOpacity;
       opacity.value = withSpring(restingOpacity, {
         duration: 100,
       });

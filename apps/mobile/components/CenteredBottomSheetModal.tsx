@@ -1,11 +1,13 @@
 import {
   BottomSheetBackdrop,
+  type BottomSheetBackdropProps,
   BottomSheetModal,
   type BottomSheetModalProps,
 } from "@gorhom/bottom-sheet";
 import { forwardRef, useCallback, useEffect, useRef } from "react";
 import { BackHandler, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCenteredSheetStyle } from "@/hooks/useCenteredSheetStyle";
 
 interface CenteredBottomSheetModalProps extends BottomSheetModalProps {
   // Spotify-style two-stage expansion: the sheet opens at ~half height (within
@@ -20,6 +22,12 @@ interface CenteredBottomSheetModalProps extends BottomSheetModalProps {
 // (open at 50%) while sheets shorter than 50% keep their content-height detent.
 // Module-scoped so the array identity stays stable across renders.
 const HALF_EXPAND_SNAP_POINTS = ["50%"];
+
+// Module-scoped: an inline arrow is a new component type on every render, which
+// remounted the backdrop whenever the parent re-rendered.
+export const renderBackdrop = (props: BottomSheetBackdropProps) => (
+  <BottomSheetBackdrop appearsOnIndex={0} disappearsOnIndex={-1} {...props} />
+);
 
 // Wraps gorhom's BottomSheetModal to constrain it to the portrait width and
 // center it. In portrait this is a no-op (maxWidth === screen width); in
@@ -42,14 +50,9 @@ const CenteredBottomSheetModal = forwardRef<
     },
     ref,
   ) => {
-    const { width, height } = useWindowDimensions();
+    const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
-    const maxWidth = Math.min(width, height);
-    // `width:100%`+`maxWidth` constrains the sheet (and is needed for its
-    // content to measure/render). gorhom pins it with left:0/right:0 *after* our
-    // style, so it sits flush-left; symmetric horizontal margins then shift it
-    // to center. Both are 0/no-op in portrait.
-    const margin = Math.max(0, (width - maxWidth) / 2);
+    const centeredStyle = useCenteredSheetStyle();
 
     // Two-stage expansion only applies to dynamically-sized sheets that don't
     // define their own snap points; sheets with explicit `snapPoints` or fixed
@@ -143,17 +146,8 @@ const CenteredBottomSheetModal = forwardRef<
         enableDynamicSizing={enableDynamicSizing}
         maxDynamicContentSize={resolvedMaxDynamicContentSize}
         topInset={resolvedTopInset}
-        style={[
-          { width: "100%", maxWidth, marginLeft: margin, marginRight: margin },
-          style,
-        ]}
-        backdropComponent={(props) => (
-          <BottomSheetBackdrop
-            appearsOnIndex={0}
-            disappearsOnIndex={-1}
-            {...props}
-          />
-        )}
+        style={[centeredStyle, style]}
+        backdropComponent={renderBackdrop}
         {...props}
       />
     );
