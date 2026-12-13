@@ -67,7 +67,8 @@ export async function resolveAnalysisSource(
   track: QueueTrack,
 ): Promise<AnalysisSource | AnalysisRefusal> {
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (downloaded?.path) {
+  // The download record can outlive its file (restore, cleared storage).
+  if (downloaded?.path && downloadedFileExists(downloaded.path)) {
     return { uri: downloaded.path, temporary: false, fingerprint: null };
   }
 
@@ -122,6 +123,14 @@ export async function resolveAnalysisSource(
     analysisByteBudget(track.duration),
   );
   return { uri, temporary: true, fingerprint: null };
+}
+
+function downloadedFileExists(path: string): boolean {
+  try {
+    return new File(path).exists;
+  } catch {
+    return false;
+  }
 }
 
 /**
