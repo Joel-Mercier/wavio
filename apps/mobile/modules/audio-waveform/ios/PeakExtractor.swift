@@ -1,7 +1,8 @@
 import AVFoundation
 import ExpoModulesCore
 
-private let hardDeadline: TimeInterval = 30
+private let minDeadline: TimeInterval = 30
+private let minSpeedup = 4.0
 
 struct PeakResult {
   let peaks: [Int]
@@ -9,7 +10,9 @@ struct PeakResult {
 }
 
 enum PeakExtractor {
-  static func extract(uri: String, buckets: Int, maxDurationMs: Int64) throws -> PeakResult {
+  static func extract(
+    uri: String, buckets: Int, maxDurationMs: Int64, cancelled: CancelFlag
+  ) throws -> PeakResult {
     let url: URL
     if let parsed = URL(string: uri), parsed.scheme != nil {
       url = parsed
@@ -91,16 +94,24 @@ enum PeakExtractor {
       : 0
     let accumulator = FoldingAccumulator(estimatedFrames: estimatedFrames)
 
-    let deadline = Date().addingTimeInterval(hardDeadline)
+    let knownSeconds = declaredSeconds.isFinite && declaredSeconds > 0
+      ? declaredSeconds
+      : Double(maxDurationMs) / 1000
+    let deadlineSeconds = max(minDeadline, knownSeconds * 1.5 / minSpeedup)
+    let deadline = Date().addingTimeInterval(deadlineSeconds)
     var scratch = [Int16]()
     // What the reader actually emits, which is what the frame count counts.
     var outputRate = sourceRate
     var channels = sourceChannels
 
     while reader.status == .reading {
+      if cancelled.isCancelled {
+        reader.cancelReading()
+        throw WaveformCancelledException("cancelled")
+      }
       if Date() > deadline {
         reader.cancelReading()
-        throw WaveformTimeoutException("decode exceeded \(Int(hardDeadline))s")
+        throw WaveformTimeoutException("decode exceeded \(Int(deadlineSeconds))s")
       }
       guard let sampleBuffer = output.copyNextSampleBuffer() else { break }
       if let outputFormat = CMSampleBufferGetFormatDescription(sampleBuffer),

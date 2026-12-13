@@ -28,3 +28,9 @@ final class WaveformTimeoutException: GenericException<String> {
   override var code: String { "ERR_WAVEFORM_TIMEOUT" }
   override var reason: String { "Waveform decode timed out: \(param)" }
 }
+
+/// JS stopped wanting the result. Never cached.
+final class WaveformCancelledException: GenericException<String> {
+  override var code: String { "ERR_WAVEFORM_CANCELLED" }
+  override var reason: String { "Waveform decode cancelled: \(param)" }
+}
