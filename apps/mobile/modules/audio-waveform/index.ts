@@ -22,7 +22,9 @@ type AudioWaveformNativeModule = {
     uri: string,
     buckets: number,
     maxDurationMs: number,
+    requestId: string,
   ): Promise<WaveformPeaks>;
+  cancelExtraction(requestId: string): void;
 };
 
 // Autolinked from `modules/audio-waveform` (registered as `AudioWaveform` via
@@ -52,6 +54,11 @@ export function isPermanentWaveformError(error: unknown): boolean {
   );
 }
 
+/** The decode was abandoned through `cancelExtraction`, so it says nothing about the track. */
+export function isCancelledWaveformError(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === "ERR_WAVEFORM_CANCELLED";
+}
+
 /**
  * Decode a **local** audio file and reduce it to a normalized RMS envelope.
  *
@@ -61,8 +68,8 @@ export function isPermanentWaveformError(error: unknown): boolean {
  * one path that already works, and both platforms' native code stay identical.
  *
  * Runs on a module-owned background thread and never touches the audio session,
- * so it can't disturb playback. Decoding is capped by a wall-clock deadline: on Android it scales
- * with the track's length (at least 30 s); on iOS it is a fixed 30 s.
+ * so it can't disturb playback. Decoding is capped by a wall-clock deadline that
+ * scales with the track's length (at least 30 s).
  *
  * @param uri A `file://` URI, a bare absolute path, or (Android) a `content://`
  *   URI from the local library's SAF tree.
@@ -72,11 +79,13 @@ export function isPermanentWaveformError(error: unknown): boolean {
  *   already hold; this is the backstop for a track whose metadata carried no
  *   duration at all, which would otherwise decode a three-hour audiobook until
  *   the wall-clock deadline. 0 disables the check.
+ * @param requestId Identifies this call to `cancelExtraction`.
  */
 export async function extractPeaks(
   uri: string,
   buckets: number,
   maxDurationMs: number,
+  requestId: string,
 ): Promise<WaveformPeaks> {
   if (!Native) {
     throw new Error(
@@ -84,5 +93,13 @@ export async function extractPeaks(
         "native rebuild (it can't be loaded in Expo Go or on web).",
     );
   }
-  return Native.extractPeaks(uri, buckets, maxDurationMs);
+  return Native.extractPeaks(uri, buckets, maxDurationMs, requestId);
+}
+
+/**
+ * Stop a running `extractPeaks` call, which then rejects with
+ * `ERR_WAVEFORM_CANCELLED`. A no-op once it has settled.
+ */
+export function cancelExtraction(requestId: string): void {
+  Native?.cancelExtraction(requestId);
 }
