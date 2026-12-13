@@ -7,16 +7,15 @@ type SentryReportingInput = {
   // EXPO_PUBLIC_ENV: "development" | "preview" | "production" | unset.
   buildEnv: string | undefined;
   // `extra.sentryEnabled` from app.config.js: true when SENTRY_AUTH_TOKEN was
-  // present at build time, so the build also uploads source maps.
+  // present at build time.
   sentryEnabled: unknown;
   // EXPO_PUBLIC_SENTRY_DSN, so forks can report to their own project.
   dsnOverride: string | undefined;
 };
 
-// Sentry reports only from builds configured for symbolicated reporting.
-// A plain build from source has no source maps and would otherwise send
-// unreadable events (under the official release name) to the project behind the
-// default DSN.
+// Sentry reports only from builds made with the project's Sentry token, so a
+// plain build from source doesn't send events (under the official release name)
+// to the project behind the default DSN.
 export function resolveSentryReporting({
   isDev,
   buildEnv,

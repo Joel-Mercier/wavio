@@ -153,7 +153,7 @@ A single `bun install` at the repo root installs both. Most scripts are exposed 
 
 You do **not** need an NDK or CMake: the only C++ in the repo (TagLib in `apps/mobile/modules/audio-tagger`, FFmpeg's ALAC decoder in `apps/mobile/modules/alac-decoder`) ships as prebuilt `.so` files committed under `jniLibs/`, and Gradle only packages them.
 
-You also do **not** need a Sentry account to develop the app — Sentry is disabled in `__DEV__`, and a release build from source doesn't report either unless it was built with a `SENTRY_AUTH_TOKEN` (so the events can be symbolicated). To opt in, set your own `EXPO_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN` at build time; without a DSN override, events go to the official project. An Expo account is optional too: it's needed for EAS builds and for the `bun run mobile:start`/`android`/`ios`/`web` scripts, but not for the `bunx expo …` workflow below. See [Using your own Expo account](#using-your-own-expo-account).
+You also do **not** need a Sentry account to develop the app — Sentry is disabled in `__DEV__`, and a release build from source doesn't report either unless it was built with a `SENTRY_AUTH_TOKEN`. To opt in, set your own `EXPO_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN` at build time; without a DSN override, events go to the official project. An Expo account is optional too: it's needed for EAS builds and for the `bun run mobile:start`/`android`/`ios`/`web` scripts, but not for the `bunx expo …` workflow below. See [Using your own Expo account](#using-your-own-expo-account).
 
 ### Getting started
 

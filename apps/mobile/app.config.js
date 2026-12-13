@@ -38,8 +38,8 @@ const withFirebaseConfig = (config) =>
       };
 
 // Only a boolean reaches the app, never the token itself: Sentry reports from a
-// build only when SENTRY_AUTH_TOKEN was present at build time, i.e. when the
-// build also uploads source maps (see utils/sentryConfig.ts).
+// build only when SENTRY_AUTH_TOKEN was present at build time, which marks the
+// builds made with the project's Sentry setup (see utils/sentryConfig.ts).
 const withSentryEnabled = (config) => ({
   ...config,
   extra: {
