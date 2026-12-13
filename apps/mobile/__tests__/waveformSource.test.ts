@@ -32,6 +32,9 @@ jest.mock("expo-file-system", () => ({
 
 jest.mock("@/services/backend/streaming", () => ({ analysisUrl: () => null }));
 jest.mock("@/services/network", () => ({ getConnectionType: () => "wifi" }));
+jest.mock("@/services/playback/streamOverDownload", () => ({
+  shouldStreamOverDownload: () => false,
+}));
 jest.mock("@/services/serverHeaders", () => ({
   requestHeadersForUrl: () => ({}),
 }));

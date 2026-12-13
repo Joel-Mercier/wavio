@@ -21,6 +21,7 @@ import {
 } from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import { useServersBase } from "@/stores/servers";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { normalizeServerUrl } from "@/utils/serverUrl";
 
 // Re-exported for the existing importers; defined in utils/userAgent.ts, which
@@ -32,6 +33,8 @@ import { normalizeServerUrl } from "@/utils/serverUrl";
 export { USER_AGENT } from "@/utils/userAgent";
 
 let currentType: NetInfoStateType = "unknown" as NetInfoStateType;
+// NetInfo's isConnectionExpensive: null when unreported or not Wi-Fi/ethernet.
+let currentExpensive: boolean | null = null;
 // Optimistic default — matches the previous per-component useIsOnline behavior
 // of assuming online until the first NetInfo result arrives.
 let isOnline = true;
@@ -122,6 +125,11 @@ let lastPrimaryRecheckAt = 0;
 
 export function getConnectionType(): NetInfoStateType {
   return currentType;
+}
+
+// Stricter than isUnmeteredConnection: a link that doesn't say counts as metered.
+export function getIsUnmeteredNetwork(): boolean {
+  return isUnmeteredConnection(currentType) && currentExpensive === false;
 }
 
 export function getIsOnline(): boolean {
@@ -521,6 +529,11 @@ export function resetServerReachable(): void {
 
 function applyState(state: NetInfoState) {
   const nextOnline = !!state.isConnected;
+  const details = state.details as { isConnectionExpensive?: boolean } | null;
+  currentExpensive =
+    typeof details?.isConnectionExpensive === "boolean"
+      ? details.isConnectionExpensive
+      : null;
   if (state.type !== currentType) {
     const prevType = currentType;
     currentType = state.type;

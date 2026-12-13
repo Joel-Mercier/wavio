@@ -98,6 +98,7 @@ import {
   getEffectiveStreamingFormat,
   getIsEffectivelyOnline,
   getIsOnline,
+  getIsUnmeteredNetwork,
   getServerReachable,
   initConnectionType,
   probeServer,
@@ -237,6 +238,46 @@ describe("getEffectiveStreamingFormat", () => {
   it("falls through to the wifi format when cellular is 'same'", async () => {
     await setCurrentType("cellular");
     expect(getEffectiveStreamingFormat("mp3", "same")).toBe("mp3");
+  });
+});
+
+describe("getIsUnmeteredNetwork", () => {
+  const unmeteredAfter = async (state: Record<string, unknown>) => {
+    const { listener } = await setCurrentType("cellular");
+    listener?.({ isConnected: true, ...state } as unknown as { type: string });
+    return getIsUnmeteredNetwork();
+  };
+
+  it("is true only for wifi or ethernet reported as not expensive", async () => {
+    expect(
+      await unmeteredAfter({
+        type: "wifi",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(true);
+    expect(
+      await unmeteredAfter({
+        type: "ethernet",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(true);
+  });
+
+  it("is false on metered wifi, cellular and links that do not say", async () => {
+    expect(
+      await unmeteredAfter({
+        type: "wifi",
+        details: { isConnectionExpensive: true },
+      }),
+    ).toBe(false);
+    expect(
+      await unmeteredAfter({
+        type: "cellular",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(false);
+    expect(await unmeteredAfter({ type: "wifi", details: {} })).toBe(false);
+    expect(await unmeteredAfter({ type: "wifi" })).toBe(false);
   });
 });
 

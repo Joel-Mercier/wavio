@@ -4,6 +4,7 @@ import { activeFileSource } from "@/services/fileSource";
 import { parseLocalTrackId } from "@/services/local/keys";
 import { queryTrackById } from "@/services/local/repository";
 import { getConnectionType } from "@/services/network";
+import { shouldStreamOverDownload } from "@/services/playback/streamOverDownload";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAuthBase } from "@/stores/auth";
 import useOffline from "@/stores/offline";
@@ -67,9 +68,17 @@ export async function resolveAnalysisSource(
   track: QueueTrack,
 ): Promise<AnalysisSource | AnalysisRefusal> {
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (downloaded?.path) {
-    return { uri: downloaded.path, temporary: false, fingerprint: null };
-  }
+  const downloadedSource: AnalysisSource | null = downloaded?.path
+    ? { uri: downloaded.path, temporary: false, fingerprint: null }
+    : null;
+  // Playback streams a lossy download on unmetered Wi-Fi; the waveform follows.
+  const streamsOverDownload =
+    downloadedSource != null &&
+    downloaded != null &&
+    shouldStreamOverDownload(track.id, downloaded);
+  if (downloadedSource && !streamsOverDownload) return downloadedSource;
+  // If the stream can't be had, fall back to the file we skipped.
+  const fileInstead = streamsOverDownload ? downloadedSource : null;
 
   const localUri = parseLocalTrackId(track.id);
   if (localUri != null) {
@@ -106,22 +115,28 @@ export async function resolveAnalysisSource(
 
   // No active server yet — a sign-out or scope switch racing the settle delay.
   // Transient, so the caller retries rather than writing the track off.
-  if (!useAuthBase.getState().url) return "unavailable";
+  if (!useAuthBase.getState().url) return fileInstead ?? "unavailable";
 
   const remote = analysisUrl(track.id);
-  if (!remote) return "unsupported";
+  if (!remote) return fileInstead ?? "unsupported";
   // Only cellular actually costs the user money; vpn, ethernet and the
   // pre-NetInfo "unknown" are all fine to fetch over. Same test as the bitrate
   // gate in services/network.ts.
   if (getConnectionType() === "cellular") return "metered";
 
-  const uri = await downloadAnalysisCopy(
-    track.id,
-    remote.url,
-    remote.suffix,
-    analysisByteBudget(track.duration),
-  );
-  return { uri, temporary: true, fingerprint: null };
+  try {
+    const uri = await downloadAnalysisCopy(
+      track.id,
+      remote.url,
+      remote.suffix,
+      analysisByteBudget(track.duration),
+    );
+    return { uri, temporary: true, fingerprint: null };
+  } catch (error) {
+    // The stream was only preferred over a good file; don't lose the waveform.
+    if (fileInstead) return fileInstead;
+    throw error;
+  }
 }
 
 /**

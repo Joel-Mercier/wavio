@@ -331,6 +331,12 @@ export default function DownloadsOfflineSection() {
   const capabilities = useCapabilities();
   const downloadsWifiOnly = useApp((store) => store.downloadsWifiOnly);
   const setDownloadsWifiOnly = useApp((store) => store.setDownloadsWifiOnly);
+  const streamOverLossyDownloads = useApp(
+    (store) => store.streamOverLossyDownloads,
+  );
+  const setStreamOverLossyDownloads = useApp(
+    (store) => store.setStreamOverLossyDownloads,
+  );
   const autoSignOutOnServerUnreachable = useApp(
     (store) => store.autoSignOutOnServerUnreachable,
   );
@@ -673,6 +679,16 @@ export default function DownloadsOfflineSection() {
           )}
           value={downloadsWifiOnly}
           onToggle={(value) => setDownloadsWifiOnly(value)}
+        />
+        <SettingsToggleRow
+          label={t(
+            "app.settings.offlineSettings.streamOverLossyDownloadsLabel",
+          )}
+          description={t(
+            "app.settings.offlineSettings.streamOverLossyDownloadsDescription",
+          )}
+          value={streamOverLossyDownloads}
+          onToggle={(value) => setStreamOverLossyDownloads(value)}
         />
         {/* Same gate as the extended-offline row: the on-device library's tracks
             are already files here, so there is nothing to prefetch. */}
