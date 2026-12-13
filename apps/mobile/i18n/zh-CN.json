@@ -2897,6 +2897,7 @@
 					"language": "语言"
 				},
 				"notConfigured": "音频书籍来自一个音频书架服务器。在集成设置中连接您的书库以查看您的书库。",
+				"notConfiguredAnySource": "Audiobooks come from an Audiobookshelf server or from an audiobooks library on your Jellyfin server. Connect Audiobookshelf in the integration settings, or add a books library to Jellyfin, to see them here.",
 				"configure": "连接音频书架",
 				"searchPlaceholder": "搜索音频本",
 				"searchPrompt": "搜索书籍、作者和系列",
@@ -2931,6 +2932,7 @@
 				"removeDownloadDescription": "这本书已下载的文件将从此设备中删除。",
 				"deleteTitle": "删除书",
 				"deleteDescription": "\"{{title}}\" will be removed from the Audiobookshelf library.",
+				"deleteWithFilesDescription": "\"{{title}}\" and its file will be deleted from the server. This can't be undone.",
 				"deleteFilesLabel": "同时删除文件",
 				"deleteFilesDescription": "从服务器磁盘中删除该书的文件。无法撤消。",
 				"deleteErrorMessage": "该书无法删除。",
