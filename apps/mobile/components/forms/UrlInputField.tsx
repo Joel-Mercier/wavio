@@ -67,7 +67,9 @@ export default function UrlInputField({
     onChangeText(`${next}${host}`);
   };
   const handleHostChange = (text: string) => {
-    onChangeText(`${protocol}${stripProtocol(stripHostWhitespace(text))}`);
+    onChangeText(
+      `${protocol}${stripHostWhitespace(stripProtocol(text.trimStart()))}`,
+    );
   };
   return (
     <>

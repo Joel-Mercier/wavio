@@ -41,6 +41,12 @@ describe("UrlInputField host input", () => {
     );
   });
 
+  it("removes the spaces from the host of a pasted URL", () => {
+    expect(
+      typeInto("https://music. example. com/My Music"),
+    ).toHaveBeenCalledWith("https://music.example.com/My Music");
+  });
+
   it("keeps the selected scheme when a URL with another scheme is pasted", () => {
     expect(typeInto("http://nas.local", "https://")).toHaveBeenCalledWith(
       "https://nas.local",
