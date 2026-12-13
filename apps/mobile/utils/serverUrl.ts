@@ -3,6 +3,14 @@
 export const normalizeServerUrl = (value: string): string =>
   value.trim().replace(/([^/:])\/+$/, "$1");
 
+/**
+ * Removes whitespace from the host (and port) of a scheme-less address, leaving
+ * the path alone: a host never contains a space, but an SMB share name can
+ * (`nas/My Music`). Some keyboards insert a space around a typed ".".
+ */
+export const stripHostWhitespace = (value: string): string =>
+  value.replace(/^[^/?#]*/, (authority) => authority.replace(/\s+/g, ""));
+
 /** How many of `servers` share each normalized URL. */
 export function countNormalizedUrls(
   servers: readonly { url?: string }[],
