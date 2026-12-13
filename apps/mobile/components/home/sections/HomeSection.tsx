@@ -6,11 +6,11 @@ import { Uniwind } from "uniwind";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import ErrorDisplay from "@/components/ErrorDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import HomeSectionCarousel from "@/components/home/sections/HomeSectionCarousel";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
-import { ScrollView } from "@/components/ui/scroll-view";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import type { OpenSubsonicErrorResponse } from "@/services/openSubsonic";
@@ -99,13 +99,9 @@ export default function HomeSection({
       {error ? (
         <ErrorDisplay error={error} />
       ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="pl-6 mb-6"
-        >
+        <HomeSectionCarousel sectionKey={title}>
           {isLoading ? skeleton : children}
-        </ScrollView>
+        </HomeSectionCarousel>
       )}
       {!isLoading && !error && isEmpty && <EmptyDisplay />}
     </Box>
