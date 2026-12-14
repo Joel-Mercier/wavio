@@ -5,23 +5,14 @@ import {
   type BottomSheetModalProps,
 } from "@gorhom/bottom-sheet";
 import { forwardRef, useCallback, useEffect, useRef } from "react";
-import { BackHandler, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCenteredSheetStyle } from "@/hooks/useCenteredSheetStyle";
+import { BackHandler } from "react-native";
+import {
+  type CenteredSheetLayoutOptions,
+  useCenteredSheetLayout,
+} from "@/hooks/useCenteredSheetLayout";
 
-interface CenteredBottomSheetModalProps extends BottomSheetModalProps {
-  // Spotify-style two-stage expansion: the sheet opens at ~half height (within
-  // one-handed reach) and drags up to full. On by default; pass `false` for
-  // short sheets whose content never fills half the screen (they'd otherwise
-  // gain a half-height detent above their content and drag up into empty space).
-  enableHalfExpand?: boolean;
-}
-
-// The collapsed detent for `enableHalfExpand`. gorhom (v5) merges this with the
-// dynamic content-height detent and sorts them, so tall sheets get [50%, full]
-// (open at 50%) while sheets shorter than 50% keep their content-height detent.
-// Module-scoped so the array identity stays stable across renders.
-const HALF_EXPAND_SNAP_POINTS = ["50%"];
+type CenteredBottomSheetModalProps = BottomSheetModalProps &
+  Pick<CenteredSheetLayoutOptions, "enableHalfExpand">;
 
 // Module-scoped: an inline arrow is a new component type on every render, which
 // remounted the backdrop whenever the parent re-rendered.
@@ -40,9 +31,9 @@ const CenteredBottomSheetModal = forwardRef<
     {
       style,
       onChange,
-      enableHalfExpand = true,
+      enableHalfExpand,
       snapPoints,
-      enableDynamicSizing = true,
+      enableDynamicSizing,
       maxDynamicContentSize,
       topInset,
       onDismiss,
@@ -50,26 +41,13 @@ const CenteredBottomSheetModal = forwardRef<
     },
     ref,
   ) => {
-    const { height } = useWindowDimensions();
-    const insets = useSafeAreaInsets();
-    const centeredStyle = useCenteredSheetStyle();
-
-    // Two-stage expansion only applies to dynamically-sized sheets that don't
-    // define their own snap points; sheets with explicit `snapPoints` or fixed
-    // sizing (selects, tag pickers) keep their own layout.
-    const halfExpand =
-      enableHalfExpand && enableDynamicSizing && snapPoints === undefined;
-    // With half-expand the full detent stops at `topInset` (below the status
-    // bar, leaving a grab zone for the OS notification tray), so no extra cap is
-    // needed. Otherwise cap dynamic content at ~80% so a tall sheet's handle
-    // never reaches the top edge with nothing left to drag down.
-    const resolvedSnapPoints = halfExpand
-      ? HALF_EXPAND_SNAP_POINTS
-      : snapPoints;
-    const resolvedTopInset = halfExpand ? insets.top : topInset;
-    const resolvedMaxDynamicContentSize = halfExpand
-      ? maxDynamicContentSize
-      : (maxDynamicContentSize ?? height * 0.8);
+    const { style: centeredStyle, ...layout } = useCenteredSheetLayout({
+      enableHalfExpand,
+      snapPoints,
+      enableDynamicSizing,
+      maxDynamicContentSize,
+      topInset,
+    });
 
     // Dismiss the sheet on the Android hardware back button while it's open, so
     // every sheet built on this wrapper is back-dismissible without each call
@@ -142,10 +120,7 @@ const CenteredBottomSheetModal = forwardRef<
         ref={setRefs}
         onChange={handleChange}
         onDismiss={handleDismiss}
-        snapPoints={resolvedSnapPoints}
-        enableDynamicSizing={enableDynamicSizing}
-        maxDynamicContentSize={resolvedMaxDynamicContentSize}
-        topInset={resolvedTopInset}
+        {...layout}
         style={[centeredStyle, style]}
         backdropComponent={renderBackdrop}
         {...props}

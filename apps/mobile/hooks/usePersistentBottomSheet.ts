@@ -14,18 +14,26 @@ import { BackHandler } from "react-native";
 // content instead of mounting it. It is a plain `BottomSheet` rather than a
 // `BottomSheetModal`: a closed-but-mounted modal stays in gorhom's sheet queue,
 // and another sheet closing would restore it as a ghost reopen.
+//
+// `visible` spans what a modal's mounted lifetime used to: from the open
+// request until the close animation has finished. Consumers hang everything a
+// closed modal didn't have on it (backdrop, screen-reader access, content
+// re-renders), so a closed sheet costs nothing.
 export function usePersistentBottomSheet() {
   const sheetRef = useRef<ElementRef<typeof BottomSheet>>(null);
   const scrollRef = useRef<BottomSheetScrollViewMethods>(null);
   const isVisibleRef = useRef(false);
   const [openCount, setOpenCount] = useState(0);
-  const [isOpen, setIsOpen] = useState(false);
+  const [visible, setVisible] = useState(false);
 
-  const requestOpen = useCallback(() => setOpenCount((count) => count + 1), []);
+  const requestOpen = useCallback(() => {
+    setVisible(true);
+    setOpenCount((count) => count + 1);
+  }, []);
   const close = useCallback(() => sheetRef.current?.close(), []);
   const handleChange = useCallback((index: number) => {
     isVisibleRef.current = index >= 0;
-    setIsOpen(index >= 0);
+    setVisible(index >= 0);
   }, []);
 
   useLayoutEffect(() => {
@@ -50,7 +58,7 @@ export function usePersistentBottomSheet() {
     sheetRef,
     scrollRef,
     openCount,
-    isOpen,
+    visible,
     requestOpen,
     close,
     handleChange,

@@ -19,10 +19,13 @@ beforeEach(() => {
     });
 });
 
-function mountHook() {
+function mountHook(
+  onRender?: (result: ReturnType<typeof usePersistentBottomSheet>) => void,
+) {
   const result = {} as ReturnType<typeof usePersistentBottomSheet>;
   function Probe() {
     Object.assign(result, usePersistentBottomSheet());
+    onRender?.(result);
     return null;
   }
   let renderer!: TestRenderer.ReactTestRenderer;
@@ -70,15 +73,22 @@ it("leaves the back button alone while the sheet is closed", () => {
 
 it("closes the sheet on back while it is open", () => {
   const { result } = mountHook();
-  result.handleChange(0);
+  act(() => result.handleChange(0));
   expect(backPress?.()).toBe(true);
   expect(sheet.close).toHaveBeenCalledTimes(1);
 });
 
+it("leaves the back button to navigation until the sheet reaches a detent, like the modal it replaces", () => {
+  const { result } = mountHook();
+  act(() => result.requestOpen());
+  expect(backPress?.()).toBe(false);
+  expect(sheet.close).not.toHaveBeenCalled();
+});
+
 it("leaves the back button alone again once the sheet has closed", () => {
   const { result } = mountHook();
-  result.handleChange(1);
-  result.handleChange(-1);
+  act(() => result.handleChange(1));
+  act(() => result.handleChange(-1));
   expect(backPress?.()).toBe(false);
 });
 
@@ -88,11 +98,37 @@ it("removes the back listener on unmount", () => {
   expect(removeListener).toHaveBeenCalledTimes(1);
 });
 
-it("reports open only while the sheet is at a detent, so closed content can be hidden from screen readers", () => {
+it("is hidden until an open request", () => {
   const { result } = mountHook();
-  expect(result.isOpen).toBe(false);
+  expect(result.visible).toBe(false);
+});
+
+it("becomes visible in the same render as the open request", () => {
+  const renders: boolean[] = [];
+  const { result } = mountHook((r) => renders.push(r.visible));
+  renders.length = 0;
+  act(() => result.requestOpen());
+  expect(renders).toEqual([true]);
+  expect(result.visible).toBe(true);
+});
+
+it("stays visible through the close animation, until the sheet reports it closed", () => {
+  const { result } = mountHook();
+  act(() => result.requestOpen());
+  act(() => result.handleChange(1));
   act(() => result.handleChange(0));
-  expect(result.isOpen).toBe(true);
+  expect(result.visible).toBe(true);
+  act(() => result.close());
+  expect(result.visible).toBe(true);
   act(() => result.handleChange(-1));
-  expect(result.isOpen).toBe(false);
+  expect(result.visible).toBe(false);
+});
+
+it("is visible again when the sheet reaches a detent after a late closed report", () => {
+  const { result } = mountHook();
+  act(() => result.requestOpen());
+  act(() => result.handleChange(-1));
+  expect(result.visible).toBe(false);
+  act(() => result.handleChange(0));
+  expect(result.visible).toBe(true);
 });
