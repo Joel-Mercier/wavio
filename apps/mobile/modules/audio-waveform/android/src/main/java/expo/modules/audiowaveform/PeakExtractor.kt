@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
@@ -57,7 +58,10 @@ object PeakExtractor {
   ): ParcelFileDescriptor? {
     val parsed = Uri.parse(uri)
     if (parsed.scheme == null || parsed.scheme == "file") {
-      extractor.setDataSource(parsed.path ?: uri)
+      val path = parsed.path ?: uri
+      // Otherwise setDataSource's IOException is reported as a permanent decode failure.
+      if (!File(path).canRead()) throw WaveformSourceException("cannot read $uri")
+      extractor.setDataSource(path)
       return null
     }
     // `content://` (the local library's SAF tree). Open the fd explicitly rather
