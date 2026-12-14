@@ -1753,6 +1753,8 @@
 					"manageDownloadsAction": "Управлять",
 					"downloadsWifiOnlyLabel": "Скачивать только через Wi-Fi",
 					"downloadsWifiOnlyDescription": "Скачивать треки только по Wi-Fi. При переходе на мобильный интернет загрузка встанет на паузу.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Предварительная загрузка следующих треков",
 					"trackCacheDescription": "Тихо загрузите следующие несколько треков из очереди, чтобы воспроизведение продолжалось даже при нестабильном приёме сигнала. Эти копии являются временными и заменяются по мере прослушивания — они не сохраняются как загруженные файлы.",
 					"trackCacheCountLabel": "Дорожки для предварительной загрузки",
