@@ -1667,6 +1667,8 @@
 					"manageDownloadsAction": "Gerenciar",
 					"downloadsWifiOnlyLabel": "Baixar somente por Wi-Fi",
 					"downloadsWifiOnlyDescription": "Pause a fila de downloads quando estiver usando a rede móvel. A descarga será retomada automaticamente assim que o Wi-Fi voltar.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Carregar antecipadamente as próximas faixas",
 					"trackCacheDescription": "Baixe discretamente as próximas faixas da fila para que a reprodução continue mesmo com recepção instável. Essas cópias são temporárias e são substituídas à medida que você ouve — não são downloads salvos.",
 					"trackCacheCountLabel": "Faixas a serem pré-carregadas",
