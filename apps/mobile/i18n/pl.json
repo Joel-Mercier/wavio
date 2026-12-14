@@ -1753,6 +1753,8 @@
 					"manageDownloadsAction": "Zarządzaj",
 					"downloadsWifiOnlyLabel": "Pobierz tylko przez Wi-Fi",
 					"downloadsWifiOnlyDescription": "Wstrzymaj kolejkę pobierania podczas połączenia komórkowego. Wznów automatycznie po powrocie Wi-Fi.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Przeciągnij nadchodzące utwory",
 					"trackCacheDescription": "Ostrożnie pobierz następne utwory w kolejce, więc odtwarzanie ciągle przebiega przez patchliwe odbiór. Te kopie są tymczasowe i są zastępowane podczas słuchania — nie są zapisywane pobierania.",
 					"trackCacheCountLabel": "Utwory do preferowania",
