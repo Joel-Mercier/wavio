@@ -27,6 +27,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import * as Application from "expo-application";
+import Constants from "expo-constants";
 import { AppState, type AppStateStatus, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -60,14 +61,24 @@ import { initWidget } from "@/services/widget";
 import useApp from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import { logError } from "@/utils/log";
+import { resolveSentryReporting } from "@/utils/sentryConfig";
+
+const sentryReporting = resolveSentryReporting({
+  isDev: __DEV__,
+  buildEnv: process.env.EXPO_PUBLIC_ENV,
+  sentryEnabled: Constants.expoConfig?.extra?.sentryEnabled,
+  dsnOverride: process.env.EXPO_PUBLIC_SENTRY_DSN,
+});
 
 sentryInit({
-  dsn: "https://fdd67c7590ff4b680308d9dae6640460@o4511401546285056.ingest.de.sentry.io/4511401549758544",
+  dsn: sentryReporting.dsn,
 
-  // Report from every non-dev build — preview and production — so issues are
+  // Report from the official preview and production builds, so issues are
   // caught during QA, not only after release. Tagged by `environment` so the
-  // two can be filtered apart in Sentry.
-  enabled: !__DEV__ && process.env.EXPO_PUBLIC_ENV !== "development",
+  // two can be filtered apart in Sentry. Builds from source report nothing
+  // unless they were built with a SENTRY_AUTH_TOKEN (and, for a fork, their own
+  // EXPO_PUBLIC_SENTRY_DSN) — see utils/sentryConfig.ts.
+  enabled: sentryReporting.enabled,
   environment: process.env.EXPO_PUBLIC_ENV ?? "development",
 
   // Tie events to the shipped binary so uploaded source maps / dSYMs resolve

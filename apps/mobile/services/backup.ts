@@ -16,6 +16,7 @@ import {
   GLOBAL_KEYS,
   SCOPED_STORE_NAMES,
 } from "@/services/backupStoreKeys";
+import { reconcileDownloads } from "@/services/offline/missingDownloads";
 import {
   buildScopeRemap,
   remapOfflineTrackPaths,
@@ -372,7 +373,13 @@ export async function restoreBackup(
     for (const [key, value] of Object.entries(values)) {
       if (isBackupExcluded(key)) continue;
       const sanitized = sanitizeForBackup(key, value);
-      if (sanitized !== undefined) storage.set(`${scope}:${key}`, sanitized);
+      if (sanitized === undefined) continue;
+      storage.set(
+        `${scope}:${key}`,
+        key === "offlineStore"
+          ? withoutMissingDownloads(sanitized, scope)
+          : sanitized,
+      );
     }
   }
 
@@ -405,6 +412,36 @@ export async function restoreBackup(
     ? servers.getServerById(target.serverId)
     : servers.getServerByUrl(target.url);
   return { serverId: server?.id ?? null, username: target.username || null };
+}
+
+// A backup carries download records but never their files. Collections are
+// kept on purpose: they show as partial and re-download with one tap.
+function withoutMissingDownloads(raw: string, scope: string): string {
+  try {
+    const parsed = JSON.parse(raw) as {
+      state?: {
+        downloadedTracks?: Record<string, { path?: unknown }>;
+        downloadProgress?: Record<string, unknown>;
+      };
+    };
+    const state = parsed?.state;
+    const tracks = state?.downloadedTracks;
+    if (!state || !tracks || typeof tracks !== "object") return raw;
+    const { missing, moved } = reconcileDownloads(tracks, scope, {
+      thorough: true,
+    });
+    if (missing.length === 0 && Object.keys(moved).length === 0) return raw;
+    for (const id of missing) {
+      delete tracks[id];
+      delete state.downloadProgress?.[id];
+    }
+    for (const [id, path] of Object.entries(moved)) {
+      tracks[id] = { ...tracks[id], path };
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return raw;
+  }
 }
 
 // Reads the restored (server, user) from the backup's persisted auth blob

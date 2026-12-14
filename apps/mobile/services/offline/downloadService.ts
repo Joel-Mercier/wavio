@@ -35,6 +35,7 @@ import {
   resolveTargetDirectory,
 } from "@/services/offline/downloadDestination";
 import { albumSegments, exportFileName } from "@/services/offline/fileNaming";
+import { reconcileDownloads } from "@/services/offline/missingDownloads";
 import { ensureFreshAccessToken } from "@/services/oidc/session";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAppBase } from "@/stores/app";
@@ -479,6 +480,12 @@ export class OfflineDownloadService {
       clearBackgroundTimer(this.retryTimer);
       this.retryTimer = null;
     }
+
+    offlineStore.removeManyDownloadedTracks(
+      reconcileDownloads(offlineStore.downloadedTracks, currentAuthScope(), {
+        thorough: false,
+      }).missing,
+    );
 
     const sized: OfflineTrack[] = [];
     for (const track of offlineStore.getDownloadedTracksList()) {

@@ -25,3 +25,7 @@ class WaveformSourceException(message: String) :
 /** Decode ran past its wall-clock deadline. Transient. */
 class WaveformTimeoutException(message: String) :
   CodecFailure("ERR_WAVEFORM_TIMEOUT", message)
+
+/** JS stopped wanting the result. Never cached. */
+class WaveformCancelledException(message: String) :
+  CodecFailure("ERR_WAVEFORM_CANCELLED", message)

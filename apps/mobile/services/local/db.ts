@@ -18,7 +18,7 @@ import { logError } from "@/utils/log";
 // never mixes one account's local library into another's. The handle follows the
 // active scope automatically (see `getLocalLibraryDb`).
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const currentScope = currentAuthScope;
 
@@ -788,6 +788,13 @@ async function migrate(db: SQLiteDatabase): Promise<void> {
     if (version > 0 && version < 9) {
       // v9: record each track's FTS rowid so deletes stop scanning the table.
       await backfillFtsRowids(db);
+    }
+    if (version > 0 && version < 10) {
+      // v10: missing downloads were cached as permanent waveform failures, and
+      // only local-library rows can be told apart from them.
+      await db.runAsync(
+        "DELETE FROM waveforms WHERE status = 'failed' AND fingerprint IS NULL",
+      );
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });

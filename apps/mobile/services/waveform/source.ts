@@ -3,8 +3,9 @@ import { analysisUrl } from "@/services/backend/streaming";
 import { activeFileSource } from "@/services/fileSource";
 import { parseLocalTrackId } from "@/services/local/keys";
 import { queryTrackById } from "@/services/local/repository";
-import { getConnectionType } from "@/services/network";
-import { shouldStreamOverDownload } from "@/services/playback/streamOverDownload";
+import { getConnectionType, getIsEffectivelyOnline } from "@/services/network";
+import { downloadedFileIsReadable } from "@/services/offline/downloadDestination";
+import { mustStreamOverOffline } from "@/services/playback/decodeFallback";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAuthBase } from "@/stores/auth";
 import useOffline from "@/stores/offline";
@@ -67,18 +68,10 @@ const analysisDir = (): Directory => new Directory(Paths.cache, "waveform");
 export async function resolveAnalysisSource(
   track: QueueTrack,
 ): Promise<AnalysisSource | AnalysisRefusal> {
-  const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  const downloadedSource: AnalysisSource | null = downloaded?.path
-    ? { uri: downloaded.path, temporary: false, fingerprint: null }
-    : null;
-  // Playback streams a lossy download on unmetered Wi-Fi; the waveform follows.
-  const streamsOverDownload =
-    downloadedSource != null &&
-    downloaded != null &&
-    shouldStreamOverDownload(track.id, downloaded);
-  if (downloadedSource && !streamsOverDownload) return downloadedSource;
-  // If the stream can't be had, fall back to the file we skipped.
-  const fileInstead = streamsOverDownload ? downloadedSource : null;
+  const downloaded = usableDownloadPath(track.id);
+  if (downloaded) {
+    return { uri: downloaded, temporary: false, fingerprint: null };
+  }
 
   const localUri = parseLocalTrackId(track.id);
   if (localUri != null) {
@@ -113,29 +106,42 @@ export async function resolveAnalysisSource(
     return { uri: copied, temporary: true, fingerprint: null };
   }
 
-  // No active server yet — a sign-out or scope switch racing the settle delay.
-  // Transient, so the caller retries rather than writing the track off.
-  if (!useAuthBase.getState().url) return fileInstead ?? "unavailable";
+  // No server, or none reachable right now. Transient, so the caller retries
+  // later instead of caching an offline fetch failure for a day.
+  if (!useAuthBase.getState().url || !getIsEffectivelyOnline()) {
+    return "unavailable";
+  }
 
   const remote = analysisUrl(track.id);
-  if (!remote) return fileInstead ?? "unsupported";
+  if (!remote) return "unsupported";
   // Only cellular actually costs the user money; vpn, ethernet and the
   // pre-NetInfo "unknown" are all fine to fetch over. Same test as the bitrate
   // gate in services/network.ts.
   if (getConnectionType() === "cellular") return "metered";
 
+  const uri = await downloadAnalysisCopy(
+    track.id,
+    remote.url,
+    remote.suffix,
+    analysisByteBudget(track.duration),
+  );
+  return { uri, temporary: true, fingerprint: null };
+}
+
+// Unlike the player's check, app-storage paths are verified too: a missing file
+// would be cached as undecodable, and this runs once per decode, not per queue
+// entry.
+function usableDownloadPath(trackId: string): string | null {
+  if (mustStreamOverOffline(trackId)) return null;
+  const path = useOffline.getState().getDownloadedTrack(trackId)?.path;
+  if (!path) return null;
+  if (path.startsWith("content://")) {
+    return downloadedFileIsReadable(path) ? path : null;
+  }
   try {
-    const uri = await downloadAnalysisCopy(
-      track.id,
-      remote.url,
-      remote.suffix,
-      analysisByteBudget(track.duration),
-    );
-    return { uri, temporary: true, fingerprint: null };
-  } catch (error) {
-    // The stream was only preferred over a good file; don't lose the waveform.
-    if (fileInstead) return fileInstead;
-    throw error;
+    return new File(path).exists ? path : null;
+  } catch {
+    return null;
   }
 }
 
