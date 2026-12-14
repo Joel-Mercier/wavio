@@ -1624,6 +1624,8 @@
 					"manageDownloadsAction": "管理",
 					"downloadsWifiOnlyLabel": "仅通过 Wi-Fi 下载",
 					"downloadsWifiOnlyDescription": "使用移动网络时暂停下载，Wi-Fi 连接后恢复下载。",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "预加载后续曲目",
 					"trackCacheDescription": "在队列中静默下载接下来的几首曲目，以便在信号不稳定的情况下播放仍能继续。这些副本是临时性的，会在您收听时被替换——它们并非已保存的下载内容。",
 					"trackCacheCountLabel": "需预取的曲目",
