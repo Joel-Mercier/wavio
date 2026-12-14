@@ -1667,6 +1667,8 @@
 					"manageDownloadsAction": "Gestionar",
 					"downloadsWifiOnlyLabel": "Descargar solo a través de Wi-Fi",
 					"downloadsWifiOnlyDescription": "Poner en pausa la cola de descargas cuando se utilice la red móvil. Se reanuda automáticamente cuando se vuelve a conectar a una red Wi-Fi.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Cargar previamente las próximas canciones",
 					"trackCacheDescription": "Descarga en segundo plano las próximas canciones de la cola para que la reproducción continúe aunque la recepción sea irregular. Estas copias son temporales y se sustituyen a medida que las escuchas; no se guardan como descargas.",
 					"trackCacheCountLabel": "Pistas que se deben precargar",
