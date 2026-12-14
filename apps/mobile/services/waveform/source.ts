@@ -3,7 +3,9 @@ import { analysisUrl } from "@/services/backend/streaming";
 import { activeFileSource } from "@/services/fileSource";
 import { parseLocalTrackId } from "@/services/local/keys";
 import { queryTrackById } from "@/services/local/repository";
-import { getConnectionType } from "@/services/network";
+import { getConnectionType, getIsEffectivelyOnline } from "@/services/network";
+import { downloadedFileIsReadable } from "@/services/offline/downloadDestination";
+import { mustStreamOverOffline } from "@/services/playback/decodeFallback";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAuthBase } from "@/stores/auth";
 import useOffline from "@/stores/offline";
@@ -66,10 +68,9 @@ const analysisDir = (): Directory => new Directory(Paths.cache, "waveform");
 export async function resolveAnalysisSource(
   track: QueueTrack,
 ): Promise<AnalysisSource | AnalysisRefusal> {
-  const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  // The download record can outlive its file (restore, cleared storage).
-  if (downloaded?.path && downloadedFileExists(downloaded.path)) {
-    return { uri: downloaded.path, temporary: false, fingerprint: null };
+  const downloaded = usableDownloadPath(track.id);
+  if (downloaded) {
+    return { uri: downloaded, temporary: false, fingerprint: null };
   }
 
   const localUri = parseLocalTrackId(track.id);
@@ -105,9 +106,11 @@ export async function resolveAnalysisSource(
     return { uri: copied, temporary: true, fingerprint: null };
   }
 
-  // No active server yet — a sign-out or scope switch racing the settle delay.
-  // Transient, so the caller retries rather than writing the track off.
-  if (!useAuthBase.getState().url) return "unavailable";
+  // No server, or none reachable right now. Transient, so the caller retries
+  // later instead of caching an offline fetch failure for a day.
+  if (!useAuthBase.getState().url || !getIsEffectivelyOnline()) {
+    return "unavailable";
+  }
 
   const remote = analysisUrl(track.id);
   if (!remote) return "unsupported";
@@ -125,11 +128,20 @@ export async function resolveAnalysisSource(
   return { uri, temporary: true, fingerprint: null };
 }
 
-function downloadedFileExists(path: string): boolean {
+// Unlike the player's check, app-storage paths are verified too: a missing file
+// would be cached as undecodable, and this runs once per decode, not per queue
+// entry.
+function usableDownloadPath(trackId: string): string | null {
+  if (mustStreamOverOffline(trackId)) return null;
+  const path = useOffline.getState().getDownloadedTrack(trackId)?.path;
+  if (!path) return null;
+  if (path.startsWith("content://")) {
+    return downloadedFileIsReadable(path) ? path : null;
+  }
   try {
-    return new File(path).exists;
+    return new File(path).exists ? path : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

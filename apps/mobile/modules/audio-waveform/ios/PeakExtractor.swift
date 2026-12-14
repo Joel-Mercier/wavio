@@ -20,6 +20,11 @@ enum PeakExtractor {
       url = URL(fileURLWithPath: uri)
     }
 
+    // Otherwise AVURLAsset reports a missing file as a permanent "no audio track".
+    if url.isFileURL, !FileManager.default.isReadableFile(atPath: url.path) {
+      throw WaveformSourceException("cannot read \(uri)")
+    }
+
     // AVURLAsset infers the container from the file EXTENSION for file:// URLs,
     // unlike Android's extractor which sniffs content. A temp file named without
     // a real extension fails here and only here, which reads as an iOS-only
