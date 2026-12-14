@@ -1667,6 +1667,8 @@
 					"manageDownloadsAction": "Verwalten",
 					"downloadsWifiOnlyLabel": "Nur über WLAN herunterladen",
 					"downloadsWifiOnlyDescription": "Die Download-Warteschlange wird bei Nutzung des Mobilfunknetzes angehalten. Sie wird automatisch fortgesetzt, sobald wieder eine WLAN-Verbindung besteht.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Anstehende Titel vorab laden",
 					"trackCacheDescription": "Laden Sie die nächsten Titel in der Warteschlange im Hintergrund herunter, damit die Wiedergabe auch bei unregelmäßigem Empfang weiterläuft. Diese Kopien sind nur vorübergehend und werden während des Abspielens ersetzt – es handelt sich nicht um gespeicherte Downloads.",
 					"trackCacheCountLabel": "Zu ladende Titel",
