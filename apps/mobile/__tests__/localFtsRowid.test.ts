@@ -141,6 +141,8 @@ async function writeTrack(
   );
 }
 
+const LATEST_SCHEMA = 10;
+
 const userVersion = () =>
   (raw().prepare("PRAGMA user_version").get() as { user_version: number })
     .user_version;
@@ -185,7 +187,7 @@ const ftsDeletes = () =>
 describe("migration to v9", () => {
   it("creates the column on a fresh install, with nothing to backfill", async () => {
     const db = await getLocalLibraryDb();
-    expect(userVersion()).toBe(9);
+    expect(userVersion()).toBe(LATEST_SCHEMA);
     for (const [id, title, artist] of TRACKS) {
       await writeTrack(db, id, title, artist);
     }
@@ -217,7 +219,7 @@ describe("migration to v9", () => {
 
     await reopen();
 
-    expect(userVersion()).toBe(9);
+    expect(userVersion()).toBe(LATEST_SCHEMA);
     expectOneMappedRowPerTrack();
     expect(match("ghost")).toEqual([]);
     expect(match("song")).toEqual(["t2", "t3", "t4"]);
@@ -246,7 +248,7 @@ describe("migration to v9", () => {
 
     await reopen();
 
-    expect(userVersion()).toBe(9);
+    expect(userVersion()).toBe(LATEST_SCHEMA);
     expectOneMappedRowPerTrack();
     // Only the rebuilt `normalized` column spells "Hæd" this way.
     expect(match("haed")).toEqual(["t1"]);
@@ -282,8 +284,50 @@ describe("migration to v9", () => {
     expect(match("remix")).toEqual(["t2"]);
 
     await getLocalLibraryDb();
-    expect(userVersion()).toBe(9);
+    expect(userVersion()).toBe(LATEST_SCHEMA);
     expectOneMappedRowPerTrack();
+  });
+});
+
+describe("migration to v10", () => {
+  const writeWaveformRow = (
+    id: string,
+    status: string,
+    fingerprint: string | null,
+  ) =>
+    raw()
+      .prepare(
+        "INSERT INTO waveforms (id, peaks, bucket_count, duration_ms, status, fingerprint, version, attempts, created_at, last_used_at) VALUES (?, NULL, 0, 0, ?, ?, 1, 1, 0, 0)",
+      )
+      .run(id, status, fingerprint);
+
+  const waveformIds = () =>
+    (
+      raw().prepare("SELECT id FROM waveforms ORDER BY id").all() as {
+        id: string;
+      }[]
+    ).map((r) => r.id);
+
+  it("forgets waveform failures that may have been a missing download", async () => {
+    await getLocalLibraryDb();
+    writeWaveformRow("download-failed", "failed", null);
+    writeWaveformRow("local-failed", "failed", "1024:1");
+    writeWaveformRow("ready", "ready", null);
+    raw().exec("PRAGMA user_version = 9");
+
+    await reopen();
+
+    expect(userVersion()).toBe(LATEST_SCHEMA);
+    expect(waveformIds()).toEqual(["local-failed", "ready"]);
+  });
+
+  it("only runs once", async () => {
+    await getLocalLibraryDb();
+    writeWaveformRow("failed-later", "failed", null);
+
+    await reopen();
+
+    expect(waveformIds()).toEqual(["failed-later"]);
   });
 });
 
