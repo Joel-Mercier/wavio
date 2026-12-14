@@ -99,6 +99,7 @@ const INTERNET_CHECK_TIMEOUT_MS = 4000;
 const OFFLINE_GRACE_MS = 2500;
 
 const typeListeners = new Set<(type: NetInfoStateType) => void>();
+const unmeteredListeners = new Set<() => void>();
 const onlineListeners = new Set<() => void>();
 const reachableListeners = new Set<() => void>();
 const routeSwapListeners = new Set<(swap: RouteSwap) => void>();
@@ -130,6 +131,15 @@ export function getConnectionType(): NetInfoStateType {
 // Stricter than isUnmeteredConnection: a link that doesn't say counts as metered.
 export function getIsUnmeteredNetwork(): boolean {
   return isUnmeteredConnection(currentType) && currentExpensive === false;
+}
+
+// Fires when getIsUnmeteredNetwork() flips, including a metered change on the
+// same transport (a hotspot, or the user marking the Wi-Fi as metered).
+export function subscribeUnmeteredNetwork(cb: () => void): () => void {
+  unmeteredListeners.add(cb);
+  return () => {
+    unmeteredListeners.delete(cb);
+  };
 }
 
 export function getIsOnline(): boolean {
@@ -529,6 +539,7 @@ export function resetServerReachable(): void {
 
 function applyState(state: NetInfoState) {
   const nextOnline = !!state.isConnected;
+  const wasUnmetered = getIsUnmeteredNetwork();
   const details = state.details as { isConnectionExpensive?: boolean } | null;
   currentExpensive =
     typeof details?.isConnectionExpensive === "boolean"
@@ -538,6 +549,9 @@ function applyState(state: NetInfoState) {
     const prevType = currentType;
     currentType = state.type;
     for (const cb of typeListeners) cb(currentType);
+    if (getIsUnmeteredNetwork() !== wasUnmetered) {
+      for (const cb of unmeteredListeners) cb();
+    }
     // Transport handoff while staying online (e.g. WiFi→cellular): revalidate the
     // server on the new network now instead of waiting up to HEARTBEAT_MS. The
     // FAILURES_BEFORE_UNREACHABLE grace window absorbs a transient miss for a
@@ -554,6 +568,8 @@ function applyState(state: NetInfoState) {
     ) {
       probeServerPreferringPrimary();
     }
+  } else if (getIsUnmeteredNetwork() !== wasUnmetered) {
+    for (const cb of unmeteredListeners) cb();
   }
   if (nextOnline) {
     // Connectivity is present: cancel any pending offline flip from a transient

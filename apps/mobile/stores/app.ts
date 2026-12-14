@@ -277,7 +277,6 @@ interface AppStore {
   ) => void;
   downloadsWifiOnly: boolean;
   setDownloadsWifiOnly: (downloadsWifiOnly: boolean) => void;
-  // Stream instead of a worse-sounding download on unmetered Wi-Fi.
   streamOverLossyDownloads: boolean;
   setStreamOverLossyDownloads: (streamOverLossyDownloads: boolean) => void;
   // Format offline downloads are stored in, independent of the streaming

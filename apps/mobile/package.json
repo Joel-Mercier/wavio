@@ -53,7 +53,7 @@
     "@legendapp/list": "^3.7.2",
     "@legendapp/motion": "^2.5.3",
     "@react-native-community/datetimepicker": "9.2.1",
-    "@react-native-community/netinfo": "^12.0.1",
+    "@react-native-community/netinfo": "12.0.1",
     "@react-native-masked-view/masked-view": "^0.3.2",
     "@sentry/react-native": "~8.28.0",
     "@tanstack/react-form": "^1.33.5",

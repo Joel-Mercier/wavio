@@ -18,7 +18,7 @@ Root-level files that govern the whole repo:
 - `bunfig.toml` — pins `linker = "hoisted"` so `node_modules` is flat; RN/Expo tooling (Metro) and `jest-expo`'s `transformIgnorePatterns` assume a hoisted layout, not Bun's isolated/symlinked default.
 - `bun.lock` (single root lockfile), `.bun-version`, `patches/`, `.gitignore`.
 
-One `bun install` at the root installs both workspaces. Every patched dep (`expo-audio`, `expo-file-system`, `zod`) is declared with an **exact** version in `apps/mobile/package.json`, because `patchedDependencies` keys are exact-version: if the resolved version drifts off the key, Bun applies nothing and **prints no warning** — the app still builds, just silently unpatched. A tilde/caret range is enough to cause this on any lockfile re-resolve, even without selecting the package in `bun update -i`; a hoisted transitive bump can also force it (`expo` depends on `expo-file-system`, so updating `expo` moves it). When bumping one, rename the patch file, update the key, re-pin the exact version, then verify the patch actually landed in `node_modules` rather than trusting a clean install.
+One `bun install` at the root installs both workspaces. Every patched dep (`expo-audio`, `expo-file-system`, `zod`, `@react-native-community/netinfo`) is declared with an **exact** version in `apps/mobile/package.json`, because `patchedDependencies` keys are exact-version: if the resolved version drifts off the key, Bun applies nothing and **prints no warning** — the app still builds, just silently unpatched. A tilde/caret range is enough to cause this on any lockfile re-resolve, even without selecting the package in `bun update -i`; a hoisted transitive bump can also force it (`expo` depends on `expo-file-system`, so updating `expo` moves it). When bumping one, rename the patch file, update the key, re-pin the exact version, then verify the patch actually landed in `node_modules` rather than trusting a clean install.
 
 ## Commands
 
@@ -212,7 +212,7 @@ Realtime playback state for non-React consumers (widget, Android Auto) goes thro
 
 ### Connectivity & offline detection
 
-`services/network.ts` is the connectivity singleton (wired once at root via `initConnectionType`) and models **two** axes:
+`services/network.ts` is the connectivity singleton (wired once from `index.js` via `initConnectionType`, so it keeps tracking after the UI unmounts while playback continues) and models **two** axes:
 - **device online** — NetInfo `isConnected` (`getIsOnline` / `useIsDeviceOnline`).
 - **server reachable** — whether the active server answered its last `ping` probe (`probeServer`, which enforces its own short deadline). The device can be online while the server is unreachable (e.g. its LAN IP changed after switching networks).
 

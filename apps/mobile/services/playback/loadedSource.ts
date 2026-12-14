@@ -5,8 +5,9 @@ export interface LoadedSource {
   trackId: string;
   // "stream": the server's stream; "disk": a download or a prefetched copy.
   kind: "stream" | "disk";
-  // The stream asks the server for a transcode.
   transcoded: boolean;
+  // The stream was chosen over a lossy download (shouldStreamOverDownload).
+  overDownload: boolean;
 }
 
 const useLoadedSource = create<{ loaded: LoadedSource | null }>(() => ({

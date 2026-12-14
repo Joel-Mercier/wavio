@@ -44,6 +44,8 @@ jest.mock("@/services/network", () => ({
 import {
   __resetDecodeFallbacks,
   noteDownloadFallback,
+  noteStreamOverOffline,
+  noteTranscodeRetried,
 } from "@/services/playback/decodeFallback";
 import {
   type DownloadQuality,
@@ -54,14 +56,8 @@ import {
 import { useAppBase } from "@/stores/app";
 import type { OfflineTrack } from "@/stores/offline";
 
-const DURATION = 200;
-// Bytes of a file at `kbps` for DURATION seconds.
-const bytesAt = (kbps: number) => (kbps * 1000 * DURATION) / 8;
-
 const download = (over: Partial<DownloadQuality> = {}): DownloadQuality => ({
   fileSuffix: "opus",
-  fileBytes: bytesAt(128),
-  durationSeconds: DURATION,
   sourceSuffix: "flac",
   sourceBitRate: 900,
   ...over,
@@ -70,20 +66,36 @@ const download = (over: Partial<DownloadQuality> = {}): DownloadQuality => ({
 const original: StreamSettings = { format: "raw", maxBitRate: null };
 
 describe("streamBeatsDownload", () => {
-  it("streams a lossless original over a lossy download", () => {
+  it("streams the lossless original over a lossy copy", () => {
     expect(streamBeatsDownload(download(), original)).toBe(true);
     expect(
-      streamBeatsDownload(download({ fileSuffix: "mp3" }), {
-        format: "flac",
-        maxBitRate: null,
-      }),
+      streamBeatsDownload(
+        download({ fileSuffix: "MP3", sourceSuffix: "WAV" }),
+        original,
+      ),
+    ).toBe(true);
+  });
+
+  it("streams when the format setting names the source's own format", () => {
+    expect(
+      streamBeatsDownload(download(), { format: "flac", maxBitRate: null }),
     ).toBe(true);
   });
 
   it("keeps a lossless download", () => {
     expect(
+      streamBeatsDownload(download({ fileSuffix: "flac" }), original),
+    ).toBe(false);
+  });
+
+  it("keeps a lossy copy of a lossy source", () => {
+    expect(
       streamBeatsDownload(
-        download({ fileSuffix: "flac", fileBytes: bytesAt(900) }),
+        download({
+          fileSuffix: "opus",
+          sourceSuffix: "mp3",
+          sourceBitRate: 320,
+        }),
         original,
       ),
     ).toBe(false);
@@ -98,65 +110,51 @@ describe("streamBeatsDownload", () => {
       false,
     );
     expect(
+      streamBeatsDownload(download({ sourceSuffix: "m4a" }), original),
+    ).toBe(false);
+    expect(
       streamBeatsDownload(download({ sourceSuffix: undefined }), original),
     ).toBe(false);
   });
 
-  it("streams when the Wi-Fi cap is well above the download's bitrate", () => {
-    const mp3Source = download({ sourceSuffix: "mp3", sourceBitRate: 320 });
-    expect(
-      streamBeatsDownload(mp3Source, { format: "raw", maxBitRate: 320 }),
-    ).toBe(true);
-    // A cap above the source's own bitrate still delivers the source's.
-    expect(
-      streamBeatsDownload(mp3Source, { format: "raw", maxBitRate: 999 }),
-    ).toBe(true);
-  });
+  it.each(["opus", "mp3", "aac"] as const)(
+    "keeps the download when Wi-Fi streams transcode to %s",
+    (format) => {
+      expect(
+        streamBeatsDownload(download(), { format, maxBitRate: null }),
+      ).toBe(false);
+    },
+  );
 
-  it("keeps the download when the Wi-Fi cap is at or below it", () => {
+  it("keeps the download when another lossless format would be transcoded to", () => {
     expect(
-      streamBeatsDownload(download(), { format: "raw", maxBitRate: 128 }),
-    ).toBe(false);
-    expect(
-      streamBeatsDownload(download(), { format: "raw", maxBitRate: 96 }),
+      streamBeatsDownload(download({ sourceSuffix: "wav" }), {
+        format: "flac",
+        maxBitRate: null,
+      }),
     ).toBe(false);
   });
 
-  it("treats a capped lossless source as a lossy stream at the cap", () => {
+  it("keeps the download when the Wi-Fi cap would downsample the source", () => {
     expect(
-      streamBeatsDownload(download(), { format: "flac", maxBitRate: 96 }),
+      streamBeatsDownload(download(), { format: "raw", maxBitRate: 320 }),
     ).toBe(false);
     expect(
       streamBeatsDownload(download(), { format: "flac", maxBitRate: 320 }),
+    ).toBe(false);
+    // Unknown source bitrate: the cap may bite.
+    expect(
+      streamBeatsDownload(download({ sourceBitRate: undefined }), {
+        format: "raw",
+        maxBitRate: 1411,
+      }),
+    ).toBe(false);
+  });
+
+  it("streams when the Wi-Fi cap is above the source's bitrate", () => {
+    expect(
+      streamBeatsDownload(download(), { format: "raw", maxBitRate: 1411 }),
     ).toBe(true);
-  });
-
-  it("keeps an untouched lossy copy of a lossy source", () => {
-    // 320 kbps mp3 saved as-is, with artwork pushing the measurement up a little.
-    const same = download({
-      fileSuffix: "mp3",
-      fileBytes: bytesAt(332),
-      sourceSuffix: "mp3",
-      sourceBitRate: 320,
-    });
-    expect(streamBeatsDownload(same, original)).toBe(false);
-  });
-
-  it("does not guess a format-only lossy stream's bitrate", () => {
-    expect(
-      streamBeatsDownload(download(), { format: "opus", maxBitRate: null }),
-    ).toBe(false);
-  });
-
-  it("keeps the download when its size or duration is unusable and the stream is lossy", () => {
-    const mp3Source = { sourceSuffix: "mp3", sourceBitRate: 320 };
-    const cap: StreamSettings = { format: "raw", maxBitRate: 320 };
-    expect(
-      streamBeatsDownload(download({ ...mp3Source, fileBytes: 0 }), cap),
-    ).toBe(false);
-    expect(
-      streamBeatsDownload(download({ ...mp3Source, durationSeconds: 0 }), cap),
-    ).toBe(false);
   });
 });
 
@@ -164,9 +162,9 @@ const offlineTrack = (over: Partial<OfflineTrack> = {}): OfflineTrack =>
   ({
     id: "t1",
     title: "t1",
-    duration: DURATION,
+    duration: 200,
     path: "/data/t1.opus",
-    size: bytesAt(128),
+    size: 3_200_000,
     downloadedAt: "2026-12-01T00:00:00Z",
     fileSuffix: "opus",
     sourceSuffix: "flac",
@@ -190,6 +188,8 @@ describe("shouldStreamOverDownload", () => {
       streamOverLossyDownloads: true,
       streamingFormat: "raw",
       maxBitRate: null,
+      cellularStreamingFormat: "same",
+      cellularMaxBitRate: null,
     });
   });
 
@@ -197,11 +197,7 @@ describe("shouldStreamOverDownload", () => {
   // download on unmetered Wi-Fi with the setting on.
   const downloads: [string, Partial<OfflineTrack>, boolean][] = [
     ["lossy", {}, true],
-    [
-      "lossless",
-      { fileSuffix: "flac", path: "/data/t1.flac", size: bytesAt(900) },
-      false,
-    ],
+    ["lossless", { fileSuffix: "flac", path: "/data/t1.flac" }, false],
     [
       "unknown format",
       { fileSuffix: undefined, path: "content://tree/doc/primary%3At1" },
@@ -230,14 +226,23 @@ describe("shouldStreamOverDownload", () => {
     });
   });
 
-  it("uses the Wi-Fi settings, not the cellular ones", () => {
+  it("reads the Wi-Fi quality settings, not the cellular ones", () => {
     useAppBase.setState({
-      maxBitRate: 96,
-      cellularMaxBitRate: 320,
-      cellularStreamingFormat: "flac",
+      maxBitRate: 320,
+      cellularMaxBitRate: null,
+      cellularStreamingFormat: "raw",
     });
     expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
-    useAppBase.setState({ maxBitRate: 320 });
+    useAppBase.setState({
+      maxBitRate: null,
+      streamingFormat: "opus",
+    });
+    expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+    useAppBase.setState({
+      streamingFormat: "raw",
+      cellularStreamingFormat: "opus",
+      cellularMaxBitRate: 96,
+    });
     expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(true);
   });
 
@@ -247,8 +252,17 @@ describe("shouldStreamOverDownload", () => {
     expect(shouldStreamOverDownload("t2", offlineTrack())).toBe(true);
   });
 
-  it("only applies to Subsonic-style servers", () => {
+  it("leaves tracks the decode fallbacks own alone", () => {
+    noteTranscodeRetried("t1");
+    expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+    noteStreamOverOffline("t2");
+    expect(shouldStreamOverDownload("t2", offlineTrack())).toBe(false);
+  });
+
+  it("only applies where the backend has the capability", () => {
     authState.serverType = "jellyfin";
+    expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+    authState.serverType = "webdav";
     expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
     authState.serverType = "opensubsonic";
     expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(true);

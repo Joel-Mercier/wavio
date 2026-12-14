@@ -34,6 +34,7 @@ const loaded = (kind: "stream" | "disk", transcoded = false) => ({
   trackId: "t1",
   kind,
   transcoded,
+  overDownload: kind === "stream",
 });
 
 describe("playingQuality", () => {
@@ -70,7 +71,12 @@ describe("playingQuality", () => {
   it("another track's loaded source does not apply", () => {
     const q = playingQuality({
       ...base,
-      loaded: { trackId: "other", kind: "stream", transcoded: false },
+      loaded: {
+        trackId: "other",
+        kind: "stream",
+        transcoded: false,
+        overDownload: true,
+      },
     });
     expect(q.transcode.toLabel).toMatch(/OPUS/);
   });

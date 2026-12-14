@@ -41,17 +41,12 @@ import { scrubBreadcrumb, scrubEvent } from "@/services/errorReporting";
 import { initHttpTransport } from "@/services/httpTransport";
 import {
   getIsEffectivelyOnline,
-  initConnectionType,
   probeServerPreferringPrimary,
-  subscribeConnectionType,
   subscribeEffectiveOnline,
 } from "@/services/network";
 import { subscribeCollectionAdoption } from "@/services/offline/collectionAdoption";
 import { initOrientation } from "@/services/orientation";
-import {
-  configurePlayback,
-  reevaluateUnstartedSource,
-} from "@/services/player";
+import { configurePlayback } from "@/services/player";
 import { initReleasePush } from "@/services/releasePush";
 import { initSentryScope } from "@/services/sentryScope";
 import { initSslTrust, refreshSslProxyOnForeground } from "@/services/sslTrust";
@@ -206,10 +201,6 @@ export default sentryWrap(function RootLayout() {
     // The initial restore happens in app/(app)/_layout.tsx's scope-change
     // effect, which can also re-restore when switching servers in-app.
     const unsubscribePersist = subscribeQueryPersistence();
-    const unsubscribeConnectionType = initConnectionType();
-    const unsubscribeSourceRecheck = subscribeConnectionType(
-      reevaluateUnstartedSource,
-    );
     const unsubscribeSentryScope = initSentryScope();
     const unsubscribeOrientation = initOrientation();
     const unsubscribeCollectionAdoption = subscribeCollectionAdoption();
@@ -231,8 +222,6 @@ export default sentryWrap(function RootLayout() {
         clearTimeout(idle);
       }
       subscription.remove();
-      unsubscribeConnectionType();
-      unsubscribeSourceRecheck();
       unsubscribeSentryScope();
       unsubscribeOrientation();
       unsubscribeCollectionAdoption();

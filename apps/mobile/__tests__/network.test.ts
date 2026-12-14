@@ -107,6 +107,7 @@ import {
   setRecoveryPollEnabled,
   subscribeConnectionType,
   subscribeRouteSwap,
+  subscribeUnmeteredNetwork,
 } from "@/services/network";
 
 // Mirror of RECOVERY_POLL_MS in services/network.ts.
@@ -278,6 +279,32 @@ describe("getIsUnmeteredNetwork", () => {
     ).toBe(false);
     expect(await unmeteredAfter({ type: "wifi", details: {} })).toBe(false);
     expect(await unmeteredAfter({ type: "wifi" })).toBe(false);
+  });
+
+  it("notifies when the verdict flips, including on the same transport", async () => {
+    const { listener } = await setCurrentType("cellular");
+    const cb = jest.fn();
+    const unsubscribe = subscribeUnmeteredNetwork(cb);
+    const emit = (type: string, expensive?: boolean) =>
+      listener?.({
+        isConnected: true,
+        type,
+        details: { isConnectionExpensive: expensive },
+      } as unknown as { type: string });
+
+    emit("wifi", false);
+    expect(cb).toHaveBeenCalledTimes(1);
+    emit("wifi", false);
+    expect(cb).toHaveBeenCalledTimes(1);
+    emit("wifi", true);
+    expect(cb).toHaveBeenCalledTimes(2);
+    emit("cellular", true);
+    expect(cb).toHaveBeenCalledTimes(2);
+    emit("ethernet", false);
+    expect(cb).toHaveBeenCalledTimes(3);
+    unsubscribe();
+    emit("cellular", true);
+    expect(cb).toHaveBeenCalledTimes(3);
   });
 });
 
