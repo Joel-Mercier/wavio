@@ -73,6 +73,10 @@ export type BackendCapabilities = {
   // it onto the universal endpoint's AudioCodec/TranscodingContainer. The local
   // library plays files off disk, so it exposes no client-pickable format.
   streamFormatSelection: boolean;
+  // On unmetered Wi-Fi, a lossy download of a lossless track gives way to the
+  // untouched original (services/playback/streamOverDownload.ts). The rule reads
+  // the Subsonic `format=` / `maxBitRate` semantics, so only that family has it.
+  streamOverLossyDownload: boolean;
   // Correcting the library's tags from MusicBrainz. Only the on-device library
   // owns its files: Navidrome refuses to write to the music folder by design,
   // and Jellyfin's item-update API edits its own database rather than the files,
@@ -171,6 +175,7 @@ const SUBSONIC: BackendCapabilities = {
   offlineDownload: true,
   extendedMetadata: true,
   streamFormatSelection: true,
+  streamOverLossyDownload: true,
   tagWriting: false,
   songAlbumArtist: true,
   genreCounts: true,
@@ -249,6 +254,7 @@ const JELLYFIN: BackendCapabilities = {
   // AudioCodec/TranscodingContainer, so the format picker maps onto it just like
   // Subsonic's `format=` param (see services/jellyfin/streaming.ts).
   streamFormatSelection: true,
+  streamOverLossyDownload: false,
   tagWriting: false,
   // Jellyfin maps a song's `artist` from AlbumArtist, so the two are the same
   // value and an album-artist sort would duplicate the artist one.
@@ -307,6 +313,7 @@ const LOCAL: BackendCapabilities = {
   offlineDownload: false,
   extendedMetadata: false,
   streamFormatSelection: false,
+  streamOverLossyDownload: false,
   // The only backend that owns its files, so the only one that can be tagged.
   tagWriting: true,
   songAlbumArtist: true,

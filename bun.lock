@@ -32,7 +32,7 @@
         "@legendapp/list": "^3.7.2",
         "@legendapp/motion": "^2.5.3",
         "@react-native-community/datetimepicker": "9.2.1",
-        "@react-native-community/netinfo": "^12.0.1",
+        "@react-native-community/netinfo": "12.0.1",
         "@react-native-masked-view/masked-view": "^0.3.2",
         "@sentry/react-native": "~8.28.0",
         "@tanstack/react-form": "^1.33.5",
@@ -129,6 +129,7 @@
     },
   },
   "patchedDependencies": {
+    "@react-native-community/netinfo@12.0.1": "patches/@react-native-community%2Fnetinfo@12.0.1.patch",
     "zod@4.6.7": "patches/zod@4.6.7.patch",
     "expo-audio@58.0.12": "patches/expo-audio@58.0.12.patch",
     "expo-file-system@58.0.13": "patches/expo-file-system@58.0.13.patch",

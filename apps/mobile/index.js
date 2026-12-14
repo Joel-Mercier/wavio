@@ -13,6 +13,9 @@ import { startHomeShortcutsSync } from "./services/homeShortcuts";
 // Restores Navidrome's native session for a password sign-in that lost it, so
 // the native-only features come back without signing in again.
 import { startNavidromeNativeRecovery } from "./services/navidrome/nativeSessionRecovery";
+// Tracks connectivity outside React: playback keeps going after the UI closes,
+// and the cellular/Wi-Fi settings have to follow the network the whole time.
+import { initConnectionType } from "./services/network";
 // Keeps a single-sign-on session's access token fresh ahead of expiry while
 // anything might use it — a headless car boot plays through the proxy too.
 import { startOidcRefreshScheduler } from "./services/oidc/refreshScheduler";
@@ -20,6 +23,9 @@ import { startOidcRefreshScheduler } from "./services/oidc/refreshScheduler";
 // rather than from a screen for the same reason: a headless boot has no React
 // tree, and a remote session restored at launch still has to claim the controls.
 import { startLockScreenMirror } from "./services/playback/lockScreenMirror";
+// Moves a stream chosen over a download back to the file when the network or
+// its settings stop allowing it, for the same reason.
+import { startLoadedSourceWatch } from "./services/player";
 // Decides when the unreachable-server recovery poll may run (foreground,
 // playing, or a car connected) — including on a headless car boot.
 import { startRecoveryPollGate } from "./services/recoveryPollGate";
@@ -42,6 +48,18 @@ try {
   startLockScreenMirror();
 } catch (e) {
   console.warn("[lockscreen] failed to start remote mirror", e);
+}
+
+try {
+  initConnectionType();
+} catch (e) {
+  console.warn("[network] failed to start connectivity tracking", e);
+}
+
+try {
+  startLoadedSourceWatch();
+} catch (e) {
+  console.warn("[player] failed to start the loaded-source watch", e);
 }
 
 try {

@@ -60,7 +60,9 @@ import {
   getIsOnline,
   getServerReachable,
   probeServer,
+  subscribeEffectiveOnline,
   subscribeRouteSwap,
+  subscribeUnmeteredNetwork,
   USER_AGENT,
 } from "@/services/network";
 import { downloadedFileIsReadable } from "@/services/offline/downloadDestination";
@@ -78,14 +80,20 @@ import type {
 import {
   hasTranscodeRetried,
   mustStreamOverOffline,
+  noteDownloadFallback,
   noteStreamOverOffline,
   noteTranscodeRetried,
 } from "@/services/playback/decodeFallback";
+import useLoadedSource, {
+  type LoadedSource,
+  setLoadedSource,
+} from "@/services/playback/loadedSource";
 import { onRemoteTrackEnd } from "@/services/playback/remoteAdvance";
 // Not through targets.ts: that imports cast/upnp/jukebox, which import this
 // file, so at boot its exports are still undefined when the subscription
 // below runs. remoteTarget.ts imports nothing.
 import { subscribeRemoteChange } from "@/services/playback/remoteTarget";
+import { shouldStreamOverDownload } from "@/services/playback/streamOverDownload";
 import { activeRemoteTarget } from "@/services/playback/targets";
 import {
   notePlaybackRateChanged,
@@ -772,11 +780,11 @@ function isServerTranscodeBackend(): boolean {
 function predictTranscodedStream(track: QueueTrack): boolean {
   if (track.isRadio || isSpokenWordTrack(track)) return false;
   if (!isServerTranscodeBackend()) return false;
-  if (
-    useOffline.getState().getDownloadedTrack(track.id) &&
-    !mustStreamOverOffline(track.id)
-  )
+  const downloaded = useOffline.getState().getDownloadedTrack(track.id);
+  // The rule only ever streams the untouched original.
+  if (downloaded && shouldStreamOverDownload(track.id, downloaded))
     return false;
+  if (downloaded && !mustStreamOverOffline(track.id)) return false;
   // A prefetched copy plays off disk exactly like a download does, so it is
   // natively seekable and no `timeOffset` reload applies.
   if (!mustStreamOverOffline(track.id) && cachedTrackUri(track.id) != null)
@@ -868,42 +876,76 @@ function audioSource(uri: string) {
 function resolveTrackUrl(
   track: QueueTrack,
   timeOffset?: number,
+  // Ignore the stream-over-download rule: the engine already holds the file.
+  opts?: { keepDownload?: boolean },
 ): {
   url: string;
   isOffline: boolean;
   transcoded: boolean;
+  // A playable download exists, but the stream was chosen over it (see
+  // shouldStreamOverDownload).
+  streamedOverDownload: boolean;
 } {
   // Internet radio streams its own absolute URL — there's no Subsonic
   // /stream?id endpoint for it, and it's never an offline download.
   if (track.isRadio && track.url)
-    return { url: track.url, isOffline: false, transcoded: false };
+    return {
+      url: track.url,
+      isOffline: false,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   if (isAudiobookTrack(track)) {
     const resolved = audiobookPlaybackUrl(track);
     return {
       url: resolved?.url ?? "",
       isOffline: resolved?.isOffline ?? false,
       transcoded: false,
+      streamedOverDownload: false,
     };
   }
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (
-    downloaded &&
+  const downloadPlayable =
+    downloaded != null &&
     !mustStreamOverOffline(track.id) &&
-    downloadedFileIsReadable(downloaded.path)
-  )
-    return { url: downloaded.path, isOffline: true, transcoded: false };
+    downloadedFileIsReadable(downloaded.path);
+  // A lossy copy of a lossless track gives way to the original on unmetered
+  // Wi-Fi. Skip the prefetch cache too: its copy may have been fetched on
+  // cellular settings.
+  const streamOverDownload =
+    !opts?.keepDownload &&
+    downloaded != null &&
+    downloadPlayable &&
+    shouldStreamOverDownload(track.id, downloaded);
+  if (downloaded && downloadPlayable && !streamOverDownload)
+    return {
+      url: downloaded.path,
+      isOffline: true,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   // Then the prefetch cache (issue #163). Strictly after downloads: a download is
   // user-owned and permanent, a cache entry is speculative and evictable, so the
   // two never compete for the same track.
-  if (!mustStreamOverOffline(track.id)) {
+  if (!streamOverDownload && !mustStreamOverOffline(track.id)) {
     const cached = cachedTrackUri(track.id);
     if (cached) {
       touchCachedTrack(track.id);
-      return { url: cached, isOffline: true, transcoded: false };
+      return {
+        url: cached,
+        isOffline: true,
+        transcoded: false,
+        streamedOverDownload: false,
+      };
     }
   }
   if (track.source === "podcast" && track.url)
-    return { url: track.url, isOffline: false, transcoded: false };
+    return {
+      url: track.url,
+      isOffline: false,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   return {
     url: streamUrl(track.id, {
       forceTranscode: hasTranscodeRetried(track.id),
@@ -911,6 +953,7 @@ function resolveTrackUrl(
     }),
     isOffline: false,
     transcoded: predictTranscodedStream(track),
+    streamedOverDownload: streamOverDownload,
   };
 }
 
@@ -1278,6 +1321,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
     clearLockScreen(player);
     loadedTrackId = null;
     loadedTranscode = null;
+    setLoadedSource(null);
     syncSessionStreamOffset(null);
     return;
   }
@@ -1285,6 +1329,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   // Nothing is loaded for this track until the URL below is built, so the resume
   // decision falls back to the prediction rather than an earlier load's record.
   loadedTranscode = null;
+  setLoadedSource(null);
   // A transcoded stream can't be seeked once loaded, so a saved bookmark is
   // baked into the URL as a Subsonic `timeOffset` (the stream starts there) and
   // the seek arming below is skipped. A seekable source keeps the arm-and-seek
@@ -1301,11 +1346,17 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   const transcodeResume =
     resumeAt != null && resumeAt > 0 && isTranscodedStream(track);
   streamStartOffset = transcodeResume ? resumeAt : 0;
-  const { url, isOffline, transcoded } = resolveTrackUrl(
+  const { url, isOffline, transcoded, streamedOverDownload } = resolveTrackUrl(
     track,
     transcodeResume ? resumeAt : undefined,
   );
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+    overDownload: streamedOverDownload,
+  });
   reportBreadcrumb("player", "load", {
     trackId: track.id,
     source: track.source,
@@ -1587,7 +1638,14 @@ function handlePlaybackStatus(status: AudioStatus) {
   if (status.error && status.error !== lastReportedPlaybackError) {
     lastReportedPlaybackError = status.error;
     const current = useQueue.getState().getCurrent();
-    const resolved = current ? resolveTrackUrl(current) : null;
+    const loaded = current ? loadedSourceOf(current) : null;
+    // The rule may have changed its mind since the load (Wi-Fi joined or lost);
+    // what failed is what the engine holds.
+    const resolved = current
+      ? resolveTrackUrl(current, undefined, {
+          keepDownload: loaded?.kind === "disk",
+        })
+      : null;
     const needsNetwork = resolved ? !resolved.isOffline : true;
     if (
       current &&
@@ -1631,6 +1689,18 @@ function handlePlaybackStatus(status: AudioStatus) {
         effectivePosition(player.currentTime ?? 0),
         status,
       );
+      return;
+    }
+    // The stream was only preferred over a download: carry on from the file.
+    if (current && loaded?.overDownload) {
+      noteDownloadFallback(current.id);
+      lastReportedPlaybackError = null;
+      reportBreadcrumb("player", "download-fallback", {
+        trackId: current.id,
+        error: status.error,
+      });
+      reloadAt(current, getCurrentTime());
+      if (playingBeforeError) player.play();
       return;
     }
     // A device that can't decode the source (a codec it advertises but fails to
@@ -2351,9 +2421,56 @@ subscribeRouteSwap(({ fromFailed }) => {
   // Downloaded tracks play from disk and radio/podcast sources are absolute
   // URLs on other hosts — none of them care which route the server is on.
   if (current.isRadio || isSpokenWordTrack(current)) return;
-  if (resolveTrackUrl(current).isOffline) return;
+  const loaded = loadedSourceOf(current);
+  if (loaded ? loaded.kind === "disk" : resolveTrackUrl(current).isOffline)
+    return;
   reloadAt(current, getCurrentTime());
 });
+
+function loadedSourceOf(track: QueueTrack): LoadedSource | null {
+  const loaded = useLoadedSource.getState().loaded;
+  return loaded?.trackId === track.id ? loaded : null;
+}
+
+// Re-applies the stream-over-download rule when the network or its settings
+// change. A stream chosen over a download moves to the file as soon as the rule
+// stops picking it, mid-track included. The other way only for a track that
+// hasn't started: NetInfo says "unknown" right after launch, so a restored
+// track loads its download first.
+export function reevaluateLoadedSource() {
+  if (activeRemoteTarget()) return;
+  const current = useQueue.getState().getCurrent();
+  const loaded = current ? loadedSourceOf(current) : null;
+  if (!current || !loaded) return;
+  if (loaded.overDownload) {
+    if (resolveTrackUrl(current).streamedOverDownload) return;
+    reportBreadcrumb("player", "download-handoff", { trackId: current.id });
+    reloadAt(current, getCurrentTime());
+    return;
+  }
+  if (loaded.kind !== "disk" || playbackInitialized || player.playing) return;
+  if (!resolveTrackUrl(current).streamedOverDownload) return;
+  reloadAt(current, getCurrentTime());
+}
+
+// Wired from index.js, not the React tree: playback outlives the UI.
+export function startLoadedSourceWatch(): () => void {
+  const unsubscribers = [
+    subscribeUnmeteredNetwork(reevaluateLoadedSource),
+    subscribeEffectiveOnline(reevaluateLoadedSource),
+    useAppBase.subscribe((state, prev) => {
+      if (
+        state.streamOverLossyDownloads !== prev.streamOverLossyDownloads ||
+        state.streamingFormat !== prev.streamingFormat ||
+        state.maxBitRate !== prev.maxBitRate
+      )
+        reevaluateLoadedSource();
+    }),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribers) unsubscribe();
+  };
+}
 
 // Called from both the UI root and the car session (which is the only caller in
 // a headless Android Auto boot, where no screen ever mounts), so it has to be
@@ -2951,11 +3068,17 @@ function reloadAt(track: QueueTrack, seconds: number) {
   const wasPlaying = player.playing;
   const at = Math.max(0, seconds);
   const plain = resolveTrackUrl(track);
-  const { url, transcoded } = plain.transcoded
+  const { url, transcoded, isOffline, streamedOverDownload } = plain.transcoded
     ? resolveTrackUrl(track, at)
     : plain;
   streamStartOffset = transcoded ? at : 0;
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+    overDownload: streamedOverDownload,
+  });
   syncSessionStreamOffset(transcoded ? at : null);
   player.replace(audioSource(url));
   player.volume = getReplayGainFactor(track);

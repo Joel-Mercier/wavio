@@ -41,7 +41,6 @@ import { scrubBreadcrumb, scrubEvent } from "@/services/errorReporting";
 import { initHttpTransport } from "@/services/httpTransport";
 import {
   getIsEffectivelyOnline,
-  initConnectionType,
   probeServerPreferringPrimary,
   subscribeEffectiveOnline,
 } from "@/services/network";
@@ -202,7 +201,6 @@ export default sentryWrap(function RootLayout() {
     // The initial restore happens in app/(app)/_layout.tsx's scope-change
     // effect, which can also re-restore when switching servers in-app.
     const unsubscribePersist = subscribeQueryPersistence();
-    const unsubscribeConnectionType = initConnectionType();
     const unsubscribeSentryScope = initSentryScope();
     const unsubscribeOrientation = initOrientation();
     const unsubscribeCollectionAdoption = subscribeCollectionAdoption();
@@ -224,7 +222,6 @@ export default sentryWrap(function RootLayout() {
         clearTimeout(idle);
       }
       subscription.remove();
-      unsubscribeConnectionType();
       unsubscribeSentryScope();
       unsubscribeOrientation();
       unsubscribeCollectionAdoption();

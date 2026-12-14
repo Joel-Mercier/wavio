@@ -63,6 +63,7 @@ export const APP_SETTING_RULES: Record<AppSettingKey, FieldRule> = {
   streamingFormat: "value",
   cellularStreamingFormat: "value",
   downloadsWifiOnly: "value",
+  streamOverLossyDownloads: "value",
   downloadFormat: "value",
   downloadMaxBitRate: "value",
   downloadLocationUri: "presence",

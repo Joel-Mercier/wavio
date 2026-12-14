@@ -277,6 +277,8 @@ interface AppStore {
   ) => void;
   downloadsWifiOnly: boolean;
   setDownloadsWifiOnly: (downloadsWifiOnly: boolean) => void;
+  streamOverLossyDownloads: boolean;
+  setStreamOverLossyDownloads: (streamOverLossyDownloads: boolean) => void;
   // Format offline downloads are stored in, independent of the streaming
   // settings. "raw" downloads the original file; any other value asks the
   // server to transcode, with downloadMaxBitRate as the encode target.
@@ -633,6 +635,10 @@ export const useAppBase = create<AppStore>()(
       downloadsWifiOnly: false,
       setDownloadsWifiOnly: (downloadsWifiOnly: boolean) => {
         set({ downloadsWifiOnly });
+      },
+      streamOverLossyDownloads: true,
+      setStreamOverLossyDownloads: (streamOverLossyDownloads: boolean) => {
+        set({ streamOverLossyDownloads });
       },
       downloadFormat: "raw",
       setDownloadFormat: (downloadFormat: StreamFormat) => {

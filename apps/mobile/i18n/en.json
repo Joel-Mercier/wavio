@@ -1679,6 +1679,8 @@
 					"manageDownloadsAction": "Manage",
 					"downloadsWifiOnlyLabel": "Download on Wi-Fi only",
 					"downloadsWifiOnlyDescription": "Pause the download queue when on cellular. Resumes automatically when Wi-Fi returns.",
+					"streamOverLossyDownloadsLabel": "Stream lossless on Wi-Fi",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline and on mobile data.",
 					"trackCacheLabel": "Prefetch upcoming tracks",
 					"trackCacheDescription": "Quietly download the next few tracks in the queue so playback keeps going through patchy reception. These copies are temporary and are replaced as you listen — they are not saved downloads.",
 					"trackCacheUsage_one": "{{count}} track prefetched · {{size}}",
