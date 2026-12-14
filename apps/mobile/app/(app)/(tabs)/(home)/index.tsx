@@ -400,6 +400,10 @@ export default function HomeScreen() {
           onViewableItemsChanged={handleViewableItemsChanged}
           viewabilityConfig={VIEWABILITY_CONFIG}
           drawDistance={500}
+          // LegendList starts with about list height / estimatedItemSize containers. The default 100 gives
+          // fewer than the feed has sections, so scrolling hands containers to other rows and rebuilds
+          // whole carousels; a small estimate gives each section its own container.
+          estimatedItemSize={30}
           ListFooterComponent={musicCustomizeCard}
           onRefresh={handleRefresh}
           refreshing={refreshing}
