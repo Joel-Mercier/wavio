@@ -12,9 +12,9 @@ interface ArtistAlbumsSectionProps {
   sectionIndex: number;
 }
 
-// The row is a plain horizontal ScrollView, so every card mounts at once; the
-// artist page behind "see all" has the full, virtualised discography. Same cap
-// as the other carousels.
+// The row is a plain horizontal ScrollView, not a virtualised list; the artist
+// page behind "see all" has the full, virtualised discography. Same cap as the
+// other carousels.
 const MAX_ALBUMS = 12;
 
 function ArtistAlbumsSection({

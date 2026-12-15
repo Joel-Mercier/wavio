@@ -42,6 +42,7 @@ function ArtistCarouselSection({
       error={error}
       isEmpty={!artists.length}
       skeleton={ARTIST_CAROUSEL_SKELETON}
+      cardShape="circle"
     >
       {artists.map((artist, index) => (
         <ArtistListItem

@@ -41,6 +41,14 @@ internal class DecodeSession(
 ) : MediaCodec.Callback() {
   private val done = CountDownLatch(1)
 
+  // Held for the whole body of every callback. The buffers a callback reads are
+  // views of codec-owned memory, so [stopAndRelease] takes it before stop/release
+  // to wait for a callback that is mid-read: otherwise a cancel or deadline that
+  // lands during a drain frees the memory under it and the process dies with
+  // SIGSEGV in ByteBuffer.get.
+  private val lock = Any()
+  private var closed = false
+
   @Volatile
   private var failure: Exception? = null
 
@@ -58,6 +66,16 @@ internal class DecodeSession(
     failure?.let { throw it }
   }
 
+  /**
+   * The only way to tear the codec down. Waits for a callback that is mid-read, makes later ones
+   * do nothing, and only then stops and releases the codec, so its buffers are never freed under a read.
+   */
+  fun stopAndRelease(codec: MediaCodec) {
+    synchronized(lock) { closed = true }
+    runCatching { codec.stop() }
+    runCatching { codec.release() }
+  }
+
   private fun fail(e: Exception) {
     if (done.count == 0L) return
     failure = e
@@ -65,7 +83,11 @@ internal class DecodeSession(
   }
 
   override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
-    if (sawInputEOS || done.count == 0L) return
+    synchronized(lock) { queueInput(codec, index) }
+  }
+
+  private fun queueInput(codec: MediaCodec, index: Int) {
+    if (closed || sawInputEOS || done.count == 0L) return
     try {
       val buffer = codec.getInputBuffer(index)
         ?: throw WaveformDecodeException("codec returned no input buffer")
@@ -135,7 +157,11 @@ internal class DecodeSession(
   }
 
   private fun drain(codec: MediaCodec, index: Int, infos: Collection<MediaCodec.BufferInfo>) {
-    if (done.count == 0L) return
+    synchronized(lock) { drainLocked(codec, index, infos) }
+  }
+
+  private fun drainLocked(codec: MediaCodec, index: Int, infos: Collection<MediaCodec.BufferInfo>) {
+    if (closed || done.count == 0L) return
     try {
       var eos = false
       val buffer = codec.getOutputBuffer(index)

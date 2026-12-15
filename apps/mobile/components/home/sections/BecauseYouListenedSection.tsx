@@ -50,6 +50,7 @@ function BecauseYouListenedSection({
       // halfway down a home feed, and the section hides itself when empty.
       isEmpty={!!error || !seedName || artists.length === 0}
       skeleton={ARTIST_CAROUSEL_SKELETON}
+      cardShape="circle"
     >
       {artists.map((artist, index) => (
         <ArtistListItem

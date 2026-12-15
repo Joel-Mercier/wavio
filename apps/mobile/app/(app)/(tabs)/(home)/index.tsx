@@ -1,6 +1,7 @@
 import type { ViewToken } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LayoutChangeEvent } from "react-native";
@@ -23,6 +24,12 @@ import ArtistAlbumsSection from "@/components/home/sections/ArtistAlbumsSection"
 import ArtistCarouselSection from "@/components/home/sections/ArtistCarouselSection";
 import BecauseYouListenedSection from "@/components/home/sections/BecauseYouListenedSection";
 import CreatedForYouSection from "@/components/home/sections/CreatedForYouSection";
+import {
+  HomeSectionIdContext,
+  homeScrollActivity,
+  setHomeScreenFocused,
+  setViewableHomeSections,
+} from "@/components/home/sections/carouselWarmup";
 import InternetRadioSection from "@/components/home/sections/InternetRadioSection";
 import LeastPlayedAlbumsSection from "@/components/home/sections/LeastPlayedAlbumsSection";
 import NowPlayingSection from "@/components/home/sections/NowPlayingSection";
@@ -97,6 +104,10 @@ const HEADER_OVERLAY_STYLE = {
 const musicCustomizeCard = <CustomizeHomeCard target="music" />;
 
 const keyExtractor = (item: HomeSectionDescriptor) => item.id;
+const focusHomeScreen = () => {
+  setHomeScreenFocused(true);
+  return () => setHomeScreenFocused(false);
+};
 const getItemType = (item: HomeSectionDescriptor) => item.kind;
 
 export default function HomeScreen() {
@@ -221,6 +232,7 @@ export default function HomeScreen() {
           maxIndex = v.index;
         }
       }
+      setViewableHomeSections(viewableItems.map((v) => v.key));
       if (maxIndex >= 0) {
         enabledSections.advanceTo(maxIndex + SECTION_LOOKAHEAD);
       }
@@ -228,8 +240,10 @@ export default function HomeScreen() {
     [enabledSections],
   );
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: HomeSectionDescriptor; index: number }) => {
+  useFocusEffect(focusHomeScreen);
+
+  const renderSection = useCallback(
+    (item: HomeSectionDescriptor, index: number) => {
       switch (item.kind) {
         case "recentPlays":
           return <RecentPlaysSection />;
@@ -330,6 +344,15 @@ export default function HomeScreen() {
     [t, sessionSeed],
   );
 
+  const renderItem = useCallback(
+    ({ item, index }: { item: HomeSectionDescriptor; index: number }) => (
+      <HomeSectionIdContext value={item.id}>
+        {renderSection(item, index)}
+      </HomeSectionIdContext>
+    ),
+    [renderSection],
+  );
+
   const [headerHeight, setHeaderHeight] = useState(0);
   const collapseMax = useSharedValue(0);
   const collapsed = useSharedValue(0);
@@ -399,6 +422,7 @@ export default function HomeScreen() {
           renderItem={renderItem}
           onViewableItemsChanged={handleViewableItemsChanged}
           viewabilityConfig={VIEWABILITY_CONFIG}
+          {...homeScrollActivity}
           drawDistance={500}
           // LegendList starts with about list height / estimatedItemSize containers. The default 100 gives
           // fewer than the feed has sections, so scrolling hands containers to other rows and rebuilds
