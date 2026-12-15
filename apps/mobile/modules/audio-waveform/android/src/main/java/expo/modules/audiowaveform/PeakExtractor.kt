@@ -249,8 +249,7 @@ object PeakExtractor {
       session.await(limit)
       return accumulator to session.outputRate
     } finally {
-      runCatching { codec.stop() }
-      runCatching { codec.release() }
+      session.stopAndRelease(codec)
       // The caller releases the extractor next; no callback may still read it.
       thread.quitSafely()
       runCatching { thread.join() }
