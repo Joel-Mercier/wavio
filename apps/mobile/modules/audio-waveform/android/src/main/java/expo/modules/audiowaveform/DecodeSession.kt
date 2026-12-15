@@ -42,8 +42,8 @@ internal class DecodeSession(
   private val done = CountDownLatch(1)
 
   // Held for the whole body of every callback. The buffers a callback reads are
-  // views of codec-owned memory, so [close] (taken before stop/release) has to
-  // wait for a callback that is mid-read: otherwise a cancel or deadline that
+  // views of codec-owned memory, so [stopAndRelease] takes it before stop/release
+  // to wait for a callback that is mid-read: otherwise a cancel or deadline that
   // lands during a drain frees the memory under it and the process dies with
   // SIGSEGV in ByteBuffer.get.
   private val lock = Any()
