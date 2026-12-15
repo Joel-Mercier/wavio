@@ -78,6 +78,17 @@ import type {
   Child,
 } from "@/services/openSubsonic/types";
 import {
+  clearInterruption,
+  hasInterruption,
+  manualResumePosition,
+  noteInterruption,
+  notePauseIntent,
+  notePosition,
+  restartedPosition,
+  takeAutoResume,
+} from "@/services/outageResume";
+import {
+  clearTranscodeRetried,
   hasTranscodeRetried,
   mustStreamOverOffline,
   noteDownloadFallback,
@@ -1316,6 +1327,7 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   positionTrackId = null;
+  clearInterruption();
   if (!track) {
     player.pause();
     clearLockScreen(player);
@@ -1631,6 +1643,18 @@ function canRetryAfterTokenRefresh(trackId: string): boolean {
 function handlePlaybackStatus(status: AudioStatus) {
   if (!status.error && status.playbackState !== "idle") {
     playingBeforeError = status.playing;
+    if (status.playing) {
+      const playingNow = useQueue.getState().getCurrent();
+      // Not while a failed stream is on record: an engine restarting the dead
+      // source reports about 0, which must not replace where it really stopped.
+      if (
+        playingNow &&
+        loadedTrackId === playingNow.id &&
+        !hasInterruption(playingNow.id)
+      ) {
+        notePosition(playingNow.id, effectivePosition(status.currentTime ?? 0));
+      }
+    }
   }
   // A genuine engine-level playback failure (decode error, dead stream URL,
   // unreadable offline file). expo-audio clears `error` on a fresh load /
@@ -1647,6 +1671,25 @@ function handlePlaybackStatus(status: AudioStatus) {
         })
       : null;
     const needsNetwork = resolved ? !resolved.isOffline : true;
+    // A streamed track that died mid-play (typically the server went away for
+    // longer than the engine's buffer): remember where it stopped so playback
+    // can be picked up again when the connection returns, or on a manual play.
+    // A generic "Source error" first goes through the transcode retry below,
+    // which reloads the track (and forgets), so this runs again after it.
+    const failure = status.error;
+    const noteDropped = () => {
+      if (
+        current &&
+        needsNetwork &&
+        !current.isRadio &&
+        !isAudiobookTrack(current) &&
+        !isDecodeError(failure) &&
+        !isUnsupportedFormatError(failure)
+      ) {
+        noteInterruption(current.id, playingBeforeError);
+      }
+    };
+    noteDropped();
     if (
       current &&
       resolved &&
@@ -1750,6 +1793,7 @@ function handlePlaybackStatus(status: AudioStatus) {
         wasOffline: resolved.isOffline,
       });
       loadTrack(current, true);
+      noteDropped();
       return;
     }
     // Past the transcode fallback above, this track is not going to play.
@@ -1860,6 +1904,19 @@ function handlePlaybackStatus(status: AudioStatus) {
     } else if (cur?.id !== pendingResumeId) {
       // Track changed out from under us — drop the stale arming.
       pendingResumeId = null;
+    }
+  }
+  // A play from the lock screen, a headset or Android Auto reaches the engine
+  // directly, bypassing play() above: on a stream that died it starts the dead
+  // source over from 0. Put it back where it stopped.
+  if (status.playing && !status.error && !activeRemoteTarget()) {
+    const playingNow = useQueue.getState().getCurrent();
+    if (playingNow && loadedTrackId === playingNow.id) {
+      const at = restartedPosition(
+        playingNow.id,
+        effectivePosition(status.currentTime ?? 0),
+      );
+      if (at != null) resumeInterrupted(playingNow, at);
     }
   }
   if (status.playing) {
@@ -2437,6 +2494,36 @@ function loadedSourceOf(track: QueueTrack): LoadedSource | null {
 // stops picking it, mid-track included. The other way only for a track that
 // hasn't started: NetInfo says "unknown" right after launch, so a restored
 // track loads its download first.
+// A stream that died mid-track (see noteInterruption) is a dead source: playing
+// it again restarts from 0 and fails the same way. Load a fresh one at the
+// position it stopped at. Returns false when this track did not fail that way.
+function resumeInterrupted(track: QueueTrack, position?: number): boolean {
+  const at = position ?? manualResumePosition(track.id);
+  if (at == null) return false;
+  clearInterruption();
+  reportBreadcrumb("player", "outage-resume", { trackId: track.id, at });
+  lastReportedPlaybackError = null;
+  // The failure that stopped this track went through the generic-error
+  // transcode retry, which marks the track as needing a server transcode. For an
+  // outage that was never the cause: resume the original, not a lossy copy of it
+  // for the rest of the track. If the original really cannot play, it fails
+  // again and the retry runs again.
+  clearTranscodeRetried(track.id);
+  reloadAt(track, at);
+  player.play();
+  return true;
+}
+
+// Connectivity is back: carry on with a track that was playing when the
+// connection dropped, if the outage was short enough to still be wanted.
+function resumeAfterOutage() {
+  if (activeRemoteTarget() || !getIsEffectivelyOnline()) return;
+  const current = useQueue.getState().getCurrent();
+  if (!current || loadedTrackId !== current.id) return;
+  const pending = takeAutoResume(current.id);
+  if (pending) resumeInterrupted(current, pending.position);
+}
+
 export function reevaluateLoadedSource() {
   if (activeRemoteTarget()) return;
   const current = useQueue.getState().getCurrent();
@@ -2458,6 +2545,7 @@ export function startLoadedSourceWatch(): () => void {
   const unsubscribers = [
     subscribeUnmeteredNetwork(reevaluateLoadedSource),
     subscribeEffectiveOnline(reevaluateLoadedSource),
+    subscribeEffectiveOnline(resumeAfterOutage),
     useAppBase.subscribe((state, prev) => {
       if (
         state.streamOverLossyDownloads !== prev.streamOverLossyDownloads ||
@@ -2768,6 +2856,7 @@ export function togglePlayPause() {
     loadAndPlay(current);
     return;
   }
+  if (resumeInterrupted(current)) return;
   player.play();
 }
 
@@ -2794,6 +2883,7 @@ export function pause() {
   // Persist the resume position immediately on pause rather than waiting for
   // the next throttled tick that may never come once playback stops.
   const current = useQueue.getState().getCurrent();
+  if (current) notePauseIntent(current.id);
   if (current) {
     if (isAudiobookTrack(current)) {
       recordAudiobookProgress(current, player.currentTime ?? 0, {
@@ -2873,6 +2963,7 @@ export function play() {
     loadAndPlay(current);
     return;
   }
+  if (resumeInterrupted(current)) return;
   player.play();
 }
 
@@ -3104,6 +3195,8 @@ export function seekTo(seconds: number) {
     return;
   }
   const current = useQueue.getState().getCurrent();
+  // The user chose a place: a failed stream on record no longer applies.
+  clearInterruption();
   if (current && isTranscodedStream(current)) {
     reloadAt(current, seconds);
     return;
