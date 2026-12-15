@@ -491,7 +491,7 @@
 			"favorites": {
 				"title": "Ulubione",
 				"favorite_tracks": "Ulubione utwory",
-				"searchPlaceholder": "Szukaj swoich ulubionych utworów"
+				"searchPlaceholder": "Szukaj według piosenki, wykonawcy lub albumu"
 			},
 			"playlists": {
 				"reorder": "Zmień kolejność tej listy odtwarzania",
@@ -526,7 +526,7 @@
 				"addAnyway": "Dodaj mimo to",
 				"empty": "Ta playlista jest pusta",
 				"emptyAction": "Znajdź utwory do dodania do tej playlisty",
-				"searchPlaceholder": "Szukaj listy odtwarzania",
+				"searchPlaceholder": "Szukaj według piosenki, wykonawcy lub albumu",
 				"addTrackSuccessMessage_one": "Utwór pomyślnie dodany do playlisty",
 				"addTrackSuccessMessage_few": "Utwory pomyślnie dodane do playlisty",
 				"addTrackSuccessMessage_many": "Utwory pomyślnie dodane do playlisty",
