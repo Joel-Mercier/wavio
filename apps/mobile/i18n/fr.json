@@ -467,7 +467,7 @@
 			"favorites": {
 				"title": "Favoris",
 				"favorite_tracks": "Titres favoris",
-				"searchPlaceholder": "Rechercher dans vos favoris"
+				"searchPlaceholder": "Rechercher par titre, artiste ou album"
 			},
 			"playlists": {
 				"reorder": "Réorganiser cette playlist",
@@ -502,7 +502,7 @@
 				"addAnyway": "Ajouter quand même",
 				"empty": "Cette playlist est vide",
 				"emptyAction": "Rechercher des titres à ajouter à cette playlist",
-				"searchPlaceholder": "Rechercher dans la playlist",
+				"searchPlaceholder": "Rechercher par titre, artiste ou album",
 				"addTrackSuccessMessage_one": "Titre ajouté à la playlist",
 				"addTrackSuccessMessage_other": "Titres ajoutés à la playlist",
 				"addTrackErrorMessage_one": "Une erreur s'est produite lors de l'ajout du titre à la playlist",
