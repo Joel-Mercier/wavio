@@ -455,7 +455,7 @@
 			"favorites": {
 				"title": "收藏",
 				"favorite_tracks": "收藏的曲目",
-				"searchPlaceholder": "在收藏中搜索"
+				"searchPlaceholder": "按歌曲、艺人或专辑搜索"
 			},
 			"playlists": {
 				"reorder": "重新排序",
@@ -490,7 +490,7 @@
 				"addAnyway": "仍要加入",
 				"empty": "歌单是空的",
 				"emptyAction": "寻找歌曲加入该歌单",
-				"searchPlaceholder": "在歌单中搜索",
+				"searchPlaceholder": "按歌曲、艺人或专辑搜索",
 				"addTrackSuccessMessage_other": "已全部加入歌单",
 				"addTrackErrorMessage_other": "全部加入歌单时发生错误",
 				"addTrackPartialErrorMessage_other": "这些歌曲并未添加到 {{playlists}}中。其他播放列表已更新。",
