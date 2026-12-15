@@ -1,7 +1,6 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { FuseResult } from "fuse.js";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import X from "lucide-react-native/icons/x";
 import { useCallback, useMemo } from "react";
@@ -22,10 +21,10 @@ import { useSmartPlaylist } from "@/hooks/navidrome/useSmartPlaylists";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useRemoveFromPlaylist } from "@/hooks/useRemoveFromPlaylist";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useTrackFilter } from "@/hooks/useTrackFilter";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { useTrackSort } from "@/hooks/useTrackSort";
 import type { Child } from "@/services/openSubsonic/types";
-import { createSearchIndex } from "@/services/searchIndex";
 import usePlaylists from "@/stores/playlists";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
@@ -71,32 +70,24 @@ export default function PlaylistDetailSearch() {
     form.setFieldValue("query", "");
   };
 
-  const data = useMemo(() => {
-    if (!playlistData?.playlist?.entry) {
-      return null;
-    }
-    // Same ordering as the detail screen, so the search results keep the sort
-    // the user picked there.
-    const newData = playlistTracks(
-      playlistData.playlist.entry,
-      getPlaylistTrackOrder(id),
-      activeSort,
-    );
-
-    if (query.length === 0) {
-      const result = newData.map((item, refIndex) => ({
-        item,
-        refIndex,
-        matches: [],
-        score: 0,
-      }));
-      return result;
-    }
-
-    return createSearchIndex(newData, ["title"]).search(query);
-  }, [playlistData, activeSort, query, id, getPlaylistTrackOrder]);
-
-  const trackList = useMemo(() => data?.map((r) => r.item), [data]);
+  // Same ordering as the detail screen, so the search results keep the sort
+  // the user picked there.
+  const orderedTracks = useMemo(
+    () =>
+      playlistData?.playlist?.entry
+        ? playlistTracks(
+            playlistData.playlist.entry,
+            getPlaylistTrackOrder(id),
+            activeSort,
+          )
+        : null,
+    [playlistData, activeSort, id, getPlaylistTrackOrder],
+  );
+  const { tracks: trackList, isSearching } = useTrackFilter(
+    orderedTracks,
+    query,
+  );
+  const showSkeletons = isLoading || isSearching;
   const playTrack = useTrackListPress(trackList);
   // Picking a result ends the search, so drop the keyboard: while the IME is up
   // it swallows the Android back press and the screen looks stuck.
@@ -154,23 +145,17 @@ export default function PlaylistDetailSearch() {
       </Box>
       <LegendList
         recycleItems
-        data={isLoading ? loadingData(6) : (data ?? [])}
+        data={showSkeletons ? loadingData(6) : (trackList ?? [])}
         keyExtractor={(item, index) =>
-          isLoading ? `skeleton-${index}` : `${item.item.id}-${index}`
+          showSkeletons ? `skeleton-${index}` : `${item.id}-${index}`
         }
-        renderItem={({
-          item,
-          index,
-        }: {
-          item: FuseResult<Child>;
-          index: number;
-        }) => (
+        renderItem={({ item, index }: { item: Child; index: number }) => (
           <Box className="px-6">
-            {isLoading ? (
+            {showSkeletons ? (
               <TrackListItemSkeleton index={index} />
             ) : (
               <TrackListItem
-                track={item.item}
+                track={item}
                 index={index}
                 onPress={handleTrackPress}
                 handleRemoveFromPlaylist={

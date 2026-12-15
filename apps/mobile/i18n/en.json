@@ -467,7 +467,7 @@
 			"favorites": {
 				"title": "Favorites",
 				"favorite_tracks": "Favorite tracks",
-				"searchPlaceholder": "Search your favorite tracks"
+				"searchPlaceholder": "Search by song, artist or album"
 			},
 			"playlists": {
 				"reorder": "Reorder this playlist",
@@ -510,7 +510,7 @@
 				"duplicateDescription_other": "Some of these songs are already in {{playlists}}. Add them anyway?",
 				"empty": "This playlist is empty",
 				"emptyAction": "Find songs to add to this playlist",
-				"searchPlaceholder": "Search playlist"
+				"searchPlaceholder": "Search by song, artist or album"
 			},
 			"podcasts": {
 				"goToPodcastSeries": "Go to podcast",

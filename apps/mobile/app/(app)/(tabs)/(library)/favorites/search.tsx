@@ -1,7 +1,6 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useRouter } from "expo-router";
-import type { FuseResult } from "fuse.js";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import X from "lucide-react-native/icons/x";
 import { useCallback, useMemo } from "react";
@@ -19,10 +18,10 @@ import { HStack } from "@/components/ui/hstack";
 import { Input, InputField, InputIcon, InputSlot } from "@/components/ui/input";
 import { useStarred2 } from "@/hooks/backend/useLists";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useTrackFilter } from "@/hooks/useTrackFilter";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { useTrackSort } from "@/hooks/useTrackSort";
 import type { Child } from "@/services/openSubsonic/types";
-import { createSearchIndex } from "@/services/searchIndex";
 import useApp from "@/stores/app";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import { loadingData } from "@/utils/loadingData";
@@ -56,32 +55,19 @@ export default function FavoritesSearch() {
     form.setFieldValue("query", "");
   };
 
-  const data = useMemo(() => {
-    if (!starredData?.starred2?.song) {
-      return null;
-    }
-
-    // Same ordering as the favorites screen, so results keep the sort picked there.
-    const newData = sortItems(
-      starredData.starred2.song,
-      activeSort,
-      TRACK_SORT_SPECS,
-    );
-
-    if (query.length === 0) {
-      const result = newData.map((item, refIndex) => ({
-        item,
-        refIndex,
-        matches: [],
-        score: 0,
-      }));
-      return result;
-    }
-
-    return createSearchIndex(newData, ["title"]).search(query);
-  }, [starredData, query, activeSort]);
-
-  const trackList = useMemo(() => data?.map((r) => r.item), [data]);
+  // Same ordering as the favorites screen, so results keep the sort picked there.
+  const sortedTracks = useMemo(
+    () =>
+      starredData?.starred2?.song
+        ? sortItems(starredData.starred2.song, activeSort, TRACK_SORT_SPECS)
+        : null,
+    [starredData, activeSort],
+  );
+  const { tracks: trackList, isSearching } = useTrackFilter(
+    sortedTracks,
+    query,
+  );
+  const showSkeletons = isLoading || isSearching;
   const playTrack = useTrackListPress(trackList);
   // Picking a result ends the search, so drop the keyboard: while the IME is up
   // it swallows the Android back press and the screen looks stuck.
@@ -130,23 +116,17 @@ export default function FavoritesSearch() {
       </Box>
       <LegendList
         recycleItems
-        data={isLoading ? loadingData(6) : (data ?? [])}
+        data={showSkeletons ? loadingData(6) : (trackList ?? [])}
         keyExtractor={(item, index) =>
-          isLoading ? `skeleton-${index}` : item.item.id
+          showSkeletons ? `skeleton-${index}` : item.id
         }
-        renderItem={({
-          item,
-          index,
-        }: {
-          item: FuseResult<Child>;
-          index: number;
-        }) => (
+        renderItem={({ item, index }: { item: Child; index: number }) => (
           <Box className="px-6">
-            {isLoading ? (
+            {showSkeletons ? (
               <TrackListItemSkeleton index={index} />
             ) : (
               <TrackListItem
-                track={item.item}
+                track={item}
                 index={index}
                 onPress={handleTrackPress}
               />
