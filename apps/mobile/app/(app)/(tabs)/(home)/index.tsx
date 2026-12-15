@@ -2,7 +2,7 @@ import type { ViewToken } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LayoutChangeEvent } from "react-native";
 import Animated, {
@@ -67,8 +67,11 @@ const SECTION_LOOKAHEAD = 2;
 // Index up to which sections are enabled on first mount: roughly what's above
 // the fold, plus SECTION_LOOKAHEAD, so the first scroll has data waiting.
 const INITIAL_ENABLED_INDEX = 4;
-// After first paint, the tail of the feed is unlocked in small batches on an
-// idle timer so scrolling never has to trigger loads — see the backfill effect.
+// After first paint, sections up to BACKFILL_AHEAD slots below the furthest one
+// seen are unlocked in small batches on an idle timer, so scrolling rarely has
+// to trigger loads. It stops there rather than unlocking the whole feed: every
+// section stays mounted, so an enabled one fetches even if never scrolled to.
+const BACKFILL_AHEAD = 4;
 const BACKFILL_BATCH = 2;
 const BACKFILL_INTERVAL_MS = 350;
 const BACKFILL_START_DELAY_MS = 800;
@@ -109,6 +112,7 @@ const focusHomeScreen = () => {
   return () => setHomeScreenFocused(false);
 };
 const getItemType = (item: HomeSectionDescriptor) => item.kind;
+const noop = () => {};
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -202,22 +206,33 @@ export default function HomeScreen() {
     createEnabledSectionsStore(INITIAL_ENABLED_INDEX),
   );
 
+  const seenThroughRef = useRef(0);
+  const resumeBackfillRef = useRef(noop);
   const sectionCount = sections.length;
   useEffect(() => {
-    if (enabledSections.getEnabledThrough() >= sectionCount - 1) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const target = () =>
+      Math.min(seenThroughRef.current + BACKFILL_AHEAD, sectionCount - 1);
     const schedule = (delay: number) => {
+      if (timer !== undefined) return;
+      if (enabledSections.getEnabledThrough() >= target()) return;
       timer = setTimeout(() => {
-        const next = Math.min(
-          enabledSections.getEnabledThrough() + BACKFILL_BATCH,
-          sectionCount - 1,
+        timer = undefined;
+        enabledSections.advanceTo(
+          Math.min(
+            enabledSections.getEnabledThrough() + BACKFILL_BATCH,
+            target(),
+          ),
         );
-        enabledSections.advanceTo(next);
-        if (next < sectionCount - 1) schedule(BACKFILL_INTERVAL_MS);
+        schedule(BACKFILL_INTERVAL_MS);
       }, delay);
     };
+    resumeBackfillRef.current = () => schedule(BACKFILL_INTERVAL_MS);
     schedule(BACKFILL_START_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      resumeBackfillRef.current = noop;
+    };
   }, [sectionCount, enabledSections]);
 
   const handleViewableItemsChanged = useCallback(
@@ -235,6 +250,10 @@ export default function HomeScreen() {
       setViewableHomeSections(viewableItems.map((v) => v.key));
       if (maxIndex >= 0) {
         enabledSections.advanceTo(maxIndex + SECTION_LOOKAHEAD);
+      }
+      if (maxIndex > seenThroughRef.current) {
+        seenThroughRef.current = maxIndex;
+        resumeBackfillRef.current();
       }
     },
     [enabledSections],
@@ -424,6 +443,13 @@ export default function HomeScreen() {
           viewabilityConfig={VIEWABILITY_CONFIG}
           {...homeScrollActivity}
           drawDistance={500}
+          // LegendList starts with about list height / estimatedItemSize containers. The default 100 gives
+          // fewer than the feed has sections, so scrolling hands containers to other rows and rebuilds
+          // whole carousels; a small estimate gives each section its own container.
+          estimatedItemSize={30}
+          // Every section keeps its container (above), so without clipping all
+          // of them stay attached and every scroll frame redraws the whole feed.
+          removeClippedSubviews
           ListFooterComponent={musicCustomizeCard}
           onRefresh={handleRefresh}
           refreshing={refreshing}

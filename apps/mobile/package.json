@@ -50,7 +50,7 @@
     "@gluestack-ui/core": "^5.0.15",
     "@gluestack-ui/utils": "^5.0.6",
     "@gorhom/bottom-sheet": "^5.2.13",
-    "@legendapp/list": "^3.7.2",
+    "@legendapp/list": "3.7.2",
     "@legendapp/motion": "^2.5.3",
     "@react-native-community/datetimepicker": "9.2.1",
     "@react-native-community/netinfo": "12.0.1",
