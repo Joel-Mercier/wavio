@@ -467,7 +467,7 @@
 			"favorites": {
 				"title": "Favoritos",
 				"favorite_tracks": "Faixas favoritas",
-				"searchPlaceholder": "Pesquise suas músicas favoritas"
+				"searchPlaceholder": "Pesquise por música, artista ou álbum"
 			},
 			"playlists": {
 				"reorder": "Reorganizar esta lista de reprodução",
@@ -502,7 +502,7 @@
 				"addAnyway": "Adicionar mesmo assim",
 				"empty": "Esta lista de reprodução está vazia",
 				"emptyAction": "Encontre músicas para adicionar a esta lista de reprodução",
-				"searchPlaceholder": "Pesquisar lista de reprodução",
+				"searchPlaceholder": "Pesquise por música, artista ou álbum",
 				"addTrackSuccessMessage_one": "A música foi adicionada com sucesso à lista de reprodução",
 				"addTrackSuccessMessage_other": "Músicas adicionadas com sucesso à lista de reprodução",
 				"addTrackErrorMessage_one": "Ocorreu um erro ao adicionar a música à lista de reprodução",
