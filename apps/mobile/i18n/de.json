@@ -467,7 +467,7 @@
 			"favorites": {
 				"title": "Favoriten",
 				"favorite_tracks": "Lieblingstitel",
-				"searchPlaceholder": "Suche nach Deinen Lieblingstiteln"
+				"searchPlaceholder": "Suche nach Titel, Interpret oder Album"
 			},
 			"playlists": {
 				"reorder": "Diese Wiedergabeliste neu sortieren",
@@ -502,7 +502,7 @@
 				"addAnyway": "Trotzdem hinzufügen",
 				"empty": "Diese Wiedergabeliste ist leer",
 				"emptyAction": "Finde Titel, die Du dieser Wiedergabeliste hinzufügen kannst",
-				"searchPlaceholder": "Wiedergabeliste suchen",
+				"searchPlaceholder": "Suche nach Titel, Interpret oder Album",
 				"addTrackSuccessMessage_one": "Der Titel wurde erfolgreich zur Wiedergabeliste hinzugefügt",
 				"addTrackSuccessMessage_other": "Die Titel wurden erfolgreich zur Wiedergabeliste hinzugefügt",
 				"addTrackErrorMessage_one": "Beim Hinzufügen des Titels zur Wiedergabeliste ist ein Fehler aufgetreten",
