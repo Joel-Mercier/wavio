@@ -1,79 +1,132 @@
-import { Children, type ReactNode, useCallback, useState } from "react";
+import {
+  Children,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  useWindowDimensions,
   View,
 } from "react-native";
+import {
+  HomeSectionIdContext,
+  homeScrollActivity,
+  requestCarouselWarmup,
+} from "@/components/home/sections/carouselWarmup";
 import { ScrollView } from "@/components/ui/scroll-view";
 import { useScreenReaderEnabled } from "@/hooks/useScreenReaderEnabled";
+import useApp, { SIDEBAR_WIDTH } from "@/stores/app";
 
-// Every home carousel card is w-32 plus mr-6: 8rem + 1.5rem at the app's 14 px
-// rem (metro.config.js), in dp.
+// w-32 + mr-6 at the app's 14 px rem (metro.config.js), in dp.
 export const HOME_CARD_PITCH = 133;
 
-// Cards that fill the window, plus one for a partly visible card past the edge.
-export function firstScreenCardCount(windowWidth: number): number {
-  return Math.ceil(windowWidth / HOME_CARD_PITCH) + 1;
+export function firstScreenCardCount(
+  windowWidth: number,
+  isWideLayout: boolean,
+): number {
+  const rowWidth = windowWidth - (isWideLayout ? SIDEBAR_WIDTH : 0);
+  return Math.ceil(rowWidth / HOME_CARD_PITCH) + 1;
 }
 
+export type CardShape = "square" | "circle";
+
+const placeholders = (count: number, shape: CardShape) =>
+  Array.from({ length: count }, (_, i) => (
+    <View
+      // biome-ignore lint/suspicious/noArrayIndexKey: stand-ins have no identity
+      key={`home-carousel-placeholder-${i}`}
+      className={
+        shape === "circle"
+          ? "w-32 h-32 mr-6 rounded-full bg-primary-600"
+          : "w-32 h-32 mr-6 rounded-md bg-primary-600"
+      }
+    />
+  ));
+
+const isScrolledAway = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+  event.nativeEvent.contentOffset.x > 0;
+
 interface HomeSectionCarouselProps {
-  // Identifies the section; a recycled home row showing another section starts
-  // collapsed again.
-  sectionKey: string;
+  fallbackKey: string;
+  cardShape?: CardShape;
   children: ReactNode;
 }
 
-// Rows mount with the home list as it scrolls vertically, and only about three
-// cards of a row are on screen, so the rest wait for the row's first
-// horizontal drag instead of mounting with every row that scrolls by. A spacer
-// of their width keeps the scroll range, so a fast first fling is not cut
-// short. Any scroll expands too, since switch access, voice access and a mouse
-// wheel scroll without a drag. A screen reader reaches cards without scrolling,
-// so it gets all.
 export default function HomeSectionCarousel({
-  sectionKey,
+  fallbackKey,
+  cardShape = "square",
   children,
 }: HomeSectionCarouselProps) {
-  const { width } = useWindowDimensions();
+  const sectionKey = useContext(HomeSectionIdContext) ?? fallbackKey;
+  const windowWidth = useApp((s) => s.windowWidth);
+  const isWideLayout = useApp((s) => s.isWideLayout);
   const screenReaderEnabled = useScreenReaderEnabled();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
-  // A recycled row keeps its native scroll offset, which could sit over the spacer.
+  // A recycled row keeps its native scroll offset, which could sit over the
+  // stand-ins.
   const [scrolledAway, setScrolledAway] = useState(false);
   const expand = useCallback(() => setExpandedKey(sectionKey), [sectionKey]);
-  const trackOffset = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-      setScrolledAway(event.nativeEvent.contentOffset.x > 0),
+  const onDragStart = useCallback(() => {
+    homeScrollActivity.onScrollBeginDrag();
+    setExpandedKey(sectionKey);
+  }, [sectionKey]);
+  const expandOnScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isScrolledAway(event)) setScrolledAway(true);
+      setExpandedKey(sectionKey);
+    },
+    [sectionKey],
+  );
+  const onDragEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      homeScrollActivity.onScrollEndDrag();
+      setScrolledAway(isScrolledAway(event));
+    },
+    [],
+  );
+  const onMomentumEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      homeScrollActivity.onMomentumScrollEnd();
+      setScrolledAway(isScrolledAway(event));
+    },
     [],
   );
 
   // toArray in both branches so the cards keep their keys when the row expands.
   const cards = Children.toArray(children);
-  const firstCount = firstScreenCardCount(width);
+  const firstCount = firstScreenCardCount(windowWidth, isWideLayout);
   const collapsed =
     !screenReaderEnabled &&
     !scrolledAway &&
     expandedKey !== sectionKey &&
     cards.length > firstCount;
 
+  useEffect(() => {
+    if (!collapsed) return;
+    return requestCarouselWarmup(sectionKey, expand);
+  }, [collapsed, sectionKey, expand]);
+
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      onScrollBeginDrag={collapsed ? expand : undefined}
-      onScroll={collapsed ? expand : undefined}
+      onScrollBeginDrag={
+        collapsed ? onDragStart : homeScrollActivity.onScrollBeginDrag
+      }
+      onScroll={collapsed ? expandOnScroll : undefined}
       scrollEventThrottle={16}
-      onScrollEndDrag={trackOffset}
-      onMomentumScrollEnd={trackOffset}
+      onScrollEndDrag={onDragEnd}
+      onMomentumScrollBegin={homeScrollActivity.onMomentumScrollBegin}
+      onMomentumScrollEnd={onMomentumEnd}
       contentContainerClassName="pl-6 mb-6"
     >
       {collapsed
         ? [
             ...cards.slice(0, firstCount),
-            <View
-              key="home-carousel-spacer"
-              style={{ width: (cards.length - firstCount) * HOME_CARD_PITCH }}
-            />,
+            ...placeholders(cards.length - firstCount, cardShape),
           ]
         : cards}
     </ScrollView>

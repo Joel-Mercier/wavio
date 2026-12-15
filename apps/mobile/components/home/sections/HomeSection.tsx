@@ -6,7 +6,9 @@ import { Uniwind } from "uniwind";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import ErrorDisplay from "@/components/ErrorDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
-import HomeSectionCarousel from "@/components/home/sections/HomeSectionCarousel";
+import HomeSectionCarousel, {
+  type CardShape,
+} from "@/components/home/sections/HomeSectionCarousel";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
@@ -25,6 +27,7 @@ interface HomeSectionProps {
   error?: OpenSubsonicErrorResponse | Error | null;
   isEmpty: boolean;
   skeleton: ReactNode;
+  cardShape?: CardShape;
   children: ReactNode;
 }
 
@@ -37,6 +40,7 @@ export default function HomeSection({
   error,
   isEmpty,
   skeleton,
+  cardShape,
   children,
 }: HomeSectionProps) {
   const { t } = useTranslation();
@@ -99,7 +103,7 @@ export default function HomeSection({
       {error ? (
         <ErrorDisplay error={error} />
       ) : (
-        <HomeSectionCarousel sectionKey={title}>
+        <HomeSectionCarousel fallbackKey={title} cardShape={cardShape}>
           {isLoading ? skeleton : children}
         </HomeSectionCarousel>
       )}

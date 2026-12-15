@@ -24,7 +24,6 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => screenReaderEnabled;
 
-// One app-wide AccessibilityInfo subscription however many components ask.
 export function useScreenReaderEnabled(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot);
 }
