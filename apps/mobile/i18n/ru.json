@@ -491,7 +491,7 @@
 			"favorites": {
 				"title": "Любимые треки",
 				"favorite_tracks": "Любимые треки",
-				"searchPlaceholder": "Поиск по любимым трекам"
+				"searchPlaceholder": "Поиск по песне, исполнителю или альбому"
 			},
 			"playlists": {
 				"reorder": "Изменить порядок песен",
@@ -526,7 +526,7 @@
 				"addAnyway": "Всё равно добавить",
 				"empty": "Здесь пока пусто",
 				"emptyAction": "Найти треки",
-				"searchPlaceholder": "Поиск по плейлисту",
+				"searchPlaceholder": "Поиск по песне, исполнителю или альбому",
 				"addTrackSuccessMessage_one": "Трек добавлен в плейлист",
 				"addTrackSuccessMessage_few": "Треки добавлены в плейлист",
 				"addTrackSuccessMessage_many": "Треки добавлены в плейлист",
