@@ -1,0 +1,67 @@
+name: Android unit tests
+
+# JVM unit tests of the native modules (modules/*/android/src/test).
+# They need the generated android project, so `expo prebuild` runs first.
+# It only starts when native code, prebuild config or the lockfile changes.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "apps/mobile/modules/**"
+      - "apps/mobile/plugins/**"
+      - "apps/mobile/app.json"
+      - "apps/mobile/app.config.js"
+      - "apps/mobile/package.json"
+      - "bun.lock"
+      - ".github/workflows/android-unit-tests.yml"
+  pull_request:
+    paths: *paths
+
+concurrency:
+  group: android-unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_VARIANT: preview
+      EXPO_PUBLIC_OPENSUBSONIC_API_VERSION: 1.16.1
+      EXPO_PUBLIC_CLIENT_NAME: wavio
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: bun install --frozen-lockfile
+      - name: Generate the android project
+        working-directory: apps/mobile
+        run: |
+          cp .env.example .env
+          bunx expo prebuild --platform android --no-install
+      - name: Run module unit tests
+        working-directory: apps/mobile/android
+        run: |
+          # Gradle project = module package.json name (its dir here).
+          tasks=()
+          for dir in ../modules/*/android/src/test; do
+            [ -d "$dir" ] || continue
+            module=$(basename "$(dirname "$(dirname "$(dirname "$dir")")")")
+            tasks+=(":$module:testDebugUnitTest")
+          done
+          if [ ${#tasks[@]} -eq 0 ]; then
+            echo "no module tests"
+            exit 0
+          fi
+          echo "running: ${tasks[*]}"
+          ./gradlew "${tasks[@]}"
