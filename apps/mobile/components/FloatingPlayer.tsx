@@ -3,6 +3,7 @@ import AudioLines from "lucide-react-native/icons/audio-lines";
 import SkipForward from "lucide-react-native/icons/skip-forward";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { StyleSheet } from "react-native";
 import {
   GestureDetector,
   useCompetingGestures,
@@ -31,8 +32,13 @@ import { HStack } from "@/components/ui/hstack";
 import { Pressable } from "@/components/ui/pressable";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
-import useImageColors from "@/hooks/useImageColors";
+import {
+  useAdjacentTrack,
+  useIsPlaying,
+  usePlayingTrack,
+} from "@/hooks/player";
+import { useAnimatedColor } from "@/hooks/useAnimatedColor";
+import useImageColors, { usePrefetchImageColors } from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useTrackArtwork } from "@/hooks/useTrackArtwork";
 import { skipNext, skipPrevious, togglePlayPause } from "@/services/player";
@@ -75,6 +81,20 @@ export default function FloatingPlayer() {
     "--color-black",
     "--color-white",
   ]) as string[];
+  const backgroundColor =
+    (colors?.platform === "ios"
+      ? colors.background
+      : colors?.muted === black
+        ? colors?.darkVibrant
+        : colors?.muted) || black;
+  const animatedBackgroundColor = useAnimatedColor(backgroundColor);
+  const backgroundStyle = useAnimatedStyle(() => ({
+    backgroundColor: animatedBackgroundColor.value,
+  }));
+  const nextArtwork = useTrackArtwork(useAdjacentTrack(1));
+  const previousArtwork = useTrackArtwork(useAdjacentTrack(-1));
+  usePrefetchImageColors(nextArtwork);
+  usePrefetchImageColors(previousArtwork);
   const floatingPlayerAction1 = useApp((s) => s.floatingPlayerAction1);
   const floatingPlayerAction2 = useApp((s) => s.floatingPlayerAction2);
   const queueLength = useQueue((s) => s.queue.length);
@@ -189,13 +209,6 @@ export default function FloatingPlayer() {
   if (!playingTrack || hidesFloatingPlayer(pathname)) {
     return null;
   }
-
-  const backgroundColor =
-    (colors?.platform === "ios"
-      ? colors.background
-      : colors?.muted === black
-        ? colors?.darkVibrant
-        : colors?.muted) || black;
 
   if (isWideLayout) {
     return (
@@ -316,12 +329,14 @@ export default function FloatingPlayer() {
       <GestureDetector gesture={composedGesture}>
         <Animated.View>
           <Pressable testID="floating-player" onPress={handlePress}>
-            <HStack
-              className="h-16 mx-2 px-4 py-2 rounded-md items-center justify-between overflow-hidden"
-              style={{
-                backgroundColor: backgroundColor,
-              }}
-            >
+            <HStack className="h-16 mx-2 px-4 py-2 rounded-md items-center justify-between overflow-hidden">
+              <Animated.View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { zIndex: -20 },
+                  backgroundStyle,
+                ]}
+              />
               <HStack className="items-center flex-1">
                 <Box style={{ zIndex: 2 }} className="rounded-md">
                   <ImageWithFallback

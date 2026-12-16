@@ -1,3 +1,4 @@
+export { useAdjacentTrack } from "@/hooks/player/useAdjacentTrack";
 export { useCanCast } from "@/hooks/player/useCanCast";
 export { useIsBuffering } from "@/hooks/player/useIsBuffering";
 export { useIsCurrentTrack } from "@/hooks/player/useIsCurrentTrack";

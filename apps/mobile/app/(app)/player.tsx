@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -61,11 +62,13 @@ import {
   useUnstar,
 } from "@/hooks/backend/useMediaAnnotation";
 import {
+  useAdjacentTrack,
   useIsPlaying,
   useIsTwoColumnPlayer,
   usePlayingTrack,
   useSyncedLyrics,
 } from "@/hooks/player";
+import { useAnimatedColor } from "@/hooks/useAnimatedColor";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
@@ -97,6 +100,9 @@ import { isSpokenWordTrack } from "@/utils/trackSource";
 
 const COVER_SWIPE_THRESHOLD = 80;
 const COVER_SWIPE_BUFFER = 60;
+const COVER_SWIPE_MS = 200;
+const PLAYER_BACKGROUND = "#191A1F";
+const PLAYER_BACKGROUND_FADE = "rgba(25, 26, 31, 0)";
 const ICON_HIT_SLOP = { top: 16, bottom: 16, left: 16, right: 16 };
 const LYRICS_FADE_MS = 250;
 
@@ -133,6 +139,47 @@ function CoverSlot({
     />
   );
 }
+
+// Slots are keyed by their place in the carousel, not by role, so the cover a
+// swipe lands on stays the same mounted image once that track becomes current.
+function CarouselCover({
+  track,
+  slot,
+  position,
+  area,
+  size,
+}: {
+  track: QueueTrack | null;
+  slot: number;
+  position: SharedValue<number>;
+  area: { width: number; height: number };
+  size: number;
+}) {
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: (slot - position.value) * area.width }],
+  }));
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          top: (area.height - size) / 2,
+          left: (area.width - size) / 2,
+        },
+        style,
+      ]}
+    >
+      <CoverSlot track={track} size={size} />
+    </Animated.View>
+  );
+}
+
+type CarouselState = {
+  slot: number;
+  id?: string;
+  prevId?: string;
+  nextId?: string;
+};
 
 export default function PlayerScreen() {
   const [black, emerald500, gray800] = Uniwind.getCSSVariable([
@@ -172,16 +219,8 @@ export default function PlayerScreen() {
   const currentIndex = useQueue((store) => store.currentIndex);
   const queueLength = useQueue((store) => store.queue.length);
   const source = useQueue((store) => store.source);
-  const prevTrack = useQueue((store) =>
-    store.currentIndex != null && store.currentIndex > 0
-      ? store.queue[store.currentIndex - 1]
-      : null,
-  );
-  const nextTrack = useQueue((store) =>
-    store.currentIndex != null && store.currentIndex < store.queue.length - 1
-      ? store.queue[store.currentIndex + 1]
-      : null,
-  );
+  const prevTrack = useAdjacentTrack(-1);
+  const nextTrack = useAdjacentTrack(1);
   const isRadio = !!playingTrack?.isRadio;
   const isPodcast = playingTrack?.source === "podcast";
   const isAudiobook = playingTrack?.source === "audiobook";
@@ -232,6 +271,10 @@ export default function PlayerScreen() {
       : colors?.muted === black
         ? colors?.darkVibrant
         : colors?.muted) || HEADER_TINT_COLOR;
+  const animatedTopColor = useAnimatedColor(topColor);
+  const backgroundStyle = useAnimatedStyle(() => ({
+    backgroundColor: animatedTopColor.value,
+  }));
   const addFavoritePodcast = usePodcasts((store) => store.addFavoritePodcast);
   const removeFavoritePodcast = usePodcasts(
     (store) => store.removeFavoritePodcast,
@@ -294,7 +337,59 @@ export default function PlayerScreen() {
     !isSpokenWord &&
     (hasLyricContent(lyrics) || lyricsLoading);
   const showInlineLyrics = inlineLyricsEnabled && canShowInlineLyrics;
-  const coverTranslateX = useSharedValue(0);
+
+  // A track change that lands on a neighbour advances the carousel onto the
+  // slot already showing it. Anything else (a jump, a queue swap) keeps the slot
+  // and swaps its image.
+  const playingId = playingTrack?.id;
+  const [carousel, setCarousel] = useState<CarouselState>(() => ({
+    slot: 0,
+    id: playingId,
+    prevId: prevTrack?.id,
+    nextId: nextTrack?.id,
+  }));
+  if (
+    carousel.id !== playingId ||
+    carousel.prevId !== prevTrack?.id ||
+    carousel.nextId !== nextTrack?.id
+  ) {
+    const step =
+      !playingId || playingId === carousel.id
+        ? 0
+        : playingId === carousel.nextId
+          ? 1
+          : playingId === carousel.prevId
+            ? -1
+            : 0;
+    setCarousel({
+      slot: carousel.slot + step,
+      id: playingId,
+      prevId: prevTrack?.id,
+      nextId: nextTrack?.id,
+    });
+  }
+  const coverSlot = useSharedValue(carousel.slot);
+  const coverPosition = useSharedValue(carousel.slot);
+  // Set from the moment a swipe commits until the queue answers, so a second
+  // swipe can't start from a carousel React hasn't caught up with.
+  const coverSkipPending = useSharedValue(false);
+
+  useEffect(() => {
+    coverSlot.value = carousel.slot;
+    coverPosition.value = carousel.slot;
+    coverSkipPending.value = false;
+  }, [carousel, coverSlot, coverPosition, coverSkipPending]);
+
+  // A skip that didn't move to another track (a chapter seek, repeat-one, a
+  // remote output answering later) leaves the carousel where it was.
+  const commitCoverSwipe = (step: 1 | -1) => {
+    const before = useQueue.getState().getCurrent()?.id;
+    if (step === 1) skipNext();
+    else skipPrevious({ force: true });
+    if (useQueue.getState().getCurrent()?.id !== before) return;
+    coverPosition.value = coverSlot.value;
+    coverSkipPending.value = false;
+  };
 
   // LyricsBody renders every line un-virtualized inside a MaskedView, so it is
   // mounted only while visible — kept alive through the fade-out, then dropped.
@@ -330,49 +425,42 @@ export default function PlayerScreen() {
     opacity: lyricsOpacity.value,
   }));
 
-  const coverRowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: coverTranslateX.value }],
-  }));
-
   const coverPanGesture = usePanGesture({
     enabled: !showInlineLyrics,
     activeOffsetX: [-15, 15],
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
+      if (coverSkipPending.value) return;
       let tx = e.translationX;
       if (tx > 0 && !canSkipPrevious) return;
       if (tx < 0 && !canSkipNext) return;
       const max = coverArea.width + COVER_SWIPE_BUFFER;
       if (tx > max) tx = max;
       if (tx < -max) tx = -max;
-      coverTranslateX.value = tx;
+      coverPosition.value = coverSlot.value - tx / coverArea.width;
     },
     onDeactivate: (e) => {
-      if (e.translationX <= -COVER_SWIPE_THRESHOLD && canSkipNext) {
-        coverTranslateX.value = withTiming(
-          -coverArea.width,
-          { duration: 200 },
-          (finished) => {
-            if (finished) {
-              coverTranslateX.value = 0;
-              scheduleOnRN(skipNext);
-            }
-          },
-        );
-      } else if (e.translationX >= COVER_SWIPE_THRESHOLD && canSkipPrevious) {
-        coverTranslateX.value = withTiming(
-          coverArea.width,
-          { duration: 200 },
-          (finished) => {
-            if (finished) {
-              coverTranslateX.value = 0;
-              scheduleOnRN(skipPrevious, { force: true });
-            }
-          },
-        );
-      } else {
-        coverTranslateX.value = withTiming(0, { duration: 200 });
+      if (coverSkipPending.value) return;
+      const step =
+        e.translationX <= -COVER_SWIPE_THRESHOLD && canSkipNext
+          ? 1
+          : e.translationX >= COVER_SWIPE_THRESHOLD && canSkipPrevious
+            ? -1
+            : 0;
+      if (step === 0) {
+        coverPosition.value = withTiming(coverSlot.value, {
+          duration: COVER_SWIPE_MS,
+        });
+        return;
       }
+      coverSkipPending.value = true;
+      coverPosition.value = withTiming(
+        coverSlot.value + step,
+        { duration: COVER_SWIPE_MS },
+        (finished) => {
+          if (finished) scheduleOnRN(commitCoverSwipe, step);
+        },
+      );
     },
   });
 
@@ -652,11 +740,13 @@ export default function PlayerScreen() {
   );
 
   return (
-    <LinearGradient
-      colors={[topColor, "#191A1F"]}
-      locations={[0, 0.7]}
-      style={{ flex: 1 }}
-    >
+    <Animated.View style={[{ flex: 1 }, backgroundStyle]}>
+      <LinearGradient
+        colors={[PLAYER_BACKGROUND_FADE, PLAYER_BACKGROUND]}
+        locations={[0, 0.7]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <VStack
         className="flex-1"
         style={{
@@ -742,43 +832,25 @@ export default function PlayerScreen() {
                 >
                   <GestureDetector gesture={coverPanGesture}>
                     <Animated.View
-                      style={[
-                        { width: coverArea.width, height: coverArea.height },
-                        coverRowStyle,
-                      ]}
+                      style={{
+                        width: coverArea.width,
+                        height: coverArea.height,
+                      }}
                     >
-                      <Box
-                        style={{
-                          position: "absolute",
-                          top: (coverArea.height - coverSize) / 2,
-                          left: (coverArea.width - coverSize) / 2,
-                        }}
-                      >
-                        <CoverSlot
-                          track={playingTrack ?? null}
+                      {[
+                        { slot: carousel.slot - 1, track: prevTrack },
+                        { slot: carousel.slot, track: playingTrack ?? null },
+                        { slot: carousel.slot + 1, track: nextTrack },
+                      ].map(({ slot, track }) => (
+                        <CarouselCover
+                          key={slot}
+                          slot={slot}
+                          track={track}
+                          position={coverPosition}
+                          area={coverArea}
                           size={coverSize}
                         />
-                      </Box>
-                      <Box
-                        style={{
-                          position: "absolute",
-                          top: (coverArea.height - coverSize) / 2,
-                          left:
-                            (coverArea.width - coverSize) / 2 - coverArea.width,
-                        }}
-                      >
-                        <CoverSlot track={prevTrack} size={coverSize} />
-                      </Box>
-                      <Box
-                        style={{
-                          position: "absolute",
-                          top: (coverArea.height - coverSize) / 2,
-                          left:
-                            (coverArea.width - coverSize) / 2 + coverArea.width,
-                        }}
-                      >
-                        <CoverSlot track={nextTrack} size={coverSize} />
-                      </Box>
+                      ))}
                     </Animated.View>
                   </GestureDetector>
                 </Animated.View>
@@ -1083,6 +1155,6 @@ export default function PlayerScreen() {
         onAddFavoritePodcast={handleAddFavoritePodcastPress}
         onRemoveFavoritePodcast={handleRemoveFavoritePodcastPress}
       />
-    </LinearGradient>
+    </Animated.View>
   );
 }
