@@ -80,7 +80,9 @@ import type {
 import {
   clearInterruption,
   hasInterruption,
+  interruptionSawOutage,
   manualResumePosition,
+  noteConnectionLost,
   noteInterruption,
   notePauseIntent,
   notePosition,
@@ -1686,7 +1688,9 @@ function handlePlaybackStatus(status: AudioStatus) {
         !isDecodeError(failure) &&
         !isUnsupportedFormatError(failure)
       ) {
-        noteInterruption(current.id, playingBeforeError);
+        noteInterruption(current.id, playingBeforeError, {
+          offline: !getIsEffectivelyOnline(),
+        });
       }
     };
     noteDropped();
@@ -1908,8 +1912,16 @@ function handlePlaybackStatus(status: AudioStatus) {
   }
   // A play from the lock screen, a headset or Android Auto reaches the engine
   // directly, bypassing play() above: on a stream that died it starts the dead
-  // source over from 0. Put it back where it stopped.
-  if (status.playing && !status.error && !activeRemoteTarget()) {
+  // source over from 0. Put it back where it stopped. Only once audio actually
+  // flows: while buffering, `playing` reports the intent to play, so a fallback
+  // load that is still connecting would read as a restart and loop on a server
+  // that is still down.
+  if (
+    status.playing &&
+    !status.isBuffering &&
+    !status.error &&
+    !activeRemoteTarget()
+  ) {
     const playingNow = useQueue.getState().getCurrent();
     if (playingNow && loadedTrackId === playingNow.id) {
       const at = restartedPosition(
@@ -1917,6 +1929,7 @@ function handlePlaybackStatus(status: AudioStatus) {
         effectivePosition(status.currentTime ?? 0),
       );
       if (at != null) resumeInterrupted(playingNow, at);
+      else clearInterruption();
     }
   }
   if (status.playing) {
@@ -2497,18 +2510,23 @@ function loadedSourceOf(track: QueueTrack): LoadedSource | null {
 // A stream that died mid-track (see noteInterruption) is a dead source: playing
 // it again restarts from 0 and fails the same way. Load a fresh one at the
 // position it stopped at. Returns false when this track did not fail that way.
-function resumeInterrupted(track: QueueTrack, position?: number): boolean {
+function resumeInterrupted(
+  track: QueueTrack,
+  position?: number,
+  sawOutage = interruptionSawOutage(track.id),
+): boolean {
   const at = position ?? manualResumePosition(track.id);
   if (at == null) return false;
   clearInterruption();
   reportBreadcrumb("player", "outage-resume", { trackId: track.id, at });
   lastReportedPlaybackError = null;
   // The failure that stopped this track went through the generic-error
-  // transcode retry, which marks the track as needing a server transcode. For an
-  // outage that was never the cause: resume the original, not a lossy copy of it
-  // for the rest of the track. If the original really cannot play, it fails
-  // again and the retry runs again.
-  clearTranscodeRetried(track.id);
+  // transcode retry, which marks the track as needing a server transcode. When
+  // the connection was seen going down, the outage was the cause: resume the
+  // original, not a lossy copy of it. Without a seen outage the original itself
+  // may be what fails, and clearing the mark would bounce between the two loads
+  // forever, so the transcode carries on from the stop position instead.
+  if (sawOutage) clearTranscodeRetried(track.id);
   reloadAt(track, at);
   player.play();
   return true;
@@ -2517,11 +2535,15 @@ function resumeInterrupted(track: QueueTrack, position?: number): boolean {
 // Connectivity is back: carry on with a track that was playing when the
 // connection dropped, if the outage was short enough to still be wanted.
 function resumeAfterOutage() {
-  if (activeRemoteTarget() || !getIsEffectivelyOnline()) return;
+  if (!getIsEffectivelyOnline()) {
+    noteConnectionLost();
+    return;
+  }
+  if (activeRemoteTarget()) return;
   const current = useQueue.getState().getCurrent();
   if (!current || loadedTrackId !== current.id) return;
   const pending = takeAutoResume(current.id);
-  if (pending) resumeInterrupted(current, pending.position);
+  if (pending) resumeInterrupted(current, pending.position, pending.sawOutage);
 }
 
 export function reevaluateLoadedSource() {

@@ -18,6 +18,9 @@ type Interruption = {
   position: number;
   wasPlaying: boolean;
   at: number;
+  // The app saw the connection go down while this failure was on record, so
+  // the outage, not the file, is what broke the stream.
+  sawOutage: boolean;
 };
 
 const listeners = new Set<() => void>();
@@ -70,18 +73,33 @@ export function lastKnownPosition(trackId: string): number | null {
 export function noteInterruption(
   trackId: string,
   wasPlaying: boolean,
-  now = Date.now(),
+  {
+    offline = false,
+    now = Date.now(),
+  }: { offline?: boolean; now?: number } = {},
 ): void {
   // The same failure reports repeatedly on some engines: keep the first one,
   // whose `wasPlaying` and timestamp describe the actual drop.
-  if (interruption?.trackId === trackId) return;
+  if (interruption?.trackId === trackId) {
+    if (offline) interruption.sawOutage = true;
+    return;
+  }
   interruption = {
     trackId,
     position: lastKnownPosition(trackId) ?? 0,
     wasPlaying,
     at: outageStart?.trackId === trackId ? outageStart.at : now,
+    sawOutage: offline,
   };
   changed();
+}
+
+export function noteConnectionLost(): void {
+  if (interruption) interruption.sawOutage = true;
+}
+
+export function interruptionSawOutage(trackId: string): boolean {
+  return interruption?.trackId === trackId && interruption.sawOutage;
 }
 
 /**
@@ -142,7 +160,7 @@ const RESTART_SLACK_S = 5;
 export function takeAutoResume(
   currentTrackId: string | null,
   now = Date.now(),
-): { position: number } | null {
+): { position: number; sawOutage: boolean } | null {
   const pending = interruption;
   if (!pending || pending.trackId !== currentTrackId) return null;
   if (!pending.wasPlaying) return null;
@@ -150,7 +168,7 @@ export function takeAutoResume(
   interruption = null;
   outageStart = { trackId: pending.trackId, at: pending.at };
   changed();
-  return { position: pending.position };
+  return { position: pending.position, sawOutage: pending.sawOutage };
 }
 
 export function resetOutageResumeForTests(): void {

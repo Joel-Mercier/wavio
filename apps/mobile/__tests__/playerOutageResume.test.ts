@@ -139,6 +139,7 @@ import {
 } from "@/services/outageResume";
 import {
   pause,
+  play,
   playTracks,
   seekTo,
   startLoadedSourceWatch,
@@ -384,5 +385,116 @@ describe("a track that did not fail", () => {
     togglePlayPause();
     expect(player.replace).not.toHaveBeenCalled();
     expect(player.play).toHaveBeenCalled();
+  });
+});
+
+describe("after the track plays again", () => {
+  test("a retry that kept its place does not rewind a later pause and play", () => {
+    dropMidTrack(300);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 299, duration: 1200 });
+    emitStatus({ playing: true, currentTime: 400, duration: 1200 });
+    pause();
+    player.playing = false;
+    emitStatus({ playing: false, currentTime: 400, duration: 1200 });
+    player.replace.mockClear();
+    play();
+    expect(player.replace).not.toHaveBeenCalled();
+    expect(player.play).toHaveBeenCalled();
+  });
+
+  test("a later outage in the same track resumes from the later position", () => {
+    dropMidTrack(300);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 299, duration: 1200 });
+    emitStatus({ playing: true, currentTime: 600, duration: 1200 });
+    net.set(false);
+    player.playing = false;
+    emitStatus({
+      playing: false,
+      currentTime: 0,
+      error: "Source error",
+      playbackState: "idle",
+    });
+    player.replace.mockClear();
+    player.seekTo.mockClear();
+    net.set(true);
+    expectReloadedAt(600);
+  });
+});
+
+describe("a stream that failed while the server stayed reachable", () => {
+  // The original breaks at the same place every time (the file, not the
+  // connection): the transcode fallback starts from 0, and the stop position is
+  // restored on the transcode instead of going back to the original.
+  function failOriginalAt(at: number) {
+    playTracks([song("a")], 0);
+    player.playing = true;
+    emitStatus({
+      playing: true,
+      currentTime: at,
+      duration: 1200,
+      playbackState: "ready",
+    });
+    player.replace.mockClear();
+    player.playing = false;
+    emitStatus({
+      playing: false,
+      currentTime: 0,
+      error: "Source error",
+      playbackState: "idle",
+    });
+  }
+
+  test("carries on with the transcode from the stop position, once", () => {
+    failOriginalAt(300);
+    for (let i = 0; i < 4; i++) {
+      player.playing = true;
+      emitStatus({ playing: true, currentTime: 0.5, duration: 1200 });
+    }
+    const urls = player.replace.mock.calls.map(([source]: [{ uri: string }]) =>
+      JSON.stringify(source),
+    );
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain("offset=0&transcode=true");
+    expect(urls[1]).toContain("offset=300&transcode=true");
+  });
+
+  test("resumes the original when the connection was lost after the failure", () => {
+    failOriginalAt(300);
+    net.set(false);
+    player.replace.mockClear();
+    net.set(true);
+    const urls = JSON.stringify(player.replace.mock.calls);
+    expect(urls).toContain("transcode=false");
+    expect(urls).not.toContain("transcode=true");
+  });
+});
+
+describe("while the server is still down", () => {
+  test("a fallback load that is still buffering is not taken for a restart", () => {
+    dropMidTrack(300);
+    for (let i = 0; i < 3; i++) {
+      player.playing = true;
+      emitStatus({
+        playing: true,
+        isBuffering: true,
+        currentTime: 0,
+        duration: 0,
+        playbackState: "buffering",
+      });
+      player.playing = false;
+      emitStatus({
+        playing: false,
+        currentTime: 0,
+        error: "Source error",
+        playbackState: "idle",
+      });
+    }
+    expect(player.replace).not.toHaveBeenCalled();
+    net.set(true);
+    expectReloadedAt(300);
+    const urls = JSON.stringify(player.replace.mock.calls);
+    expect(urls).toContain("transcode=false");
   });
 });
