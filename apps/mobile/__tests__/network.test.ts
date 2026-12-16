@@ -1,6 +1,8 @@
 const mockFetch = jest.fn();
 const mockAddEventListener = jest.fn();
 const mockPing = jest.fn();
+// The per-route budget each probe was given (undefined = probeUrl's default).
+const mockProbeTimeouts: (number | undefined)[] = [];
 const mockLogout = jest.fn();
 // Controls the auto-sign-out setting read by disconnectUnreachable. Mutable so
 // tests can opt in to the logout path; reset to the default (off) in beforeEach.
@@ -24,7 +26,8 @@ jest.mock("@react-native-community/netinfo", () => ({
 // rejecting (it doesn't). probeUrl itself never throws — it reports a boolean —
 // so the adapter translates a rejection into `false`.
 jest.mock("@/services/backend/probe", () => ({
-  probeUrl: async (url: string) => {
+  probeUrl: async (url: string, timeoutMs?: number) => {
+    mockProbeTimeouts.push(timeoutMs);
     try {
       await mockPing(url);
       return true;
@@ -145,6 +148,7 @@ beforeEach(() => {
   mockFetch.mockReset();
   mockAddEventListener.mockReset();
   mockPing.mockReset();
+  mockProbeTimeouts.length = 0;
   mockLogout.mockReset();
   mockAutoSignOut = false;
   mockAuthState.isAuthenticated = true;
@@ -344,6 +348,32 @@ describe("server reachability probe", () => {
     // Second consecutive failure confirms the server is unreachable.
     expect(getServerReachable()).toBe(false);
     expect(getIsEffectivelyOnline()).toBe(false);
+  });
+
+  it("gives a slow route the longer budget before calling it unreachable (issue #344)", async () => {
+    await setDeviceOnline(true);
+    mockPing.mockRejectedValueOnce(new Error("timeout"));
+    await probeServer();
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(getServerReachable()).toBe(true);
+    // First round on the short default, the confirming one on the long budget,
+    // and a successful round goes back to the short default.
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(mockProbeTimeouts).toEqual([undefined, 10000, undefined]);
+  });
+
+  it("probes on the longer budget while recovering", async () => {
+    await setDeviceOnline(true);
+    mockPing.mockRejectedValue(new Error("timeout"));
+    await probeServer();
+    await probeServer();
+    expect(getServerReachable()).toBe(false);
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(getServerReachable()).toBe(true);
+    expect(mockProbeTimeouts).toEqual([undefined, 10000, 10000]);
   });
 
   it("marks the server reachable again on a later successful probe", async () => {

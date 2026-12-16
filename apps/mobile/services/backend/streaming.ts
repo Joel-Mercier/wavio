@@ -50,11 +50,12 @@ function activeStreamingFormat(): StreamFormat {
 }
 
 // Subsonic transcoding query (`&format=…&maxBitRate=…`) shared by the stream
-// endpoints. A "raw" format omits the param entirely rather than sending
-// `format=raw`, and the difference matters: Navidrome answers `format=raw` with
-// the untouched source and ignores `maxBitRate`, while an absent format lets a
-// bitrate cap downsample to the server's own DefaultDownsamplingFormat. Omitting
-// it is what makes "original on Wi-Fi, capped on cellular" work at all.
+// endpoints. An uncapped "raw" sends `format=raw`: with no format, Navidrome
+// applies the transcoding or bitrate cap set on this player in its web UI, and
+// that unannounced transcode can't be seeked (issue #345). A capped "raw" omits
+// the param, because `format=raw` also switches the cap off, while an absent
+// format lets the cap downsample to the server's DefaultDownsamplingFormat —
+// that is what makes "original on Wi-Fi, capped on cellular" work.
 // `forceTranscode` overrides a "raw" preference with a known-good codec — used
 // to recover from a device that can't decode the source.
 function transcodeParams(forceTranscode: boolean): string {
@@ -64,7 +65,8 @@ function transcodeParams(forceTranscode: boolean): string {
     ? FALLBACK_TRANSCODE_FORMAT
     : activeStreamingFormat();
   const parts: string[] = [];
-  if (format && format !== "raw") parts.push(`format=${format}`);
+  if (format && (format !== "raw" || !effective))
+    parts.push(`format=${format}`);
   if (effective) parts.push(`maxBitRate=${effective}`);
   return parts.length ? `&${parts.join("&")}` : "";
 }
@@ -199,13 +201,15 @@ export function trackTranscodeInfo(track: QueueTrack | null): TranscodeInfo {
   return getTranscodeInfo(track, { streamingFormat, effectiveMaxBitRate });
 }
 
+// `format=raw` keeps Navidrome's AutoTranscodeDownload from applying this
+// player's transcoding to what is saved as the original file.
 export const downloadUrl = (id: string) => {
   const local = localFileUrl(id);
   if (local != null) return local;
   if (isJellyfin()) return jellyfinDownloadUrl(id);
   const url = subsonicBaseUrl();
   return resolveServerBase(
-    `${url}/rest/download?id=${encodeURIComponent(id)}&${subsonicAuthQuery()}&v=${navidromeSubsonicApiVersion}&c=${navidromeClient}&f=json`,
+    `${url}/rest/download?id=${encodeURIComponent(id)}&${subsonicAuthQuery()}&v=${navidromeSubsonicApiVersion}&c=${navidromeClient}&f=json&format=raw`,
   );
 };
 

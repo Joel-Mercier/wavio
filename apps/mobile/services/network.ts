@@ -63,6 +63,14 @@ const HEARTBEAT_MS = 30000;
 // reconnect.
 const FAILURES_BEFORE_UNREACHABLE = 2;
 const QUICK_RETRY_MS = 2000;
+// Per-route budget for every round after a failed one: the round that would
+// confirm "unreachable", and the recovery rounds that would undo it. The first
+// round keeps probeUrl's short default so failover to a fallback stays quick,
+// but taking the whole app offline on it would treat a route that answers in
+// 5 s as dead while every real request (15 s timeout) still goes through — the
+// state a Tailscale relay over mobile data lives in (issue #344). Kept under
+// RECOVERY_POLL_MS so recovery rounds don't stack.
+const CONFIRM_PROBE_TIMEOUT_MS = 10000;
 // While pinned to the fallback, only re-check the primary on events that could
 // plausibly mean "you're home again" — a transport change, a reconnect, an app
 // foreground — never on the steady heartbeat, and at most this often. Foreground
@@ -360,8 +368,10 @@ export async function probeServer({
     // probeUrl owns its own deadline and never throws, so a round always
     // settles and probeInFlight can't wedge.
     const failed = new Set<string>();
+    const timeoutMs =
+      consecutiveProbeFailures > 0 ? CONFIRM_PROBE_TIMEOUT_MS : undefined;
     for (const candidate of orderCandidates(preferPrimary)) {
-      if (!(await probeUrl(candidate))) {
+      if (!(await probeUrl(candidate, timeoutMs))) {
         failed.add(candidate);
         continue;
       }

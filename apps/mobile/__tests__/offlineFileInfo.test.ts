@@ -84,6 +84,12 @@ describe("offlineFileInfo preserves raw audio with bundled ALAC decoding", () =>
     expect(info.url).toContain("/rest/download");
   });
 
+  it("asks for the raw file so a server-side player transcoding can't apply", () => {
+    const info = offlineFileInfo(track({ suffix: "flac", bitRate: 1000 }));
+    expect(info.url).toContain("/rest/download");
+    expect(info.url).toContain("&format=raw");
+  });
+
   it("downloads a low-bitrate m4a (AAC) untouched", () => {
     const info = offlineFileInfo(
       track({ suffix: "m4a", contentType: "audio/mp4", bitRate: 256 }),

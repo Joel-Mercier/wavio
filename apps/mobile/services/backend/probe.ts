@@ -33,13 +33,14 @@ const openSubsonicApiVersion =
   process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION || "";
 const clientName = process.env.EXPO_PUBLIC_CLIENT_NAME || "Wavio";
 
-// Deadline for a single candidate. Kept well under the axios instances' 15s
-// timeout so reachability is decided quickly rather than waiting on a real query.
+// Default deadline for a single candidate. Kept well under the axios instances'
+// 15s timeout so reachability is decided quickly rather than waiting on a real
+// query. Callers that must not mistake a slow route for a dead one pass more.
 export const PROBE_TIMEOUT_MS = 4000;
-// Hard backstop, independent of the request. A socket wedged by a network change
-// can ignore the abort and never settle; without this the caller's in-flight
-// guard would stick forever and every later probe would no-op.
-const PROBE_DEADLINE_MS = PROBE_TIMEOUT_MS + 1000;
+// Hard backstop past the request's own timeout. A socket wedged by a network
+// change can ignore the abort and never settle; without this the caller's
+// in-flight guard would stick forever and every later probe would no-op.
+const PROBE_DEADLINE_GRACE_MS = 1000;
 
 /**
  * A throwaway axios client bound to one explicit base URL, with none of the
@@ -193,14 +194,14 @@ const PROPFIND_ROOT_BODY = `<?xml version="1.0" encoding="utf-8"?>
 // signal is unused because the native side can't be aborted mid-handshake — it
 // takes the same budget as a timeout instead, and `probeUrl`'s deadline race is
 // the backstop.
-async function probeSmb(url: string): Promise<boolean> {
+async function probeSmb(url: string, timeoutMs: number): Promise<boolean> {
   const target = parseSmbUrl(url);
   if (!target) return false;
   const { username, password } = useAuthBase.getState();
   const { domain, user } = splitDomainUser(username);
   return await smbProbe(
     { ...target, domain, username: user, password },
-    PROBE_TIMEOUT_MS,
+    timeoutMs,
   );
 }
 
@@ -210,7 +211,10 @@ async function probeSmb(url: string): Promise<boolean> {
  * Never throws and never reports to Sentry — a failing candidate is an expected
  * outcome on a timer that runs every 12-30s. Always settles.
  */
-export async function probeUrl(url: string): Promise<boolean> {
+export async function probeUrl(
+  url: string,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+): Promise<boolean> {
   const { serverType } = useAuthBase.getState();
   if (!url || !hasNetworkServerType(serverType)) return false;
 
@@ -219,15 +223,12 @@ export async function probeUrl(url: string): Promise<boolean> {
   await ensureFreshAccessToken();
 
   const controller = new AbortController();
-  const abortTimer = setBackgroundTimeout(
-    () => controller.abort(),
-    PROBE_TIMEOUT_MS,
-  );
+  const abortTimer = setBackgroundTimeout(() => controller.abort(), timeoutMs);
   let deadlineTimer: BackgroundTimer | undefined;
   const deadline = new Promise<boolean>((resolve) => {
     deadlineTimer = setBackgroundTimeout(
       () => resolve(false),
-      PROBE_DEADLINE_MS,
+      timeoutMs + PROBE_DEADLINE_GRACE_MS,
     );
   });
   try {
@@ -238,7 +239,7 @@ export async function probeUrl(url: string): Promise<boolean> {
         case "webdav":
           return probeWebdav(url, controller.signal);
         case "smb":
-          return probeSmb(url);
+          return probeSmb(url, timeoutMs);
         default:
           return probeSubsonic(url, controller.signal);
       }
