@@ -13,6 +13,10 @@ import {
   subscribeCarConnection,
 } from "@/services/carAuto/connection";
 import { setRecoveryPollEnabled } from "@/services/network";
+import {
+  autoResumeRemainingMs,
+  subscribeOutageResume,
+} from "@/services/outageResume";
 
 // `playing` drops for a moment at every track change, and each re-enable probes
 // at once — without this grace a backgrounded queue pinged the server once per
@@ -29,10 +33,14 @@ export function startRecoveryPollGate(): () => void {
 
   // Only a definite "background" counts as away: an unknown state at boot or
   // iOS's transient "inactive" keeps the previous always-on behaviour.
+  // A stream that died because the server went away and is waiting to be picked
+  // up again (services/outageResume.ts) is someone to recover for: the engine
+  // has stopped, so "playing" is false, but the listener expects it to carry on.
   const present = () =>
     AppState.currentState !== "background" ||
     getPlaybackSnapshot().playing ||
-    isCarConnected();
+    isCarConnected() ||
+    autoResumeRemainingMs() != null;
 
   const apply = (next: boolean) => {
     if (next === enabled) return;
@@ -47,7 +55,23 @@ export function startRecoveryPollGate(): () => void {
     }
   };
 
+  // The pending recovery runs out on its own (the cap): look again then.
+  let expiryTimer: BackgroundTimer | null = null;
+  const watchExpiry = () => {
+    if (expiryTimer) {
+      clearBackgroundTimer(expiryTimer);
+      expiryTimer = null;
+    }
+    const left = autoResumeRemainingMs();
+    if (left == null) return;
+    expiryTimer = setBackgroundTimeout(() => {
+      expiryTimer = null;
+      update();
+    }, left + 1000);
+  };
+
   const update = () => {
+    watchExpiry();
     if (present()) {
       cancelIdle();
       apply(true);
@@ -67,10 +91,13 @@ export function startRecoveryPollGate(): () => void {
   const appState = AppState.addEventListener("change", update);
   const unsubscribePlayback = subscribePlaybackState(update);
   const unsubscribeCar = subscribeCarConnection(update);
+  const unsubscribeOutage = subscribeOutageResume(update);
   update();
 
   return () => {
     cancelIdle();
+    if (expiryTimer) clearBackgroundTimer(expiryTimer);
+    unsubscribeOutage();
     appState.remove();
     unsubscribePlayback();
     unsubscribeCar();

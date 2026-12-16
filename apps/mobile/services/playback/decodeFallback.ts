@@ -40,6 +40,11 @@ export function noteTranscodeRetried(trackId: string): void {
   transcodeRetriedIds.add(trackId);
 }
 
+/** Forget a transcode retry, so the next load asks for the original again. */
+export function clearTranscodeRetried(trackId: string): void {
+  transcodeRetriedIds.delete(trackId);
+}
+
 export function hasTranscodeRetried(trackId: string): boolean {
   return transcodeRetriedIds.has(trackId);
 }
