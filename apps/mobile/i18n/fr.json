@@ -327,6 +327,7 @@
 				"shuffleGenre": "Lecture aléatoire {{genre}}",
 				"continueListening": "Continuer d'écouter",
 				"recentlyAdded": "Ajoutés récemment",
+				"queueTitle": "Queue · {{position}} of {{total}}",
 				"search": {
 					"songs": "Titres",
 					"albums": "Albums",
