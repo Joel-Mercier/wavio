@@ -322,6 +322,7 @@
 				"shuffleGenre": "Shuffle {{genre}}",
 				"continueListening": "继续监听",
 				"recentlyAdded": "最近添加",
+				"queueTitle": "Queue · {{position}} of {{total}}",
 				"search": {
 					"songs": "歌曲",
 					"albums": "专辑",
