@@ -337,6 +337,7 @@
 				"shuffleGenre": "Losowo {{genre}}",
 				"continueListening": "Kontynuuj słuchanie",
 				"recentlyAdded": "Ostatnio dodane",
+				"queueTitle": "Queue · {{position}} of {{total}}",
 				"search": {
 					"songs": "Utwory",
 					"albums": "Albumy",
