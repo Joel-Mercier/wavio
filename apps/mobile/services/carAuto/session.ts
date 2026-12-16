@@ -32,7 +32,7 @@ import { useCarAutoBase } from "@/stores/carAuto";
 import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useOffline from "@/stores/offline";
 import usePodcasts from "@/stores/podcasts";
-import useQueue from "@/stores/queue";
+import useQueue, { type QueueTrack } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import { radioFromCurrentTrack, runItemAction } from "./actions";
 import { startArtworkHeaders } from "./artwork";
@@ -50,7 +50,7 @@ import { encodeMediaId } from "./mediaId";
 import {
   pushAll,
   pushError,
-  queueOffset,
+  pushQueue,
   startPlaybackMirror,
 } from "./nowPlaying";
 import { playMediaId } from "./play";
@@ -166,7 +166,10 @@ function wireBrowse() {
   });
   useCarAutoBase.subscribe(() => resetBrowse());
   subscribeEnabledFeatures(() => resetBrowse({ purge: true }));
-  i18n.on("languageChanged", () => resetBrowse());
+  i18n.on("languageChanged", () => {
+    resetBrowse();
+    pushQueue();
+  });
   subscribeEffectiveOnline(() => {
     if (getIsEffectivelyOnline()) resetBrowse();
   });
@@ -232,6 +235,26 @@ function wireBrowse() {
     if (state.libraries.length === prev.libraries.length) return;
     refreshAudiobooks();
   });
+}
+
+// The queue can move between the car drawing a row and its tap landing here,
+// so the tapped track wins over the index when the two disagree.
+function tappedQueueIndex(
+  queue: QueueTrack[],
+  index: number,
+  id: string,
+): number | null {
+  if (queue[index]?.id === id) return index;
+  let closest: number | null = null;
+  queue.forEach((track, i) => {
+    if (
+      track.id === id &&
+      (closest == null || Math.abs(i - index) < Math.abs(closest - index))
+    ) {
+      closest = i;
+    }
+  });
+  return closest;
 }
 
 function wirePlayback() {
@@ -302,9 +325,13 @@ function wirePlayback() {
         seekBy(SEEK_STEP_SECONDS);
         break;
       case "seekToIndex": {
-        const index = queueOffset() + Math.round(event.value);
         const queue = useQueue.getState();
-        if (queue.queue[index]) {
+        const index = tappedQueueIndex(
+          queue.queue,
+          Math.round(event.value),
+          event.id,
+        );
+        if (index != null) {
           queue.setCurrentIndex(index);
           play();
         }

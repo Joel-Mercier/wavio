@@ -142,13 +142,10 @@ class CarAutoModule : Module() {
         arr.optJSONObject(i)?.let { runCatching { parseNowPlaying(it) }.getOrNull() }
       }
       val index = o.optInt("currentIndex", 0)
-      CarPlaybackMirror.setQueue(items, index)
-      WavioCarBrowserService.activePlayer?.applyQueue(items, index)
-    }
-
-    Function("setQueueIndex") { index: Int ->
-      CarPlaybackMirror.setQueueIndex(index)
-      WavioCarBrowserService.activePlayer?.applyQueueIndex(index)
+      val offset = o.optInt("offset", 0)
+      val title = o.optString("title").takeIf { it.isNotEmpty() }
+      CarPlaybackMirror.setQueue(items, index, offset, title)
+      WavioCarBrowserService.activePlayer?.applyQueue(items, index, offset, title)
     }
 
     Function("setPlaybackState") { json: String ->
@@ -226,13 +223,14 @@ class CarAutoModule : Module() {
     sendEvent("playSearch", query)
   }
 
-  fun emitTransport(action: String, value: Double?, stringValue: String?) {
-    val payload = HashMap<String, Any>(2)
+  fun emitTransport(action: String, value: Double?, stringValue: String?, mediaId: String? = null) {
+    val payload = HashMap<String, Any>(3)
     payload["action"] = action
     when {
       stringValue != null -> payload["value"] = stringValue
       value != null -> payload["value"] = value
     }
+    mediaId?.let { payload["id"] = it }
     sendEvent("transport", payload)
   }
 
@@ -248,7 +246,13 @@ class CarAutoModule : Module() {
     private sealed class Pending(val atMs: Long) {
       class Play(val mediaId: String, atMs: Long) : Pending(atMs)
       class Search(val query: Bundle, atMs: Long) : Pending(atMs)
-      class Transport(val action: String, val value: Double?, val stringValue: String?, atMs: Long) : Pending(atMs)
+      class Transport(
+        val action: String,
+        val value: Double?,
+        val stringValue: String?,
+        val mediaId: String?,
+        atMs: Long,
+      ) : Pending(atMs)
     }
 
     private var pendingPlay: Pending? = null
@@ -307,13 +311,14 @@ class CarAutoModule : Module() {
       value: Double? = null,
       stringValue: String? = null,
       parkWhenCold: Boolean = false,
+      mediaId: String? = null,
     ): Boolean = synchronized(gate) {
       readyModule()?.let {
-        it.emitTransport(action, value, stringValue)
+        it.emitTransport(action, value, stringValue, mediaId)
         return@synchronized true
       }
       if (parkWhenCold && pendingPlay !is Pending.Play && pendingPlay !is Pending.Search) {
-        pendingPlay = Pending.Transport(action, value, stringValue, SystemClock.elapsedRealtime())
+        pendingPlay = Pending.Transport(action, value, stringValue, mediaId, SystemClock.elapsedRealtime())
       }
       false
     }
@@ -362,7 +367,7 @@ class CarAutoModule : Module() {
         when (pending) {
           is Pending.Play -> module.emitPlayEvent(pending.mediaId)
           is Pending.Search -> module.emitPlaySearch(pending.query)
-          is Pending.Transport -> module.emitTransport(pending.action, pending.value, pending.stringValue)
+          is Pending.Transport -> module.emitTransport(pending.action, pending.value, pending.stringValue, pending.mediaId)
         }
       }
     }

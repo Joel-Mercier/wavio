@@ -14,7 +14,6 @@ type CarAutoNative = {
   answerAction: (requestId: number, json: string) => void;
   setNowPlaying: (json: string | null) => void;
   setQueue: (json: string) => void;
-  setQueueIndex: (index: number) => void;
   setPlaybackState: (json: string) => void;
   setPlayerButtons: (json: string) => void;
   setLabels: (json: string) => void;
@@ -57,6 +56,7 @@ export type QueuePayload = {
   tracks: NowPlayingPayload[];
   currentIndex: number;
   offset: number;
+  title?: string;
 };
 
 export type PlayerButtonsPayload = {
@@ -93,7 +93,7 @@ export type TransportEvent =
   | { action: "play" | "pause" | "next" | "previous" }
   | { action: "favorite" | "radio" | "seekBack" | "seekForward" }
   | { action: "seek"; value: number }
-  | { action: "seekToIndex"; value: number }
+  | { action: "seekToIndex"; value: number; id: string }
   | { action: "shuffle"; value: number }
   | { action: "repeat"; value: "off" | "all" | "one" };
 
@@ -161,10 +161,6 @@ export const CarAutoBridge = {
 
   setQueue(payload: QueuePayload) {
     call("setQueue", (native) => native.setQueue(JSON.stringify(payload)));
-  },
-
-  setQueueIndex(index: number) {
-    call("setQueueIndex", (native) => native.setQueueIndex(index));
   },
 
   setPlaybackState(state: PlaybackStatePayload) {

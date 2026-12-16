@@ -331,6 +331,7 @@
 				"shuffleGenre": "Shuffle {{genre}}",
 				"continueListening": "Continue listening",
 				"recentlyAdded": "Recently added",
+				"queueTitle": "Queue · {{position}} of {{total}}",
 				"search": {
 					"songs": "Songs",
 					"albums": "Albums",
