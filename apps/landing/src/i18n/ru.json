@@ -162,7 +162,7 @@
 			},
 			"gpodder": {
 				"role": "Синхронизация подкастов",
-				"desc": "Sign in and the podcasts you already follow appear in Wavio. Start an episode here and finish it in AntennaPod, Kasts or any other gPodder app: subscriptions and listening progress sync both ways through gpodder.net, a server you host yourself, or the GPodder Sync app on Nextcloud."
+				"desc": "Вход и подкасты, которые вы собираетесь, появляются в Вавио. Запустите здесь эпизод и закончите его в AntennaPod, Kasts или любом другом приложении gPodder: подписки и прогресс прослушивания как через gpodder. , сервер который вы храните себя или приложение GPodder Sync на Nextcloud."
 			}
 		}
 	},
@@ -194,7 +194,7 @@
 		"back": "Назад",
 		"titlePre": "Конфиденциальность:",
 		"titleEm": "скучная, но важная.",
-		"updated": "Last updated December 7, 2026",
+		"updated": "Последнее обновление 7 декабря 2026 года",
 		"readTime": "Время чтения: 6 минут",
 		"summaryLabel": "В одном предложении",
 		"summary": "Wavio работает исключительно на вашем устройстве и взаимодействует только с музыкальным сервером и сторонними сервисами, которые вы настраиваете. Мы не собираем, не продаем и не передаем ваши данные, поскольку они у нас просто отсутствуют.",
