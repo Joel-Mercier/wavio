@@ -101,11 +101,18 @@ import useLoadedSource, {
   type LoadedSource,
   setLoadedSource,
 } from "@/services/playback/loadedSource";
-import { onRemoteTrackEnd } from "@/services/playback/remoteAdvance";
+import {
+  onRemoteQueueTail,
+  onRemoteTrackEnd,
+  type QueueTailContinuation,
+} from "@/services/playback/remoteAdvance";
 // Not through targets.ts: that imports cast/upnp/jukebox, which import this
 // file, so at boot its exports are still undefined when the subscription
 // below runs. remoteTarget.ts imports nothing.
-import { subscribeRemoteChange } from "@/services/playback/remoteTarget";
+import {
+  type RemoteTarget,
+  subscribeRemoteChange,
+} from "@/services/playback/remoteTarget";
 import { shouldStreamOverDownload } from "@/services/playback/streamOverDownload";
 import { activeRemoteTarget } from "@/services/playback/targets";
 import {
@@ -216,18 +223,23 @@ function cancelSleepFade() {
 let isLoading = false;
 let playbackInitialized = false;
 // Endless playback extends the queue with similar tracks when it runs dry.
-// `endlessFetchInFlight` guards a single in-flight fetch; `endlessPrefetchedSeedId`
-// records the tail-track id we've already tried to extend from so the prefetch
-// fires once per tail (the status listener ticks ~4×/s); `endlessResumeWhenReady`
-// flags that the tail track finished mid-fetch, so the in-flight extension must
-// advance onto the first appended track and start it rather than just append.
-// `endlessSeedExtended` says the fetch for that tail added tracks: if the tail is
-// the tail again, they were removed since (a prune, a hide, a manual removal),
-// so it is worth another fetch rather than stopping as if it came back empty.
+// `endlessFetchInFlight` guards a single in-flight fetch. `endlessTried` is the
+// seed already fetched for and the queue it was fetched against, so the prefetch
+// fires once per tail (the status listener ticks ~4×/s). Any queue write since
+// (a new queue, the tracks it appended being removed, a hide) makes it worth
+// another fetch: what comes back depends on what is already queued.
+// `endlessResume` is set when the tail track finished mid-fetch, so the in-flight
+// extension must advance onto the first appended track and start it rather than
+// just append, on this device or on whichever remote output finished it.
 let endlessFetchInFlight = false;
-let endlessPrefetchedSeedId: string | null = null;
-let endlessSeedExtended = false;
-let endlessResumeWhenReady = false;
+let endlessTried: { seedId: string; queue: QueueTrack[] } | null = null;
+let endlessResume:
+  | (QueueTailContinuation & {
+      trackId: string;
+      index: number;
+      target: RemoteTarget | null;
+    })
+  | null = null;
 
 // A resume seek can't be applied the instant a source is replaced — expo-audio
 // may not have the media ready, and the bookmark map may still be loading. We
@@ -667,6 +679,7 @@ subscribeRemoteChange(() => {
   reportNowPlaying(current);
   wasPlaying = true;
   maybeSubmitScrobble(true, currentTime, duration);
+  maybePrefetchEndless(currentTime, duration);
 });
 
 onRemoteTrackEnd((track) => {
@@ -1469,29 +1482,31 @@ function stopAtQueueEnd() {
 
 // Fetch similar tracks for `seed` and append them to the queue. Guarded to a
 // single in-flight fetch. When the tail track finished while a fetch was still
-// running (`endlessResumeWhenReady`), this also advances onto the first appended
-// track and starts playback; otherwise the fresh tracks just sit at the end and
-// the normal end-of-track advance picks them up gaplessly.
+// running (`endlessResume`), this also advances onto the first appended track
+// and starts playback; otherwise the fresh tracks just sit at the end and the
+// normal end-of-track advance picks them up gaplessly.
 function extendEndlessQueue(seed: QueueTrack) {
   if (endlessFetchInFlight) return;
   endlessFetchInFlight = true;
-  endlessPrefetchedSeedId = seed.id;
-  endlessSeedExtended = false;
-  const parkedId = useQueue.getState().getCurrent()?.id ?? null;
+  endlessTried = { seedId: seed.id, queue: useQueue.getState().queue };
   fetchEndlessExtension(seed)
     .then((tracks) => {
+      const resume = takeEndlessResume();
       if (tracks.length === 0) {
-        if (endlessResumeWhenReady) stopAtQueueEnd();
+        resume?.stop();
         return;
       }
-      endlessSeedExtended = useQueue.getState().enqueueEnd(tracks) > 0;
-      if (endlessResumeWhenReady) {
-        useQueue.getState().next();
-        // The queue subscription loads the new track on the id change; only
-        // load explicitly when the id didn't change (so it never fired).
-        const c = useQueue.getState().getCurrent();
-        if (c && c.id === parkedId) loadAndPlay(c);
+      const extended = useQueue.getState().enqueueEnd(tracks) > 0;
+      if (!resume) return;
+      if (!extended) {
+        resume.stop();
+        return;
       }
+      resume.advance();
+      // The queue subscription loads the new track on the id change; only
+      // load explicitly when the id didn't change (so it never fired).
+      const c = useQueue.getState().getCurrent();
+      if (c && c.id === resume.trackId) resume.reload(c);
     })
     .catch((error) => {
       reportError(error, {
@@ -1499,13 +1514,94 @@ function extendEndlessQueue(seed: QueueTrack) {
         endpoint: "endlessRadio",
         extra: { seedId: seed.id, source: seed.source },
       });
-      if (endlessResumeWhenReady) stopAtQueueEnd();
+      takeEndlessResume()?.stop();
     })
     .finally(() => {
       endlessFetchInFlight = false;
-      endlessResumeWhenReady = false;
+      endlessResume = null;
     });
 }
+
+// The listener may have moved on while the extension loaded: another track,
+// Play or a seek on the finished one, or another output.
+function takeEndlessResume() {
+  const resume = endlessResume;
+  endlessResume = null;
+  if (!resume) return null;
+  const queue = useQueue.getState();
+  const untouched =
+    queue.currentIndex === resume.index &&
+    queue.getCurrent()?.id === resume.trackId &&
+    activeRemoteTarget() === resume.target;
+  return untouched ? resume : null;
+}
+
+function triedEndlessSeed(seed: QueueTrack): boolean {
+  return (
+    endlessTried?.seedId === seed.id &&
+    endlessTried.queue === useQueue.getState().queue
+  );
+}
+
+// Play while more tracks load cancels the advance. On this device the engine
+// still sits at the end of the finished track, where play alone does nothing.
+function cancelLocalEndlessWait(): boolean {
+  const local = endlessResume != null && endlessResume.target == null;
+  endlessResume = null;
+  return local;
+}
+
+function restartFinishedTrack() {
+  seekTo(0);
+  player.play();
+}
+
+function maybePrefetchEndless(position: number, duration: number) {
+  if (
+    duration <= 0 ||
+    !useAppBase.getState().endlessPlaybackEnabled ||
+    endlessFetchInFlight
+  ) {
+    return;
+  }
+  const seed = useQueue.getState().getCurrent();
+  if (
+    seed &&
+    !isSpokenWordTrack(seed) &&
+    !triedEndlessSeed(seed) &&
+    duration - position <= ENDLESS_PREFETCH_LEAD_SECONDS &&
+    atEndlessQueueTail()
+  ) {
+    extendEndlessQueue(seed);
+  }
+}
+
+// A fetch for this tail against this same queue that already came back empty
+// means there is nothing to continue with: a hit would have changed the queue.
+function continueEndlessAtTail(continuation: QueueTailContinuation): boolean {
+  if (!atEndlessQueueTail()) return false;
+  const { currentIndex } = useQueue.getState();
+  const seed = useQueue.getState().getCurrent();
+  if (
+    !seed ||
+    currentIndex == null ||
+    !useAppBase.getState().endlessPlaybackEnabled ||
+    isSpokenWordTrack(seed)
+  ) {
+    return false;
+  }
+  if (triedEndlessSeed(seed) && !endlessFetchInFlight) return false;
+  endlessResume = {
+    ...continuation,
+    trackId: seed.id,
+    index: currentIndex,
+    target: activeRemoteTarget(),
+  };
+  extendEndlessQueue(seed);
+  return true;
+}
+
+onRemoteQueueTail(continueEndlessAtTail);
 
 // A streamed source failed. Tell a genuine bad stream from a transient
 // connectivity drop: if the device is offline the loss is environmental;
@@ -2031,26 +2127,8 @@ function handlePlaybackStatus(status: AudioStatus) {
     );
   }
 
-  // Endless playback: while the queue is parked on its last track and it's near
-  // the end, prefetch similar tracks and append them so the end-of-track advance
-  // is seamless. `endlessPrefetchedSeedId` keeps this to one fetch per tail.
-  if (
-    status.playing &&
-    status.duration > 0 &&
-    useAppBase.getState().endlessPlaybackEnabled &&
-    !endlessFetchInFlight
-  ) {
-    const seed = useQueue.getState().getCurrent();
-    const remaining = status.duration - (status.currentTime ?? 0);
-    if (
-      seed &&
-      !isSpokenWordTrack(seed) &&
-      (endlessPrefetchedSeedId !== seed.id || endlessSeedExtended) &&
-      remaining <= ENDLESS_PREFETCH_LEAD_SECONDS &&
-      atEndlessQueueTail()
-    ) {
-      extendEndlessQueue(seed);
-    }
+  if (status.playing) {
+    maybePrefetchEndless(status.currentTime ?? 0, status.duration);
   }
 
   // The local engine is parked while a remote target plays; whatever it says
@@ -2090,33 +2168,18 @@ function handlePlaybackStatus(status: AudioStatus) {
       return;
     }
     // End of queue with no repeat: keep the current track loaded so the
-    // player UI keeps its title/artist/cover, just stop playback. If endless
-    // playback is enabled and the near-end prefetch hasn't already extended the
-    // queue, fall back to fetching now (arming resume so playback restarts once
-    // the tracks land) rather than stopping.
+    // player UI keeps its title/artist/cover, just stop playback, unless
+    // endless playback carries on from it.
     if (atEndlessQueueTail()) {
-      const seed = useQueue.getState().getCurrent();
-      const endless =
-        useAppBase.getState().endlessPlaybackEnabled &&
-        !isSpokenWordTrack(seed);
-      const triedThisTail =
-        !!seed &&
-        endlessPrefetchedSeedId === seed.id &&
-        !endlessSeedExtended &&
-        !endlessFetchInFlight;
-      if (!endless || !seed || triedThisTail) {
-        // Endless off, nothing to seed from, or a prefetch for this tail already
-        // came back empty (a hit would have extended the queue, so we'd no
-        // longer be at the tail) — genuinely out of content, stop at the end.
+      const continued = continueEndlessAtTail({
+        advance: () => useQueue.getState().next(),
+        reload: loadAndPlay,
+        stop: stopAtQueueEnd,
+      });
+      if (!continued) {
         stopAtQueueEnd();
         void maybeRequestReview();
-        return;
       }
-      // The tail finished before the extension landed (prefetch still running,
-      // or it never triggered — e.g. a seek straight to the end). Arm resume so
-      // the extension advances + starts playback when ready.
-      endlessResumeWhenReady = true;
-      extendEndlessQueue(seed);
       return;
     }
     // Default path: advance queue and load on the player.
@@ -2863,6 +2926,7 @@ export function takeOverFromRemote(positionSeconds: number, shouldPlay = true) {
 }
 
 export function togglePlayPause() {
+  const waitedAtTail = cancelLocalEndlessWait();
   const remote = activeRemoteTarget();
   if (remote) {
     remote.togglePlayPause();
@@ -2874,6 +2938,10 @@ export function togglePlayPause() {
   }
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  if (waitedAtTail) {
+    restartFinishedTrack();
+    return;
+  }
   if (loadedTrackId !== current.id || !playbackInitialized) {
     loadAndPlay(current);
     return;
@@ -2974,6 +3042,7 @@ export function play() {
   // Resuming during a sleep fade means "keep listening" — abort the ramp and
   // restore full volume before playing.
   cancelSleepFade();
+  const waitedAtTail = cancelLocalEndlessWait();
   const remote = activeRemoteTarget();
   if (remote) {
     remote.play();
@@ -2981,6 +3050,10 @@ export function play() {
   }
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  if (waitedAtTail) {
+    restartFinishedTrack();
+    return;
+  }
   if (loadedTrackId !== current.id || !playbackInitialized) {
     loadAndPlay(current);
     return;
@@ -3211,6 +3284,7 @@ function reloadAt(track: QueueTrack, seconds: number) {
 }
 
 export function seekTo(seconds: number) {
+  endlessResume = null;
   const remote = activeRemoteTarget();
   if (remote) {
     remote.seekTo(seconds);

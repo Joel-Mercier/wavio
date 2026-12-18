@@ -39,6 +39,23 @@ export function onRemoteTrackEnd(listener: (track: QueueTrack) => void) {
   };
 }
 
+export type QueueTailContinuation = {
+  advance: () => void;
+  reload: (track: QueueTrack) => void;
+  stop: () => void;
+};
+
+// Endless playback lives in the player, which imports this file.
+let queueTailHandler:
+  | ((continuation: QueueTailContinuation) => boolean)
+  | null = null;
+
+export function onRemoteQueueTail(
+  handler: (continuation: QueueTailContinuation) => boolean,
+) {
+  queueTailHandler = handler;
+}
+
 export function advanceAfterTrackEnd(handlers: Handlers) {
   const state = useQueue.getState();
   const current = state.getCurrent();
@@ -51,6 +68,20 @@ export function advanceAfterTrackEnd(handlers: Handlers) {
   }
   if (state.repeatMode === "one") {
     if (current) handlers.reload(current);
+    return;
+  }
+  const continuation: QueueTailContinuation = {
+    reload: handlers.reload,
+    stop: () => {},
+    advance: () => {
+      automaticAdvancePending = true;
+      useQueue.getState().next();
+    },
+  };
+  // Parked while the extension loads, so Play and seek reach a receiver that
+  // knows it holds nothing.
+  if (queueTailHandler?.(continuation)) {
+    handlers.stop();
     return;
   }
   if (atQueueTail(state)) {
