@@ -99,7 +99,9 @@ jest.mock("@/services/endlessRadio", () => ({
   fetchEndlessExtension: (...args: unknown[]) =>
     mockFetchEndlessExtension(...args),
 }));
+let mockConnectionType = "wifi";
 jest.mock("@/services/network", () => ({
+  getConnectionType: () => mockConnectionType,
   getIsOnline: () => true,
   getServerReachable: () => true,
   getIsEffectivelyOnline: () => true,
@@ -120,7 +122,12 @@ import {
   type RemoteTarget,
   registerRemoteTarget,
 } from "@/services/playback/remoteTarget";
-import { play, playTracks, togglePlayPause } from "@/services/player";
+import {
+  play,
+  playTracks,
+  startTrackRadio,
+  togglePlayPause,
+} from "@/services/player";
 import { useAppBase } from "@/stores/app";
 import useQueue, { type QueueTrack } from "@/stores/queue";
 
@@ -199,7 +206,11 @@ beforeEach(() => {
     currentTime: 0,
     duration: 0,
   });
-  useAppBase.setState({ endlessPlaybackEnabled: true });
+  useAppBase.setState({
+    endlessPlaybackEnabled: true,
+    trackCacheEnabled: false,
+    trackCacheCount: 5,
+  });
   useQueue.setState({
     queue: [],
     currentIndex: null,
@@ -531,5 +542,253 @@ describe("endless playback on a remote output (issue #347)", () => {
 
     expect(ids()).toEqual(["s1"]);
     expect(useQueue.getState().getCurrent()?.id).toBe("s1");
+  });
+});
+
+describe("endless playback keeps the prefetch window filled (issue #324)", () => {
+  const batch = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      song(`${prefix}${i + 1}`, { autoQueued: true }),
+    );
+
+  beforeEach(() => {
+    mockConnectionType = "wifi";
+    useAppBase.setState({
+      trackCacheEnabled: true,
+      trackCacheCount: 5,
+      trackCacheOnCellular: false,
+    });
+  });
+
+  test("extends from the last queued track once fewer than the cache count are ahead", async () => {
+    mockFetchEndlessExtension.mockResolvedValueOnce(batch("x", 3));
+    playTracks([song("a"), song("b"), song("c"), song("d")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+    expect(mockFetchEndlessExtension.mock.calls[0][0].id).toBe("d");
+    expect(ids()).toEqual(["a", "b", "c", "d", "x1", "x2", "x3"]);
+  });
+
+  test("keeps extending from each new tail until the window is full", async () => {
+    mockFetchEndlessExtension
+      .mockResolvedValueOnce(batch("x", 2))
+      .mockResolvedValueOnce(batch("y", 4));
+    playTracks([song("a")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    emitStatus({ playing: true, currentTime: 6, duration: 240 });
+    await flush();
+    emitStatus({ playing: true, currentTime: 7, duration: 240 });
+    await flush();
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(2);
+    expect(mockFetchEndlessExtension.mock.calls[1][0].id).toBe("x2");
+    expect(ids()).toEqual(["a", "x1", "x2", "y1", "y2", "y3", "y4"]);
+  });
+
+  test("leaves a queue alone while enough tracks are ahead", () => {
+    playTracks(
+      ["a", "b", "c", "d", "e", "f"].map((id) => song(id)),
+      0,
+    );
+    emitStatus({ playing: true, currentTime: 230, duration: 240 });
+
+    expect(mockFetchEndlessExtension).not.toHaveBeenCalled();
+  });
+
+  test("only waits for the end of the last track with the cache off", async () => {
+    useAppBase.setState({ trackCacheEnabled: false });
+    mockFetchEndlessExtension.mockResolvedValueOnce(batch("x", 1));
+    playTracks([song("a"), song("b")], 1);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    expect(mockFetchEndlessExtension).not.toHaveBeenCalled();
+
+    emitStatus({ playing: true, currentTime: 225, duration: 240 });
+    await flush();
+    expect(ids()).toEqual(["a", "b", "x1"]);
+  });
+
+  test("gives the tail track its own try after an earlier empty extension", async () => {
+    mockFetchEndlessExtension
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(batch("x", 5));
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    emitStatus({ playing: true, currentTime: 6, duration: 240 });
+    await flush();
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+
+    useQueue.getState().next();
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    emitStatus({ playing: true, currentTime: 6, duration: 240 });
+    await flush();
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(["a", "b", "x1", "x2", "x3", "x4", "x5"]);
+  });
+
+  test("does not refetch an empty seed on every advance with played tracks removed", async () => {
+    useQueue.setState({ removePlayed: true });
+    mockFetchEndlessExtension.mockResolvedValue([]);
+    playTracks(
+      ["a", "b", "c", "d"].map((id) => song(id)),
+      0,
+    );
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    useQueue.getState().next();
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    useQueue.getState().next();
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+
+    expect(ids()).toEqual(["c", "d"]);
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+  });
+
+  test("drops an extension that lands after a new queue started", async () => {
+    let resolveFetch: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension
+      .mockReturnValueOnce(
+        new Promise<QueueTrack[]>((resolve) => {
+          resolveFetch = resolve;
+        }),
+      )
+      .mockResolvedValue([]);
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    playTracks(
+      ["n1", "n2", "n3", "n4", "n5", "n6"].map((id) => song(id)),
+      0,
+    );
+
+    resolveFetch(batch("x", 3));
+    await flush();
+
+    expect(ids()).toEqual(["n1", "n2", "n3", "n4", "n5", "n6"]);
+  });
+
+  test("waits for the end of the last track on cellular without cellular caching", () => {
+    mockConnectionType = "cellular";
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+
+    expect(mockFetchEndlessExtension).not.toHaveBeenCalled();
+  });
+
+  test("fills the window even when the engine reports no duration", async () => {
+    mockFetchEndlessExtension.mockResolvedValueOnce(batch("x", 5));
+    playTracks([song("a")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 0 });
+    await flush();
+
+    expect(ids()).toEqual(["a", "x1", "x2", "x3", "x4", "x5"]);
+  });
+
+  test("never extends from an internet radio station", () => {
+    playTracks([song("station", { isRadio: true })], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 0 });
+
+    expect(mockFetchEndlessExtension).not.toHaveBeenCalled();
+  });
+
+  test("retries a failed extension once playback reaches another track", async () => {
+    mockFetchEndlessExtension
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(batch("x", 5));
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+    emitStatus({ playing: true, currentTime: 6, duration: 240 });
+    await flush();
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+
+    useQueue.getState().next();
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(["a", "b", "x1", "x2", "x3", "x4", "x5"]);
+  });
+
+  test("never queues a track twice when the listener queued it during the fetch", async () => {
+    let resolveFetch: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension.mockReturnValueOnce(
+      new Promise<QueueTrack[]>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    useQueue.getState().addToQueue(song("x2"));
+
+    resolveFetch(batch("x", 3));
+    await flush();
+
+    expect(ids()).toEqual(["a", "x2", "b", "x1", "x3"]);
+  });
+
+  test("drops an extension when another one took over the tail", async () => {
+    let resolveFetch: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension.mockReturnValueOnce(
+      new Promise<QueueTrack[]>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    playTracks([song("a")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    useQueue.getState().enqueueEnd([song("y1"), song("y2")]);
+
+    resolveFetch(batch("x", 3));
+    await flush();
+
+    expect(ids()).toEqual(["a", "y1", "y2"]);
+  });
+
+  test("waits for track radio to fill the queue behind its seed", async () => {
+    let resolveRadio: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension.mockReturnValueOnce(
+      new Promise<QueueTrack[]>((resolve) => {
+        resolveRadio = resolve;
+      }),
+    );
+    const started = startTrackRadio(song("r"));
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+
+    resolveRadio(batch("x", 6));
+    await started;
+    emitStatus({ playing: true, currentTime: 6, duration: 240 });
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual(["r", "x1", "x2", "x3", "x4", "x5", "x6"]);
+  });
+
+  test("stops holding back once the listener leaves a loading track radio", async () => {
+    mockFetchEndlessExtension
+      .mockReturnValueOnce(new Promise<QueueTrack[]>(() => {}))
+      .mockResolvedValueOnce(batch("x", 5));
+    void startTrackRadio(song("r"));
+    playTracks([song("a")], 0);
+    emitStatus({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+
+    expect(mockFetchEndlessExtension).toHaveBeenCalledTimes(2);
+    expect(ids()).toEqual(["a", "x1", "x2", "x3", "x4", "x5"]);
+  });
+
+  test("fills the window while casting too", async () => {
+    remote.active = true;
+    mockFetchEndlessExtension.mockResolvedValueOnce(batch("x", 5));
+    playTracks([song("a")], 0);
+    remoteUpdate({ playing: true, currentTime: 5, duration: 240 });
+    await flush();
+
+    expect(ids()).toEqual(["a", "x1", "x2", "x3", "x4", "x5"]);
   });
 });

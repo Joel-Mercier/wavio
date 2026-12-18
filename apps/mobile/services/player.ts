@@ -29,6 +29,7 @@ import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
 import { isAudiobookServerReachable } from "@/services/audiobooks/index";
 import { refreshAccessToken as refreshAudiobookshelfToken } from "@/services/audiobookshelf/index";
 import { audiobookTrackId } from "@/services/audiobookshelf/keys";
+import { getCapabilities } from "@/services/backend/capabilities";
 import { isIndexBacked } from "@/services/backend/dispatch";
 import { scrobble } from "@/services/backend/mediaAnnotation";
 import { isNetworkShareType } from "@/services/backend/serverTraits";
@@ -56,6 +57,7 @@ import {
   lockScreenPlaceholderUri,
 } from "@/services/lockScreenArtwork";
 import {
+  getConnectionType,
   getIsEffectivelyOnline,
   getIsOnline,
   getServerReachable,
@@ -227,12 +229,24 @@ let playbackInitialized = false;
 // seed already fetched for and the queue it was fetched against, so the prefetch
 // fires once per tail (the status listener ticks ~4×/s). Any queue write since
 // (a new queue, the tracks it appended being removed, a hide) makes it worth
-// another fetch: what comes back depends on what is already queued.
+// another fetch: what comes back depends on what is already queued. The tail
+// track always gets a try of its own, so a fetch that came back empty earlier
+// (the similarity tiers turn a dropped connection into an empty list) can't end
+// playback there.
+// `trackRadioSeedId` holds back the prefetch while track radio fills the queue
+// behind its seed, which would otherwise queue the same similar tracks twice.
 // `endlessResume` is set when the tail track finished mid-fetch, so the in-flight
 // extension must advance onto the first appended track and start it rather than
 // just append, on this device or on whichever remote output finished it.
 let endlessFetchInFlight = false;
-let endlessTried: { seedId: string; queue: QueueTrack[] } | null = null;
+let endlessTried: {
+  seedId: string;
+  queue: QueueTrack[];
+  index: number | null;
+  empty: boolean;
+  failed: boolean;
+} | null = null;
+let trackRadioSeedId: string | null = null;
 let endlessResume:
   | (QueueTailContinuation & {
       trackId: string;
@@ -1457,12 +1471,26 @@ const ENDLESS_PREFETCH_LEAD_SECONDS = 20;
 // at which endless playback must extend it to keep going. Shuffle permutes the
 // queue in place rather than traversing it endlessly, so it ends here too.
 function atEndlessQueueTail(): boolean {
+  return endlessTracksAhead() === 0;
+}
+
+function endlessTracksAhead(): number | null {
   const q = useQueue.getState();
-  return (
-    q.repeatMode === "off" &&
-    q.currentIndex != null &&
-    q.currentIndex >= q.queue.length - 1
-  );
+  if (q.repeatMode !== "off" || q.currentIndex == null) return null;
+  return Math.max(0, q.queue.length - 1 - q.currentIndex);
+}
+
+// With the prefetch cache on, endless playback keeps as many tracks queued
+// ahead as the cache holds, so it always has something to fill (issue #324).
+function endlessLookahead(): number {
+  const { trackCacheEnabled, trackCacheCount, trackCacheOnCellular } =
+    useAppBase.getState();
+  if (!trackCacheEnabled || !getIsEffectivelyOnline()) return 0;
+  if (!trackCacheOnCellular && getConnectionType() === "cellular") return 0;
+  if (!getCapabilities(useAuthBase.getState().serverType).offlineDownload) {
+    return 0;
+  }
+  return trackCacheCount;
 }
 
 // Keeps the finished track loaded so the player still shows it. Pausing comes
@@ -1488,25 +1516,34 @@ function stopAtQueueEnd() {
 function extendEndlessQueue(seed: QueueTrack) {
   if (endlessFetchInFlight) return;
   endlessFetchInFlight = true;
-  endlessTried = { seedId: seed.id, queue: useQueue.getState().queue };
+  const tried = {
+    seedId: seed.id,
+    queue: useQueue.getState().queue,
+    index: useQueue.getState().currentIndex,
+    empty: false,
+    failed: false,
+  };
+  endlessTried = tried;
   fetchEndlessExtension(seed)
-    .then((tracks) => {
+    .then((fetched) => {
       const resume = takeEndlessResume();
-      if (tracks.length === 0) {
+      const { queue } = useQueue.getState();
+      // A new queue, or another extension, took over the tail meanwhile.
+      if (queue[queue.length - 1]?.id !== seed.id) {
+        if (resume && !atEndlessQueueTail()) advanceEndlessResume(resume);
+        else resume?.stop();
+        return;
+      }
+      const queuedIds = new Set(queue.map((t) => t.id));
+      const tracks = fetched.filter((track) => !queuedIds.has(track.id));
+      const extended =
+        tracks.length > 0 && useQueue.getState().enqueueEnd(tracks) > 0;
+      if (!extended) {
+        tried.empty = true;
         resume?.stop();
         return;
       }
-      const extended = useQueue.getState().enqueueEnd(tracks) > 0;
-      if (!resume) return;
-      if (!extended) {
-        resume.stop();
-        return;
-      }
-      resume.advance();
-      // The queue subscription loads the new track on the id change; only
-      // load explicitly when the id didn't change (so it never fired).
-      const c = useQueue.getState().getCurrent();
-      if (c && c.id === resume.trackId) resume.reload(c);
+      if (resume) advanceEndlessResume(resume);
     })
     .catch((error) => {
       reportError(error, {
@@ -1514,12 +1551,21 @@ function extendEndlessQueue(seed: QueueTrack) {
         endpoint: "endlessRadio",
         extra: { seedId: seed.id, source: seed.source },
       });
+      tried.failed = true;
       takeEndlessResume()?.stop();
     })
     .finally(() => {
       endlessFetchInFlight = false;
       endlessResume = null;
     });
+}
+
+function advanceEndlessResume(resume: NonNullable<typeof endlessResume>) {
+  resume.advance();
+  // The queue subscription loads the new track on the id change; only
+  // load explicitly when the id didn't change (so it never fired).
+  const c = useQueue.getState().getCurrent();
+  if (c && c.id === resume.trackId) resume.reload(c);
 }
 
 // The listener may have moved on while the extension loaded: another track,
@@ -1536,11 +1582,17 @@ function takeEndlessResume() {
   return untouched ? resume : null;
 }
 
+// Ahead of the tail, a seed that came back empty stays tried while it is still
+// the last track, even as `removePlayed` rewrites the queue on every advance.
 function triedEndlessSeed(seed: QueueTrack): boolean {
-  return (
-    endlessTried?.seedId === seed.id &&
-    endlessTried.queue === useQueue.getState().queue
-  );
+  const tried = endlessTried;
+  if (tried?.seedId !== seed.id) return false;
+  const { queue, currentIndex } = useQueue.getState();
+  const sameQueue = tried.queue === queue;
+  if (atEndlessQueueTail() || tried.failed) {
+    return sameQueue && tried.index === currentIndex;
+  }
+  return sameQueue || tried.empty;
 }
 
 // Play while more tracks load cancels the advance. On this device the engine
@@ -1556,24 +1608,25 @@ function restartFinishedTrack() {
   player.play();
 }
 
+// Extends from the queue's last track, so each batch follows on from the one
+// before it. That is the current track at the tail.
 function maybePrefetchEndless(position: number, duration: number) {
-  if (
-    duration <= 0 ||
-    !useAppBase.getState().endlessPlaybackEnabled ||
-    endlessFetchInFlight
-  ) {
+  if (!useAppBase.getState().endlessPlaybackEnabled || endlessFetchInFlight) {
     return;
   }
-  const seed = useQueue.getState().getCurrent();
-  if (
-    seed &&
-    !isSpokenWordTrack(seed) &&
-    !triedEndlessSeed(seed) &&
-    duration - position <= ENDLESS_PREFETCH_LEAD_SECONDS &&
-    atEndlessQueueTail()
-  ) {
-    extendEndlessQueue(seed);
-  }
+  const { queue } = useQueue.getState();
+  const current = useQueue.getState().getCurrent();
+  const seed = queue[queue.length - 1];
+  if (!current || !seed || current.id === trackRadioSeedId) return;
+  if ([current, seed].some((t) => t.isRadio || isSpokenWordTrack(t))) return;
+  const ahead = endlessTracksAhead();
+  if (ahead == null) return;
+  const nearTailEnd =
+    ahead === 0 &&
+    duration > 0 &&
+    duration - position <= ENDLESS_PREFETCH_LEAD_SECONDS;
+  if (!nearTailEnd && ahead >= endlessLookahead()) return;
+  if (!triedEndlessSeed(seed)) extendEndlessQueue(seed);
 }
 
 // A fetch for this tail against this same queue that already came back empty
@@ -2793,6 +2846,7 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
     return false;
   }
   let extras: QueueTrack[] = [];
+  trackRadioSeedId = seed.id;
   try {
     extras = await fetchEndlessExtension(seed);
   } catch (error) {
@@ -2803,6 +2857,8 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
     });
     // The seed is playing either way — only the extension failed.
     return true;
+  } finally {
+    if (trackRadioSeedId === seed.id) trackRadioSeedId = null;
   }
   if (extras.length === 0) return true;
   // The user may have started another radio while this was in flight; those
