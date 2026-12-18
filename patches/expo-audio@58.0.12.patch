@@ -11,7 +11,7 @@ index cd195cb99ade25e2234f84ca5824fd6d01e7d936..d4f3023902fc639d4c3e18fd8f03ac0c
    testImplementation 'junit:junit:4.13.2'
    testImplementation 'io.mockk:mockk:1.14.9'
 diff --git a/android/src/main/java/expo/modules/audio/AudioModule.kt b/android/src/main/java/expo/modules/audio/AudioModule.kt
-index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..82ebb02ae11b2bce3297f8b7d2309f7b6fe8c1ee 100644
+index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..468cf5d6378cdb838d5e52a1e9a6713b1a662c5b 100644
 --- a/android/src/main/java/expo/modules/audio/AudioModule.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioModule.kt
 @@ -44,13 +44,26 @@ import okhttp3.OkHttpClient
@@ -59,9 +59,9 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..82ebb02ae11b2bce3297f8b7d2309f7b
          }
        }
  
-+      Function("setRemotePlayback") { ref: AudioPlayer, active: Boolean ->
++      Function("setRemotePlayback") { ref: AudioPlayer, active: Boolean, playsOnServer: Boolean ->
 +        runOnMain {
-+          ref.setRemotePlayback(active)
++          ref.setRemotePlayback(active, playsOnServer)
 +        }
 +      }
 +
@@ -93,7 +93,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..82ebb02ae11b2bce3297f8b7d2309f7b
          runOnMain {
            player.setSamplingEnabled(enabled)
 diff --git a/android/src/main/java/expo/modules/audio/AudioPlayer.kt b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
-index fb2d0b57fb8718df04e5c073b70837b2658f2c16..421748ded14c1fca82c30ac37ad08cf8f0b32f54 100644
+index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7caec52d7b4c 100644
 --- a/android/src/main/java/expo/modules/audio/AudioPlayer.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
 @@ -11,11 +11,13 @@ import androidx.media3.common.C
@@ -260,8 +260,8 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..421748ded14c1fca82c30ac37ad08cf8
 +    serviceConnection.playbackServiceBinder?.service?.refreshMediaButtons(this)
 +  }
 +
-+  fun setRemotePlayback(active: Boolean) {
-+    serviceConnection.playbackServiceBinder?.service?.setRemotePlaybackActive(active)
++  fun setRemotePlayback(active: Boolean, playsOnServer: Boolean) {
++    serviceConnection.playbackServiceBinder?.service?.setRemotePlaybackActive(active, playsOnServer)
 +  }
 +
 +  fun updateRemotePlayback(playing: Boolean, positionMs: Long, durationMs: Long) {
@@ -433,7 +433,7 @@ index b3a7bf7fcd7e7a84142ffa810edbb95cf42aed51..dddc1ef551455014fa2f57a04718db0e
      if (playWhenReady) {
        onPlay()
 diff --git a/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt b/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
-index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a35fa2cd9e 100644
+index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..367017bac5ada154956ce0e2bb2c4e725a7415c7 100644
 --- a/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
 +++ b/android/src/main/java/expo/modules/audio/service/AudioControlsService.kt
 @@ -11,21 +11,40 @@ import android.content.pm.ServiceInfo
@@ -488,7 +488,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
  
  @OptIn(UnstableApi::class)
  class AudioControlsService : MediaSessionService() {
-@@ -44,13 +65,36 @@ class AudioControlsService : MediaSessionService() {
+@@ -44,13 +65,37 @@ class AudioControlsService : MediaSessionService() {
    private val binder = AudioPlaybackServiceBinder(this)
    private var mediaSession: MediaSession? = null
    private var sessionMetadataPlayer: MetadataInjectingPlayer? = null
@@ -498,6 +498,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +  // be re-applied afterwards rather than lost. See RemotePlaybackPlayer.
 +  @Volatile private var remotePlaybackActive = false
 +  @Volatile private var remotePlayer: RemotePlaybackPlayer? = null
++  @Volatile private var remotePlaysOnServer = false
 +  // The remote device's own volume, 0..100, as last pushed from JS; carried
 +  // across session rebuilds so a fresh RemotePlaybackPlayer starts from it.
 +  @Volatile private var remoteVolume = 100
@@ -525,7 +526,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
    private val notificationId: Int
      get() = currentPlayable?.hashCode() ?: CHANNEL_ID.hashCode()
  
-@@ -68,42 +112,83 @@ class AudioControlsService : MediaSessionService() {
+@@ -68,42 +113,83 @@ class AudioControlsService : MediaSessionService() {
      ensureForegroundNotification()
  
      val playable = currentPlayable
@@ -620,7 +621,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
          startForeground(
            notificationId,
-@@ -113,12 +198,58 @@ class AudioControlsService : MediaSessionService() {
+@@ -113,14 +199,83 @@ class AudioControlsService : MediaSessionService() {
        } else {
          startForeground(notificationId, notification)
        }
@@ -631,9 +632,9 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 -        e
 -      )
 +      appContext?.jsLogger?.error(getPlaybackServiceErrorMessage(failureMessage), e)
-+    }
-+  }
-+
+     }
+   }
+ 
 +  private fun demoteFromForeground(removeNotification: Boolean) {
 +    stopForeground(if (removeNotification) STOP_FOREGROUND_REMOVE else STOP_FOREGROUND_DETACH)
 +    isForeground = false
@@ -656,6 +657,12 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +   * Stop playback and drop everything the user can see, but keep the player
 +   * registered: JS is still alive, still believes the lock-screen controls are
 +   * up, and its next play rebuilds the session.
++   *
++   * A jukebox is never paused: the server plays on without the app, so pausing
++   * it would be the swipe reaching into another device. While it plays, its
++   * notification stays up as the only control left for it. It reads as stopped
++   * for a moment while it loads each track, so an idle one is only let go once
++   * it has stayed idle for a while.
 +   */
 +  override fun onTaskRemoved(rootIntent: Intent?) {
 +    val playable = currentPlayable
@@ -664,7 +671,25 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +      hideNotification()
 +      stopSelf()
 +      return
-     }
++    }
++    val remote = remotePlayer
++    if (remote != null && remotePlaysOnServer) {
++      if (!remote.isRemotePlaying) {
++        mainHandler.postDelayed({ releaseIdleServerRemote(remote) }, SERVER_REMOTE_IDLE_GRACE_MS)
++      }
++      return
++    }
++    dropControlsForRemovedTask()
++    (remote ?: playable.player).pause()
++  }
++
++  private fun releaseIdleServerRemote(remote: RemotePlaybackPlayer) {
++    if (currentPlayable == null || sessionSuspended) return
++    if (remotePlayer !== remote || remote.isRemotePlaying) return
++    dropControlsForRemovedTask()
++  }
++
++  private fun dropControlsForRemovedTask() {
 +    sessionSuspended = true
 +    artworkLoadJob?.cancel()
 +    artworkLoadJob = null
@@ -674,16 +699,17 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +    releaseSession()
 +    demoteFromForeground(removeNotification = true)
 +    hideNotification()
-+    (remotePlayer ?: playable.player).pause()
 +  }
 +
 +  private fun resumeSuspendedSession() {
 +    val playable = currentPlayable ?: return
 +    setPlayableOptions(playable, currentMetadata, currentOptions)
-   }
- 
++  }
++
    private fun buildPlaceholderNotification(): Notification =
-@@ -177,6 +308,7 @@ class AudioControlsService : MediaSessionService() {
+     NotificationCompat.Builder(this, CHANNEL_ID)
+       .setSmallIcon(androidx.media3.session.R.drawable.media3_icon_circular_play)
+@@ -177,6 +332,7 @@ class AudioControlsService : MediaSessionService() {
  
    private fun buildNotification(): Notification? {
      val session = mediaSession ?: return null
@@ -691,7 +717,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
  
      val builder = NotificationCompat.Builder(this, CHANNEL_ID)
        .setSmallIcon(androidx.media3.session.R.drawable.media3_icon_circular_play)
-@@ -196,24 +328,22 @@ class AudioControlsService : MediaSessionService() {
+@@ -196,24 +352,22 @@ class AudioControlsService : MediaSessionService() {
        val compactViewIndices = mutableListOf<Int>()
        var currentIndex = 0
  
@@ -725,7 +751,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
          compactViewIndices.add(currentIndex)
          currentIndex++
        }
-@@ -225,38 +355,25 @@ class AudioControlsService : MediaSessionService() {
+@@ -225,38 +379,25 @@ class AudioControlsService : MediaSessionService() {
            } else {
              androidx.media3.session.R.drawable.media3_icon_play
            },
@@ -775,7 +801,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
            )
          )
          compactViewIndices.add(currentIndex)
-@@ -269,91 +386,108 @@ class AudioControlsService : MediaSessionService() {
+@@ -269,91 +410,108 @@ class AudioControlsService : MediaSessionService() {
      return builder.build()
    }
  
@@ -794,6 +820,20 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +      MEDIA_BUTTON_SEEK_FORWARD.takeIf { currentOptions?.showSeekForward == true }
 +    )
 +    return Pair(left?.let(MEDIA_BUTTON_SPECS::get), right?.let(MEDIA_BUTTON_SPECS::get))
++  }
++
++  // Skip previous / next go to the JS-managed queue of a single-item player, or
++  // to a native playlist's own items.
++  private fun previousAction(): String? = when {
++    currentOptions?.showSkipPrevious == true && currentAudioPlayer != null -> ACTION_SKIP_PREVIOUS
++    currentOptions?.showPreviousTrack == true && supportsPreviousTrack() -> ACTION_PREVIOUS_TRACK
++    else -> null
++  }
++
++  private fun nextAction(): String? = when {
++    currentOptions?.showSkipNext == true && currentAudioPlayer != null -> ACTION_SKIP_NEXT
++    currentOptions?.showNextTrack == true && supportsNextTrack() -> ACTION_NEXT_TRACK
++    else -> null
    }
  
 -  private fun skipForwardIcon(seconds: Double): Int = when (seconds) {
@@ -802,20 +842,6 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 -    15.0 -> CommandButton.ICON_SKIP_FORWARD_15
 -    30.0 -> CommandButton.ICON_SKIP_FORWARD_30
 -    else -> CommandButton.ICON_SKIP_FORWARD
-+  // Skip previous / next go to the JS-managed queue of a single-item player, or
-+  // to a native playlist's own items.
-+  private fun previousAction(): String? = when {
-+    currentOptions?.showSkipPrevious == true && currentAudioPlayer != null -> ACTION_SKIP_PREVIOUS
-+    currentOptions?.showPreviousTrack == true && supportsPreviousTrack() -> ACTION_PREVIOUS_TRACK
-+    else -> null
-   }
- 
-+  private fun nextAction(): String? = when {
-+    currentOptions?.showSkipNext == true && currentAudioPlayer != null -> ACTION_SKIP_NEXT
-+    currentOptions?.showNextTrack == true && supportsNextTrack() -> ACTION_NEXT_TRACK
-+    else -> null
-+  }
-+
 +  private fun legacyNotificationAction(button: MediaButtonSpec): NotificationCompat.Action =
 +    NotificationCompat.Action(
 +      button.legacyIcon,
@@ -829,8 +855,8 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +  private fun CommandButton.Builder.preferAppIcon(name: String): CommandButton.Builder = apply {
 +    val resId = resources.getIdentifier(name, "drawable", packageName)
 +    if (resId != 0) setCustomIconResId(resId)
-+  }
-+
+   }
+ 
 +  private fun sessionCommandButton(button: MediaButtonSpec, slots: IntArray): CommandButton =
 +    CommandButton.Builder(button.icon)
 +      .preferAppIcon(button.appIcon)
@@ -950,7 +976,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
      session.setCustomLayout(mediaButtons)
      session.setMediaButtonPreferences(mediaButtons)
    }
-@@ -375,58 +509,65 @@ class AudioControlsService : MediaSessionService() {
+@@ -375,58 +533,65 @@ class AudioControlsService : MediaSessionService() {
      val notification = buildNotification() ?: return
  
      if (startInForeground) {
@@ -1057,7 +1083,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
    }
  
    private fun setActivePlayableInternal(
-@@ -446,8 +587,8 @@ class AudioControlsService : MediaSessionService() {
+@@ -446,8 +611,8 @@ class AudioControlsService : MediaSessionService() {
      playable?.isActiveForLockScreen = true
  
      if (playable != null) {
@@ -1068,7 +1094,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
  
        appContext?.mainQueue?.launch {
          val context = appContext?.reactContext ?: return@launch
-@@ -460,6 +601,7 @@ class AudioControlsService : MediaSessionService() {
+@@ -460,6 +625,7 @@ class AudioControlsService : MediaSessionService() {
          val session = MediaSession.Builder(context, sessionPlayer)
            .setId("ExpoAudioLockScreenSession_${playable.player.hashCode()}")
            .setCallback(AudioMediaSessionCallback(this@AudioControlsService))
@@ -1076,7 +1102,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
            .build()
  
          // Replace the basic media session with a session connected to our playback service.
-@@ -476,6 +618,8 @@ class AudioControlsService : MediaSessionService() {
+@@ -476,6 +642,8 @@ class AudioControlsService : MediaSessionService() {
  
          addPlayerListener(playable)
  
@@ -1085,7 +1111,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
          // Initial update now that session exists
          postOrStartForegroundNotification(startInForeground = false)
        }
-@@ -485,26 +629,57 @@ class AudioControlsService : MediaSessionService() {
+@@ -485,26 +653,58 @@ class AudioControlsService : MediaSessionService() {
    }
  
    private fun updateMetadataInternal(playable: LockScreenPlayable, metadata: Metadata?) {
@@ -1129,6 +1155,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
      val playable = currentPlayable
      playable?.isActiveForLockScreen = false
 +    remotePlaybackActive = false
++    remotePlaysOnServer = false
 +    remotePlayer = null
      removePlayerListener()
 +    // stopForeground only removes a notification the service still owns; one
@@ -1149,7 +1176,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
    }
  
    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-@@ -525,13 +700,14 @@ class AudioControlsService : MediaSessionService() {
+@@ -525,13 +725,14 @@ class AudioControlsService : MediaSessionService() {
      metadata: Metadata?,
      options: AudioLockScreenOptions?
    ) {
@@ -1166,7 +1193,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
        appContext?.mainQueue?.launch {
          val context = appContext?.reactContext ?: return@launch
          val sessionPlayer = MetadataInjectingPlayer(resolveSessionPlayer(playable, options)).apply {
-@@ -540,6 +716,7 @@ class AudioControlsService : MediaSessionService() {
+@@ -540,6 +741,7 @@ class AudioControlsService : MediaSessionService() {
          val session = MediaSession.Builder(context, sessionPlayer)
            .setId("ExpoAudioLockScreenSession_${playable.player.hashCode()}")
            .setCallback(AudioMediaSessionCallback(this@AudioControlsService))
@@ -1174,7 +1201,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
            .build()
  
          playable.mediaSession.release()
-@@ -549,7 +726,9 @@ class AudioControlsService : MediaSessionService() {
+@@ -549,7 +751,9 @@ class AudioControlsService : MediaSessionService() {
          mediaSession = session
          sessionMetadataPlayer = sessionPlayer
  
@@ -1185,7 +1212,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
          postOrStartForegroundNotification(startInForeground = false)
        }
      } else {
-@@ -561,15 +740,21 @@ class AudioControlsService : MediaSessionService() {
+@@ -561,15 +765,21 @@ class AudioControlsService : MediaSessionService() {
      clearSessionInternal()
    }
  
@@ -1209,7 +1236,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
        val intervalMs = seekIntervalMs(currentOptions?.seekBackwardIntervalSeconds)
        player.seekTo((player.currentPosition - intervalMs).coerceAtLeast(0))
      }
-@@ -591,6 +776,131 @@ class AudioControlsService : MediaSessionService() {
+@@ -591,6 +801,132 @@ class AudioControlsService : MediaSessionService() {
      return currentPlayable?.supportsPreviousTrack == true
    }
  
@@ -1247,7 +1274,8 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +   * along with the injected metadata, the artwork and the foreground promotion
 +   * the local session already owns.
 +   */
-+  fun setRemotePlaybackActive(active: Boolean) {
++  fun setRemotePlaybackActive(active: Boolean, playsOnServer: Boolean) {
++    remotePlaysOnServer = active && playsOnServer
 +    if (remotePlaybackActive == active) return
 +    remotePlaybackActive = active
 +    appContext?.mainQueue?.launch { applyRemotePlaybackToSession() }
@@ -1341,7 +1369,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
    private fun loadArtworkFromUrl(url: URL, callback: (Bitmap?) -> Unit) {
      if (url != currentArtworkUrl) {
        currentArtworkUrl = url
-@@ -649,9 +959,9 @@ class AudioControlsService : MediaSessionService() {
+@@ -649,9 +985,10 @@ class AudioControlsService : MediaSessionService() {
      removePlayerListener()
      clearArtwork()
      scope.cancel()
@@ -1349,12 +1377,13 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 -    mediaSession = null
 -    sessionMetadataPlayer = null
 +    remotePlaybackActive = false
++    remotePlaysOnServer = false
 +    remotePlayer = null
 +    releaseSession()
      currentPlayable = null
      currentMetadata = null
      currentOptions = null
-@@ -660,6 +970,10 @@ class AudioControlsService : MediaSessionService() {
+@@ -660,6 +997,10 @@ class AudioControlsService : MediaSessionService() {
    private fun addPlayerListener(playable: LockScreenPlayable) {
      val listener = object : Player.Listener {
        override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1365,7 +1394,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
          updateSessionCustomLayout(isPlaying)
          postOrStartForegroundNotification(startInForeground = false)
        }
-@@ -693,5 +1007,630 @@ class AudioControlsService : MediaSessionService() {
+@@ -693,5 +1034,634 @@ class AudioControlsService : MediaSessionService() {
      const val ACTION_SEEK_BACKWARD = "expo.modules.audio.action.SEEK_BACKWARD"
      const val ACTION_NEXT_TRACK = "expo.modules.audio.action.NEXT_TRACK"
      const val ACTION_PREVIOUS_TRACK = "expo.modules.audio.action.PREVIOUS_TRACK"
@@ -1377,6 +1406,7 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +
 +    private const val MEDIA_BUTTON_SEEK_BACKWARD = "seekBackward"
 +    private const val MEDIA_BUTTON_SEEK_FORWARD = "seekForward"
++    private const val SERVER_REMOTE_IDLE_GRACE_MS = 5_000L
 +
 +    // The optional buttons setMediaButtons accepts. An id names the button's
 +    // state as well (a filled heart, the current repeat mode), so JS decides it
@@ -1501,6 +1531,9 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..87e9da6f336f6e64a1b4c7e01797c0a3
 +  // Whether a push would move anything the notification or the custom layout is
 +  // built from. A plain position tick would not — position travels in the
 +  // session's PlaybackState — but a jump is worth the refresh.
++  val isRemotePlaying: Boolean
++    get() = playing
++
 +  fun controlsWouldChange(isPlaying: Boolean, posMs: Long, durMs: Long): Boolean =
 +    playing != isPlaying || durationMs != durMs.coerceAtLeast(0L) || isJump(posMs)
 +
@@ -2256,7 +2289,7 @@ index 7c27156368ed110aa953d85e85823b383c56bcd6..78e7edfd3863f82e54085eadcaaf4c10
 +    showSkipNext?: boolean;
  };
 diff --git a/build/AudioModule.types.d.ts b/build/AudioModule.types.d.ts
-index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..14384184c4b1fd32a957c56cddf433d5cb1083cd 100644
+index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..84596827edafa454eb8e5a3b2c2abb6cd3a4b508 100644
 --- a/build/AudioModule.types.d.ts
 +++ b/build/AudioModule.types.d.ts
 @@ -92,6 +92,11 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
@@ -2279,7 +2312,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..14384184c4b1fd32a957c56cddf433d5
 +     * Android/iOS. Hand the OS media controls over to (or take them back from) a
 +     * device other than this one — a Subsonic jukebox, a UPnP renderer.
 +     */
-+    setRemotePlayback(active: boolean): void;
++    setRemotePlayback(active: boolean, playsOnServer: boolean): void;
 +    /**
 +     * Android/iOS. Push the remote device's transport state to the OS media
 +     * controls. No-op unless `setRemotePlayback(true)` was called.
@@ -2361,14 +2394,14 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..14384184c4b1fd32a957c56cddf433d5
  export declare class AudioRecorder extends SharedObject<RecordingEvents> {
      /**
 diff --git a/build/AudioPlayer.web.d.ts b/build/AudioPlayer.web.d.ts
-index 7f12be1ccab41b3cc5c318fe2453ea2d5c9d40f2..997425a6e42b0e58b04b72d809a3149aa07fac99 100644
+index 7f12be1ccab41b3cc5c318fe2453ea2d5c9d40f2..26c2f409033a0ed24aa61cf7b7b228e559bd4bee 100644
 --- a/build/AudioPlayer.web.d.ts
 +++ b/build/AudioPlayer.web.d.ts
 @@ -46,6 +46,12 @@ export declare class AudioPlayerWeb extends globalThis.expo.SharedObject<AudioEv
      setActiveForLockScreen(active: boolean, metadata?: AudioMetadata, options?: AudioLockScreenOptions): void;
      updateLockScreenMetadata(metadata: AudioMetadata): void;
      clearLockScreenControls(): void;
-+    setRemotePlayback(_active: boolean): void;
++    setRemotePlayback(_active: boolean, _playsOnServer: boolean): void;
 +    updateRemotePlayback(_playing: boolean, _positionMs: number, _durationMs: number): void;
 +    setRemoteVolume(_volume: number): void;
 +    setMediaButtons(_left: string | null, _right: string | null): void;
@@ -2378,14 +2411,14 @@ index 7f12be1ccab41b3cc5c318fe2453ea2d5c9d40f2..997425a6e42b0e58b04b72d809a3149a
      _createMediaElement(): HTMLAudioElement;
  }
 diff --git a/build/AudioPlayer.web.js b/build/AudioPlayer.web.js
-index bcf4575b7c10bed92faff6b3829bbaa1d007cf73..c8cb3e3979500bb4e6a9d0f8c84e6310ee61c729 100644
+index bcf4575b7c10bed92faff6b3829bbaa1d007cf73..1bb828d596a5144c9affeba15ba86e0cef6ac337 100644
 --- a/build/AudioPlayer.web.js
 +++ b/build/AudioPlayer.web.js
 @@ -243,6 +243,12 @@ export class AudioPlayerWeb extends globalThis.expo.SharedObject {
      clearLockScreenControls() {
          mediaSessionController.clear(this);
      }
-+    setRemotePlayback(_active) { }
++    setRemotePlayback(_active, _playsOnServer) { }
 +    updateRemotePlayback(_playing, _positionMs, _durationMs) { }
 +    setRemoteVolume(_volume) { }
 +    setMediaButtons(_left, _right) { }
@@ -2395,7 +2428,7 @@ index bcf4575b7c10bed92faff6b3829bbaa1d007cf73..c8cb3e3979500bb4e6a9d0f8c84e6310
          try {
              return new URL(this.media.src).origin !== window.location.origin;
 diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
-index 6d26c72148005a36361168310dca6ebdeead8d85..1d8cff85d5e02125cfe6de0ddd8156b0b50d47ee 100644
+index 6d26c72148005a36361168310dca6ebdeead8d85..0d666c2c956dad90e5f2504a0ef9f0feab4faa50 100644
 --- a/ios/AudioModule.swift
 +++ b/ios/AudioModule.swift
 @@ -293,10 +293,43 @@ public class AudioModule: Module {
@@ -2407,7 +2440,7 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..1d8cff85d5e02125cfe6de0ddd8156b0
          }
        }
  
-+      Function("setRemotePlayback") { (_: AudioPlayer, active: Bool) in
++      Function("setRemotePlayback") { (_: AudioPlayer, active: Bool, _: Bool) in
 +        MediaController.shared.setRemotePlayback(active)
 +      }
 +
@@ -2887,7 +2920,7 @@ index 1833bd6ef77d295e59050825ab4810ad93819588..e4c92002918c66c8a255a4b9e1ac74c0
 +  showSkipNext?: boolean;
  };
 diff --git a/src/AudioModule.types.ts b/src/AudioModule.types.ts
-index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0c45725fa 100644
+index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..ac7d79569929711c6a49cd8fc79c69a94e93f8db 100644
 --- a/src/AudioModule.types.ts
 +++ b/src/AudioModule.types.ts
 @@ -128,6 +128,12 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
@@ -2903,7 +2936,7 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0
    /**
     * The current playback rate of the audio. It accepts different values depending on the platform:
     * - **Android**: `0.1` to `2.0`
-@@ -232,6 +238,51 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
+@@ -232,6 +238,53 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
     * @param metadata The metadata to display (title, artist, album, artwork).
     */
    updateLockScreenMetadata(metadata: AudioMetadata): void;
@@ -2912,9 +2945,11 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0
 +   * device other than this one — a Subsonic jukebox, a UPnP renderer. While
 +   * active the controls are fed by `updateRemotePlayback` and their transport
 +   * buttons emit `remotePlay` / `remotePause` / `remoteSeek` instead of acting
-+   * on this player.
++   * on this player. `playsOnServer` marks a remote that plays on without this
++   * app (a jukebox): on Android, swiping the app from recents leaves it playing
++   * instead of pausing it.
 +   */
-+  setRemotePlayback(active: boolean): void;
++  setRemotePlayback(active: boolean, playsOnServer: boolean): void;
 +  /**
 +   * Android/iOS. Push the remote device's transport state to the OS media
 +   * controls. No-op unless `setRemotePlayback(true)` was called.
@@ -2955,7 +2990,7 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0
  
    /**
     * Removes this player from lock screen controls if it's currently active.
-@@ -245,6 +296,21 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
+@@ -245,6 +298,21 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
    remove(): void;
  }
  
@@ -2977,7 +3012,7 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0
  /**
   * Represents a single audio sample containing waveform data from all audio channels.
   *
-@@ -281,6 +347,28 @@ export type AudioEvents = {
+@@ -281,6 +349,28 @@ export type AudioEvents = {
    playbackStatusUpdate(status: AudioStatus): void;
    /** Fired when audio sampling is enabled and new sample data is available. */
    audioSampleUpdate(data: AudioSample): void;
@@ -3007,7 +3042,7 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..d187acade5db71ccf6b03a9bc103dab0
  
  export declare class AudioRecorder extends SharedObject<RecordingEvents> {
 diff --git a/src/AudioPlayer.web.ts b/src/AudioPlayer.web.ts
-index 400e796d2d0e2d79b3286e44d7494ee90331a186..bb3e9b3c5906e73f7807b6d3538dfe82f16d6aa0 100644
+index 400e796d2d0e2d79b3286e44d7494ee90331a186..f28c166be64320cd165827eafc48040dcf37acef 100644
 --- a/src/AudioPlayer.web.ts
 +++ b/src/AudioPlayer.web.ts
 @@ -325,6 +325,24 @@ export class AudioPlayerWeb
@@ -3016,7 +3051,7 @@ index 400e796d2d0e2d79b3286e44d7494ee90331a186..bb3e9b3c5906e73f7807b6d3538dfe82
  
 +  // Web has no remote-output concept of its own; the page's Media Session keeps
 +  // reflecting this element either way.
-+  setRemotePlayback(_active: boolean): void {}
++  setRemotePlayback(_active: boolean, _playsOnServer: boolean): void {}
 +
 +  updateRemotePlayback(
 +    _playing: boolean,
