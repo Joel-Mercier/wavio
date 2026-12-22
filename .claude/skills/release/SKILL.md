@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a new Wavio release end to end — bump the version, sync the remote Android versionCode, write the release notes, build the three GitHub APKs, then commit, tag and publish the GitHub release once the user has tested on a device. Use when the user runs /release or asks to create, cut, ship, prepare or publish a new release or version of Wavio.
+description: Cut a new Wavio release end to end — bump the version, sync the remote Android versionCode, write the release notes, build the three GitHub APKs and the Play Store AAB, then commit, tag and publish the GitHub release once the user has tested on a device. Use when the user runs /release or asks to create, cut, ship, prepare or publish a new release or version of Wavio.
 ---
 
 # Release
@@ -99,29 +99,54 @@ Once they confirm, run `build:version:get` again and check that it returns the n
 
 ## 5. Write the release notes
 
-Write `tmp/RELEASE-X.Y.Z.md` at the repo root. Follow [RELEASE-NOTES.md](RELEASE-NOTES.md) for how to gather the changes and contributors, and for the format. If the file already exists, read it first. The user may have started a draft: build on it rather than overwriting it.
+Write two files at the repo root. Follow [RELEASE-NOTES.md](RELEASE-NOTES.md) for how to gather the changes and contributors, and for the format of each:
 
-🛑 **Checkpoint: notes review.** Give the user the path and ask them to review the notes. Apply their edits before going on.
+- `tmp/RELEASE-X.Y.Z.md`: the GitHub release notes.
+- `tmp/PLAYSTORE-X.Y.Z.md`: the Play Store "What's new" text, a short pick of the most important items, under the Play Console's character limit for each language. Write it from the GitHub notes once those are done.
 
-## 6. Build the APKs
+If either file already exists, read it first. The user may have started a draft: build on it rather than overwriting it.
+
+🛑 **Checkpoint: notes review.** Give the user both paths, with the character count of each Play Store language, and ask them to review the notes. Apply their edits before going on. An edit to the GitHub notes that changes what matters most may also change the Play Store pick.
+
+## 6. Build the APKs and the AAB
 
 The version bump stays **uncommitted** while you build and test. If a build fails or the device test finds a bug, the fix can then land on `main` before the release commit, never after it. The build scripts read the version from the working tree, so building before the commit is safe.
 
-Run the three builds **one after another, never in parallel**: they share `apps/mobile/android/`. Each one is a local EAS build that takes several minutes, so run each in the background with a long timeout, and wait for it to finish before starting the next. Each build runs `prebuild:github` itself. Start the chain with the build environment exports from step 2.
+Run the four builds **one after another, never in parallel**: they share `apps/mobile/android/`. Each one is a local EAS build that takes several minutes, so run each in the background with a long timeout, and wait for it to finish before starting the next. Each build runs its own prebuild (`prebuild:github` for the APKs, `prebuild:store` for the AAB). Start the chain with the build environment exports from step 2.
 
 ```bash
 bun run mobile:build:android:production-apk          # → tmp/wavio-X.Y.Z-arm64-v8a.apk
 bun run mobile:build:android:production-apk-armv7    # → tmp/wavio-X.Y.Z-armeabi-v7a.apk
 bun run mobile:build:android:production-apk-x86_64   # → tmp/wavio-X.Y.Z-x86_64.apk
+bun run mobile:build:android:production              # → tmp/wavio-X.Y.Z.aab
 ```
+
+The AAB is the Play Store build, so it differs from the APKs:
+
+- **Its versionCode is one higher.** The `production` profile sets `autoIncrement`, so the build bumps the remote versionCode on EAS before building: the AAB gets step 4's value + 1, and the next release's step 4 starts from there. Build it **last**, or the APKs after it pick up the bumped value too.
+- **It uploads sourcemaps to Sentry.** Unlike the `production-apk*` profiles, `production` doesn't set `SENTRY_DISABLE_AUTO_UPLOAD`, so the build uses `SENTRY_AUTH_TOKEN` from the EAS `production` environment.
+- **It is never attached to the GitHub release.** Submitting it to the Play Console is outside this skill: give the user its path along with `tmp/PLAYSTORE-X.Y.Z.md`.
 
 If a build fails, stop and show the end of its output. Don't retry with changed flags, and don't edit `android/`. To find the cause, look for `What went wrong` in the build log; the lines at the very end are a generic wrapper.
 
-Once all three are done, check that the three files exist in `tmp/`. Use `aapt2` (the newest `$ANDROID_HOME/build-tools/*/aapt2`) to confirm three things for each APK: its `versionName` is `X.Y.Z`, its `versionCode` matches step 4, and its `native-code` is the expected ABI:
+Once all four are done, check that the four files exist in `tmp/`. Use `aapt2` (the newest `$ANDROID_HOME/build-tools/*/aapt2`) to confirm three things for each APK: its `versionName` is `X.Y.Z`, its `versionCode` matches step 4, and its `native-code` is the expected ABI:
 
 ```bash
 aapt2 dump badging tmp/wavio-X.Y.Z-arm64-v8a.apk | grep -E '^package:|^native-code'
 ```
+
+`aapt2` can't read an AAB directly: its manifest is in protobuf form under `base/`. Repack the manifest and resource table into a throwaway zip, which `aapt2` then reads as a proto APK. Check that the `versionName` is `X.Y.Z` and the `versionCode` is step 4's value + 1 (the build log also prints `Incremented versionCode from N to N+1`). Also check that it ships all four ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`):
+
+```bash
+D=$(mktemp -d)
+unzip -q -j tmp/wavio-X.Y.Z.aab base/manifest/AndroidManifest.xml base/resources.pb -d "$D"
+(cd "$D" && zip -q proto.apk AndroidManifest.xml resources.pb)
+aapt2 dump badging "$D/proto.apk" | grep '^package:'
+unzip -l tmp/wavio-X.Y.Z.aab | grep -oE 'base/lib/[^/]+' | sort -u
+rm -rf "$D"
+```
+
+The AAB's build output should also show `Uploading sourcemaps for release com.jmercier.wavio@X.Y.Z+<versionCode>`. If it doesn't, Sentry will show the Play build's crashes unsymbolicated: tell the user.
 
 🛑 **Checkpoint: device test.** Ask the user to install `tmp/wavio-X.Y.Z-arm64-v8a.apk` on a real device and test it. Wait for an explicit go-ahead.
 
@@ -129,9 +154,9 @@ aapt2 dump badging tmp/wavio-X.Y.Z-arm64-v8a.apk | grep -E '^package:|^native-co
 
 1. Commit the fix on its own. Stage only the files the fix touches, and leave the version bump in `app.json`, `package.json` and `README.md` unstaged.
 2. If the fix is user-visible, add it to `tmp/RELEASE-X.Y.Z.md`.
-3. Rebuild **all three** APKs, then repeat the device test.
+3. Rebuild **all four** builds, then repeat the device test.
 
-The versionCode doesn't change: nothing has been published yet.
+The APKs' versionCode doesn't change: nothing has been published yet. Each AAB rebuild bumps the remote versionCode once more, which is harmless: the Play Store only needs it to go up.
 
 ## 7. Commit, tag and push
 
@@ -177,4 +202,4 @@ gh run list --workflow release-push.yml --limit 2 --json databaseId,conclusion,s
 
 If it failed, show the failing step's log (`gh run view <id> --log-failed`) and tell the user. Don't re-run it before they decide: a run that got as far as the send step may already have notified everyone.
 
-Publishing the release triggers the store-status workflow too, which refreshes the README table on its own. Releasing on the Play Store (`mobile:build:android:production`, then submit) is a separate flow, outside this skill.
+Publishing the release triggers the store-status workflow too, which refreshes the README table on its own. Submitting `tmp/wavio-X.Y.Z.aab` to the Play Store, with `tmp/PLAYSTORE-X.Y.Z.md` as its release notes, is a separate flow, outside this skill.

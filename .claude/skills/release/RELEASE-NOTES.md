@@ -59,3 +59,47 @@ Want to help? Translations are open on [Crowdin](https://crowdin.com/project/wav
 ```
 
 Leave out any section that would be empty. If there were no external PRs, drop the "Thanks to …" sentence and start the contributors section with the issue reporters.
+
+# Writing the Play Store changelog
+
+`tmp/PLAYSTORE-X.Y.Z.md` is pasted as-is into the Play Console's release notes field. Before writing, read the previous one (`tmp/PLAYSTORE-*.md`, newest first) and match it.
+
+## Pick
+
+The Play Console allows **500 characters per language**. Pick the items that matter most to users, in this order:
+
+1. Headline features: the bold top-level bullets of the GitHub notes that the most people will notice.
+2. Big improvements (performance, playback reliability) and new languages.
+3. Fixes only when they were widespread or severe.
+
+Leave out contributor credits, issue and PR links, and anything that only applies to the GitHub build (release notifications, the APK variants, Sentry in source builds). Merge related small items into one line rather than dropping them all ("Polish and Brazilian Portuguese").
+
+## Format
+
+One `<lang>` block per Play Store listing language, using the same languages as the previous file (currently `en-US` and `fr-FR`). Each block is a list of `•` lines, one short item per line, with no Markdown, links or emoji: the Play Store shows plain text.
+
+```
+<en-US>
+• Android Auto rebuilt: faster browsing, search, voice play, more buttons
+• Audiobookshelf audiobook support
+</en-US>
+<fr-FR>
+• Android Auto repensé : navigation rapide, recherche, voix, boutons
+• Prise en charge des livres audio Audiobookshelf
+</fr-FR>
+```
+
+Translate each block in full; don't leave English lines in another language's block. French uses a space before `:`.
+
+## Check the length
+
+Count each block's content (between its tags, without the surrounding newlines) in characters, not bytes. Every block must be at most 500 characters. Translations usually run longer than English, so check every language. Aim a little under the limit to leave room for the user's edits.
+
+```bash
+for l in en-US fr-FR; do
+  printf '%s: ' "$l"
+  awk "/<$l>/{f=1;next}/<\/$l>/{f=0}f" tmp/PLAYSTORE-X.Y.Z.md | perl -CS -0777 -ne 'chomp; print length($_), "\n"'
+done
+```
+
+If a block is over, drop the least important item or shorten lines, in every language, so the blocks list the same items.
