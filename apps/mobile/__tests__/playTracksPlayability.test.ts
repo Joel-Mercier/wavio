@@ -90,6 +90,7 @@ jest.mock("@/services/network", () => ({
   getIsOnline: () => mockDeviceOnline(),
   getServerReachable: () => mockIsOnline(),
   getIsEffectivelyOnline: () => mockDeviceOnline() && mockIsOnline(),
+  getIsUnmeteredNetwork: () => false,
   probeServer: jest.fn(),
   subscribeRouteSwap: jest.fn(() => jest.fn()),
 }));

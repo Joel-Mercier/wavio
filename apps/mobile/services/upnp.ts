@@ -3,6 +3,7 @@ import type { PlaybackSnapshot } from "@/hooks/player/playbackSnapshot";
 import Native, {
   type UpnpDevice,
   type UpnpGroup,
+  type UpnpLoadResult,
   type UpnpState,
 } from "@/modules/upnp-cast";
 import {
@@ -10,6 +11,18 @@ import {
   isAudiobookTrack,
 } from "@/services/audiobookPlayback";
 import { sessionCapabilities } from "@/services/backend/capabilities";
+import {
+  endCastRelaySession,
+  fallBackToRelay,
+  forgetRelayFallback,
+  isCastRelayAvailable,
+  isRelayUrl,
+  redactRelayUrl,
+  relayNeverReached,
+  resolveCastMedia,
+  resumeCastRelay,
+  subscribeRelayPreferences,
+} from "@/services/castRelay";
 import { reportError } from "@/services/errorReporting";
 import { getConnectionType, subscribeConnectionType } from "@/services/network";
 import { castContentUrl } from "@/services/playback/castContentUrl";
@@ -19,6 +32,7 @@ import {
   consumeAutomaticAdvance,
   handleRemoteLoadFailure,
   noteRemoteLoadSucceeded,
+  noticeRelayFallback,
   noticeRemoteLost,
   resetRemoteAdvance,
 } from "@/services/playback/remoteAdvance";
@@ -26,7 +40,8 @@ import { remoteStartPosition } from "@/services/playback/remoteStartPosition";
 import { registerRemoteTarget } from "@/services/playback/remoteTarget";
 import { sameStreamUri } from "@/services/playback/streamUri";
 import {
-  getCurrentTime as getLocalTime,
+  adoptRemotePlayInProgress,
+  handOverPlayback,
   isPlaying as isLocalPlaying,
   pause as pauseLocal,
   takeOverFromRemote,
@@ -71,6 +86,7 @@ let wasPlaying = false;
 let pausedByUs = false;
 let finishedFired = false;
 let errorFired = false;
+let startedSinceLoad = false;
 
 // Numbers every load, and is what a poll's report is checked against: the native
 // side stamps each report with the load whose track the renderer held when it was
@@ -95,6 +111,11 @@ let resumeAtSec: number | null = null;
 let basePosition = 0;
 let baseAt = Date.now();
 
+// The last report, when it said our track was PLAYING and nothing has moved the
+// position since. What the end-of-track check carries forward over a silence in
+// the polls, on the native report clock rather than this one.
+let playingReport: { positionSec: number; at: number } | null = null;
+
 const changeListeners = new Set<() => void>();
 
 function notifyChange() {
@@ -104,7 +125,10 @@ function notifyChange() {
 function rebase(position: number) {
   basePosition = position;
   baseAt = Date.now();
+  playingReport = null;
 }
+
+const reportedAt = (state: UpnpState) => state.at ?? Date.now();
 
 function interpolatedPosition(): number {
   const elapsed = wasPlaying ? (Date.now() - baseAt) / 1000 : 0;
@@ -121,6 +145,7 @@ function resetPlaybackState(positionSec: number, duration: number) {
   pausedByUs = false;
   finishedFired = false;
   errorFired = false;
+  startedSinceLoad = false;
   resumeAtSec = null;
   rebase(positionSec);
 }
@@ -145,6 +170,8 @@ function traceState(state: UpnpState) {
 function onNativeState(state: UpnpState) {
   if (!isUpnpConnected()) return;
   traceState(state);
+  const lastPlayingReport = playingReport;
+  playingReport = null;
   if ((state.generation ?? 0) !== currentGeneration) return;
   if (pendingCommands > 0) return;
   const position = (state.positionMs ?? 0) / 1000;
@@ -179,11 +206,14 @@ function onNativeState(state: UpnpState) {
       wasPlaying = true;
       pausedByUs = false;
       finishedFired = false;
+      startedSinceLoad = true;
+      settleFallback(currentLoad, true);
       // Whatever we meant to seek back to, the renderer is playing from where it
       // is now; a resume left pending here would make every later seek wait for
       // a Play that is not coming.
       resumeAtSec = null;
       rebase(position);
+      playingReport = { positionSec: lastPositionSec, at: reportedAt(state) };
       break;
     case "TRANSITIONING":
       break;
@@ -199,7 +229,10 @@ function onNativeState(state: UpnpState) {
     case "STOPPED":
     case "NO_MEDIA_PRESENT":
       if (!aboutOurTrack || loading || !wasPlaying || pausedByUs) break;
-      if (!finishedFired && nearEnd()) {
+      if (
+        !finishedFired &&
+        nearEnd(positionAtStop(lastPlayingReport, reportedAt(state)))
+      ) {
         finishedFired = true;
         wasPlaying = false;
         advanceAfterTrackEnd();
@@ -229,10 +262,27 @@ function onNativeState(state: UpnpState) {
  * With no known duration there is nothing to compare against, so trust that we
  * were playing: advancing beats stalling.
  */
-function nearEnd(): boolean {
+function nearEnd(position: number): boolean {
   if (lastDurationSec <= 0) return true;
   const window = Math.max(5, lastDurationSec * 0.1);
-  return lastPositionSec >= lastDurationSec - window;
+  return position >= lastDurationSec - window;
+}
+
+/**
+ * Where a track that just stopped had got to. When the report before was it
+ * playing, it played on through any silence since: polls can go quiet for over a
+ * minute while the phone sleeps (issue #295). A buffering stall or a command in
+ * between breaks that chain, because the renderer then reported something else
+ * or the position was moved, and played-on time would be a guess.
+ */
+function positionAtStop(
+  lastPlayingReport: typeof playingReport,
+  stoppedAt: number,
+): number {
+  if (!lastPlayingReport) return lastPositionSec;
+  const playedOn =
+    lastPlayingReport.positionSec + (stoppedAt - lastPlayingReport.at) / 1000;
+  return Math.max(lastPositionSec, playedOn);
 }
 
 function advanceAfterTrackEnd() {
@@ -253,22 +303,98 @@ function advanceAfterTrackEnd() {
 function onRendererError() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  const load =
+    currentLoad?.generation === currentGeneration ? currentLoad : null;
+  if (load?.track.id === current.id && canRetryThroughPhone(load)) {
+    void loadOnRenderer(load.track, load.autoplay, load.startSeconds, {
+      automatic: load.automatic,
+    });
+    return;
+  }
+  settleFallback(load, false);
   handleRemoteLoadFailure({
     automatic: true,
     deviceName: useUpnpBase.getState().deviceName ?? "",
     track: current,
+    url: loadedTrackUri,
+    relayUnreached: relayNeverReached(loadedTrackUri),
   });
 }
 
 // ── Loading tracks ───────────────────────────────────────────────────────────
 
+// Numbers every load request as it is made. Resolving the media can wait on the
+// network, so a later skip may resolve first, and only the latest request may
+// reach the renderer.
+let loadRequests = 0;
+
+type LoadAttempt = {
+  generation: number;
+  track: QueueTrack;
+  autoplay: boolean;
+  startSeconds: number;
+  automatic: boolean;
+  relayed: boolean;
+  fallbackKey: string | null;
+};
+
+let currentLoad: LoadAttempt | null = null;
+// Fallbacks no load has played through yet. The first load on one settles it:
+// playing through the phone keeps it and tells the listener, anything else
+// drops it.
+const untestedFallbacks = new Set<string>();
+
+function rendererAddress(): string | null {
+  return useUpnpBase.getState().session?.address ?? null;
+}
+
+function rendererId(): string | null {
+  return useUpnpBase.getState().deviceId;
+}
+
+/**
+ * A direct load the renderer failed before it ever played: a name it can't look
+ * up, a network it can't reach. Whether to try once more through this phone
+ * (services/castRelay.ts).
+ */
+function canRetryThroughPhone(load: LoadAttempt): boolean {
+  if (load.relayed || startedSinceLoad) return false;
+  const key = fallBackToRelay(
+    load.track,
+    rendererAddress(),
+    "upnp",
+    rendererId(),
+  );
+  if (!key) return false;
+  untestedFallbacks.add(key);
+  return true;
+}
+
+function settleFallback(load: LoadAttempt | null, played: boolean) {
+  const key = load?.fallbackKey;
+  if (!key || !untestedFallbacks.delete(key)) return;
+  if (played && load.relayed) {
+    noticeRelayFallback(useUpnpBase.getState().deviceName ?? "");
+  } else {
+    forgetRelayFallback(key);
+  }
+}
+
+// A SOAP fault on the handover is the renderer saying no without fetching, so
+// only AVTransport's 716, "resource not found", says anything about reaching
+// the server: it is what a renderer that checks the URL answers when it can't.
+const RESOURCE_NOT_FOUND = 716;
+
+function failedToFetch(result: UpnpLoadResult): boolean {
+  if (result.reason === "error") return true;
+  return result.reason === "refused" && result.faultCode === RESOURCE_NOT_FOUND;
+}
+
 /**
  * Hand a track to the renderer.
  *
- * Returns false for anything the renderer cannot fetch — a local-library file or a
- * download resolves to a `file://` URI that exists only on this phone. The
- * capability flag keeps UPnP off the output list for a local server entirely; this
- * is the backstop for a single unreachable track on a server that is otherwise fine.
+ * Returns false for anything the renderer cannot fetch and this phone cannot
+ * serve for it (services/castRelay.ts) — a library file on iOS, say.
  *
  * A refusal is reported to the listener and the queue stays where it is (see
  * `handleRemoteLoadFailure`); a load overtaken by a newer one before it reached the
@@ -278,49 +404,68 @@ async function loadOnRenderer(
   track: QueueTrack,
   autoplay: boolean,
   startSeconds: number,
-  options: { automatic?: boolean } = {},
+  options: { automatic?: boolean; request?: number } = {},
 ): Promise<boolean> {
   if (!Native || !isUpnpConnected()) return false;
+  // A retry through the phone keeps the request it stands in for, so a caller
+  // waiting on that one still knows the outcome is its own.
+  const request = options.request ?? ++loadRequests;
+  const stale = () => !isUpnpConnected() || request !== loadRequests;
   const deviceName = useUpnpBase.getState().deviceName ?? "";
   // The renderer can't send our token, so a book needs its session's public
   // track URL, which only exists once the session is open.
   if (isAudiobookTrack(track)) {
     await ensureAudiobookSession(track);
-    if (!isUpnpConnected()) return false;
+    if (stale()) return false;
   }
-  const url = castContentUrl(track);
+  // Synchronous: the generation below must be bumped in the same tick as the
+  // queue move, or a poll about the outgoing track lands first.
+  const media = resolveCastMedia(
+    track,
+    rendererAddress(),
+    "upnp",
+    rendererId(),
+  );
+  const url = media?.url;
   upnpTrace(
     () =>
       `load track ${track.id} suffix=${track.suffix} bitRate=${track.bitRate} ` +
       `radio=${!!track.isRadio} source=${track.source} duration=${track.duration} ` +
       `autoplay=${autoplay} start=${startSeconds}s automatic=${!!options.automatic} ` +
-      `url=${url ? url.split("?")[0] : "none"}`,
+      `relayed=${!!media?.relayed} url=${url ? redactRelayUrl(url) : "none"}`,
   );
-  if (!url || url.startsWith("file://")) {
+  if (!media || !url) {
     handleRemoteLoadFailure({
       automatic: options.automatic ?? false,
       deviceName,
       track,
+      url: castContentUrl(track),
     });
     return false;
   }
 
   const generation = ++currentGeneration;
   resetPlaybackState(startSeconds, track.duration ?? 0);
+  const load: LoadAttempt = {
+    generation,
+    track,
+    autoplay,
+    startSeconds,
+    automatic: options.automatic ?? false,
+    relayed: media.relayed,
+    fallbackKey: media.fallbackKey,
+  };
+  currentLoad = load;
   notifyChange();
   try {
     const result = await Native.load(
       url,
       {
-        mime: castMime(track, url),
+        mime: media.mime,
         title: track.title ?? "",
         artist: track.artist,
         album: track.album,
-        // Only an address the renderer can reach: a cached cover lives on this
-        // phone and would render as a broken image on the device.
-        artworkUrl: track.artwork?.startsWith("http")
-          ? track.artwork
-          : undefined,
+        artworkUrl: media.artworkUrl,
         durationSec: track.duration,
       },
       autoplay,
@@ -341,10 +486,24 @@ async function loadOnRenderer(
       // loop reports it lost if it stays silent; blaming the track meanwhile
       // sends the listener looking for a problem that is not there.
       if (result.reason !== "unreachable") {
+        // The renderer goes on reporting the error that failed the load; the
+        // next poll must not report it a second time.
+        errorFired = true;
+        if (failedToFetch(result) && canRetryThroughPhone(load)) {
+          return loadOnRenderer(track, autoplay, startSeconds, {
+            automatic: options.automatic,
+            request,
+          });
+        }
+        settleFallback(load, false);
         handleRemoteLoadFailure({
           automatic: options.automatic ?? false,
           deviceName,
           track,
+          url,
+          // A refusal is a SOAP fault on the handover itself: the renderer said
+          // no without fetching, which says nothing about reaching the phone.
+          relayUnreached: result.reason !== "refused" && relayNeverReached(url),
         });
       }
       notifyChange();
@@ -369,10 +528,13 @@ async function loadOnRenderer(
     loading = false;
     wasPlaying = false;
     reportError(error, { area: "player", endpoint: "upnp.load" });
+    settleFallback(load, false);
     handleRemoteLoadFailure({
       automatic: options.automatic ?? false,
       deviceName,
       track,
+      url,
+      relayUnreached: relayNeverReached(url),
     });
     notifyChange();
     return false;
@@ -406,6 +568,22 @@ function subscribeQueue() {
     });
   });
 }
+
+// The switch applies to the track playing now, not only to the next one.
+subscribeRelayPreferences(() => {
+  const load = currentLoad;
+  if (!isUpnpConnected() || !load) return;
+  const current = useQueue.getState().getCurrent();
+  if (current?.id !== load.track.id) return;
+  const media = resolveCastMedia(
+    current,
+    rendererAddress(),
+    "upnp",
+    rendererId(),
+  );
+  if (!media || media.relayed === load.relayed) return;
+  void loadOnRenderer(current, wasPlaying, interpolatedPosition());
+});
 
 // ── Session ──────────────────────────────────────────────────────────────────
 
@@ -505,20 +683,22 @@ async function probeKnownRenderers(): Promise<void> {
 }
 
 /**
- * Move playback to a renderer, picking up where this device left off.
+ * Move playback to a renderer, picking up where the current output is.
  */
 export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
   if (!Native) return false;
   upnpTrace(
     `connect to ${device.name} (${device.id}, sonos=${!!device.isSonos}) on ${getConnectionType()}`,
   );
-  const position = getLocalTime();
-  const wasLocallyPlaying = isLocalPlaying();
-  pauseLocal();
+  const {
+    position,
+    playing: shouldPlay,
+    fromRemote,
+  } = await handOverPlayback();
 
   let connected = false;
   try {
-    connected = await Native.connect(device.id);
+    connected = await Native.connect(device.id, null);
   } catch (error) {
     reportError(error, { area: "player", endpoint: "upnp.connect" });
   }
@@ -527,18 +707,24 @@ export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
     // It answered a search or a probe and then nothing since: off, most likely,
     // and a row that fails on every tap is worse than none until it shows again.
     useUpnpBase.getState().forgetDevice(device.id);
-    if (wasLocallyPlaying) {
+    if (shouldPlay || fromRemote) {
       const current = useQueue.getState().getCurrent();
-      if (current) takeOverFromRemote(position, true);
+      if (current) takeOverFromRemote(position, shouldPlay);
     }
     return false;
   }
 
-  attach(device, { trackId: "", trackUrl: "" });
   const current = useQueue.getState().getCurrent();
+  // Loading from the start: attach announces the renderer as the output, and a
+  // stale idle state would read as the previous output's play pausing at 0.
+  if (current) resetPlaybackState(position, current.duration ?? 0);
+  attach(device, { trackId: "", trackUrl: "" });
   if (current) {
-    const loaded = await loadOnRenderer(current, wasLocallyPlaying, position);
-    if (!loaded) {
+    const request = loadRequests + 1;
+    const loaded = await loadOnRenderer(current, shouldPlay, position);
+    // A skip while the first track was being handed over started a newer load,
+    // which owns the session now; this one only stood down for it.
+    if (!loaded && loadRequests <= request) {
       // Back to where the phone was, not to what the failed handover left
       // behind: the state machine was reset for a track that never played.
       detach();
@@ -547,7 +733,7 @@ export async function upnpConnect(device: UpnpDevice): Promise<boolean> {
       } catch (error) {
         reportError(error, { area: "player", endpoint: "upnp.disconnect" });
       }
-      takeOverFromRemote(position, wasLocallyPlaying);
+      takeOverFromRemote(position, shouldPlay);
       return false;
     }
   }
@@ -568,6 +754,8 @@ function attach(
   lostSubscription = Native.addListener("lost", onRendererLost);
   currentGeneration = 0;
   loadedTrackUri = track.trackUrl;
+  currentLoad = null;
+  untestedFallbacks.clear();
   pendingCommands = 0;
   resumeAtSec = null;
   resetRemoteAdvance();
@@ -609,6 +797,7 @@ function detach() {
   lostSubscription = undefined;
   queueUnsubscribe?.();
   queueUnsubscribe = null;
+  endCastRelaySession("upnp");
   useUpnpBase.getState().setConnected(null, null);
   useUpnpBase.getState().setSession(null);
   useUpnpBase.getState().setGroup(null);
@@ -772,7 +961,10 @@ export async function initUpnpOnLaunch(): Promise<void> {
     !Native ||
     store.connected ||
     useJukebox.getState().active ||
-    !sessionCapabilities(useAuthBase.getState()).remoteStreamableUrl
+    !(
+      sessionCapabilities(useAuthBase.getState()).remoteStreamableUrl ||
+      isCastRelayAvailable()
+    )
   ) {
     forgetSession(session);
     return;
@@ -840,7 +1032,7 @@ export async function reattach(): Promise<void> {
   pauseLocal();
   let connected = false;
   try {
-    connected = await Native.connect(probe.device.id);
+    connected = await Native.connect(probe.device.id, probe.session.trackUrl);
   } catch (error) {
     reportError(error, { area: "player", endpoint: "upnp.connect" });
   }
@@ -852,9 +1044,35 @@ export async function reattach(): Promise<void> {
     );
     return;
   }
+  // If this phone was serving the track, the renderer is about to ask the
+  // restarted app for its next range.
+  await resumeCastRelay(
+    useQueue.getState().getCurrent(),
+    probe.device.address,
+    "upnp",
+    probe.device.id,
+    probe.session.trackUrl,
+  );
+  adoptRemotePlayInProgress(probe.state.positionMs / 1000);
   seedFromProbe(probe.state);
   attach(probe.device, probe.session);
+  adoptLoad(probe.session, probe.state);
   await adoptRendererVolume();
+}
+
+function adoptLoad(session: UpnpPersistedSession, state: UpnpState) {
+  const current = useQueue.getState().getCurrent();
+  if (!current || current.id !== session.trackId) return;
+  startedSinceLoad = true;
+  currentLoad = {
+    generation: currentGeneration,
+    track: current,
+    autoplay: state.playbackState === "PLAYING",
+    startSeconds: state.positionMs / 1000,
+    automatic: false,
+    relayed: isRelayUrl(session.trackUrl),
+    fallbackKey: null,
+  };
 }
 
 function seedFromProbe(state: UpnpState) {
@@ -880,7 +1098,9 @@ export async function takeOverLocally(): Promise<void> {
   if (!probe) return;
   forgetSession(probe.session);
   try {
-    if (await Native?.connect(probe.device.id)) await Native?.disconnect();
+    if (await Native?.connect(probe.device.id, probe.session.trackUrl)) {
+      await Native?.disconnect();
+    }
   } catch (error) {
     reportError(error, { area: "player", endpoint: "upnp.disconnect" });
   }

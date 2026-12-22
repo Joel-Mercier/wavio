@@ -104,15 +104,17 @@ class RendererSession(
     val ok: Boolean,
     val reason: String?,
     val generation: Double,
-    val trackUri: String
+    val trackUri: String,
+    val faultCode: Int? = null
   )
 
   data class TransportResult(val ok: Boolean, val stoppedInstead: Boolean = false)
 
-  fun connect(): Int {
+  /** [heldUri]: the track of ours the renderer still holds, when picking a session back up. */
+  fun connect(heldUri: String? = null): Int {
     activeGeneration = 0.0
     latestRequested = 0.0
-    lastUri = null
+    lastUri = heldUri
     lastTransportState = null
     regrouped = false
     return ++epoch
@@ -155,7 +157,11 @@ class RendererSession(
         // Whatever we cached about this device is worth nothing if it will not answer,
         // so the next attempt resolves it again from the description.
         avTransport = null
-        return LoadResult(false, if (attempt.fault == null) "unreachable" else "refused", generation, "")
+        return if (attempt.fault == null) {
+          LoadResult(false, "unreachable", generation, "")
+        } else {
+          LoadResult(false, "refused", generation, "", attempt.errorCode)
+        }
       }
 
       val previousUri = lastUri
@@ -255,8 +261,9 @@ class RendererSession(
         Log.w(Soap.TAG, "renderer kept the previous track after accepting the new one; retrying bare")
         retriedBare = true
         stopBeforeHandover(avTransport ?: return LoadResult(false, "ignored", generation, state.trackUri))
-        if (!setUri(avTransport!!, track, withMetadata = false).ok) {
-          return LoadResult(false, "refused", generation, state.trackUri)
+        val bare = setUri(avTransport!!, track, withMetadata = false)
+        if (!bare.ok) {
+          return LoadResult(false, "refused", generation, state.trackUri, bare.errorCode)
         }
         playLocked()
         deadline = System.currentTimeMillis() + VERIFY_WINDOW_MS
@@ -434,6 +441,16 @@ class RendererSession(
       "<InstanceID>0</InstanceID><Channel>Master</Channel>"
     )
     return Soap.argument(result.body, "CurrentVolume")?.toIntOrNull()
+  }
+
+  /**
+   * Whether a report is about the track we handed over, rather than something
+   * another controller put on the renderer. One that names no track is given
+   * the benefit of the doubt once we have handed one over, as the app does.
+   */
+  fun isOurs(state: State): Boolean {
+    if (state.trackUri.isEmpty()) return lastUri != null
+    return StreamUri.same(state.trackUri, lastUri)
   }
 
   /**

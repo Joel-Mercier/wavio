@@ -22,19 +22,19 @@ import {
   type CarErrorPayload,
   type NowPlayingPayload,
   type PlayerButtonsPayload,
+  type QueuePayload,
 } from "./bridge";
 import { isCarConnected, subscribeCarConnection } from "./connection";
 import { encodeMediaId } from "./mediaId";
 import { t } from "./nodes";
 
-const QUEUE_WINDOW = 50;
-const QUEUE_EDGE = 10;
+// Android Auto opens its queue at the first row and gives no way to scroll it,
+// so only the track before the current one is kept above it (issue #325).
+const QUEUE_HISTORY = 1;
+const QUEUE_AHEAD = 50;
 const SEEK_TOLERANCE_MS = 1500;
 
-export function trackToNowPlaying(
-  track: QueueTrack | null | undefined,
-): NowPlayingPayload | null {
-  if (!track) return null;
+export function trackToNowPlaying(track: QueueTrack): NowPlayingPayload {
   const artistId = isLibraryTrack(track) ? track.artists?.[0]?.id : undefined;
   return {
     id: track.id,
@@ -51,11 +51,8 @@ export function trackToNowPlaying(
   };
 }
 
-type Window = { start: number; length: number; ids: string };
-
-let lastTrackId: string | null | undefined;
-let lastWindow: Window | null = null;
-let lastIndex: number | null = null;
+let lastNowPlaying: string | undefined;
+let lastQueue: string | undefined;
 let lastState: {
   positionMs: number;
   at: number;
@@ -67,58 +64,30 @@ let lastError: string | null = null;
 
 export function pushNowPlaying(force = false) {
   const current = useQueue.getState().getCurrent();
-  const id = current?.id ?? null;
-  if (!force && id === lastTrackId) return;
-  lastTrackId = id;
-  CarAutoBridge.setNowPlaying(trackToNowPlaying(current));
+  const payload = current ? trackToNowPlaying(current) : null;
+  const key = JSON.stringify(payload);
+  if (!force && key === lastNowPlaying) return;
+  lastNowPlaying = key;
+  CarAutoBridge.setNowPlaying(payload);
 }
 
 export function pushQueue(force = false) {
   const { queue, currentIndex } = useQueue.getState();
   const index = currentIndex ?? 0;
-  const window = lastWindow;
-  if (!force && window) {
-    const end = window.start + window.length;
-    const unchanged =
-      queue
-        .slice(window.start, end)
-        .map((track) => track.id)
-        .join("|") === window.ids;
-    const roomBefore = window.start === 0 || index - window.start >= QUEUE_EDGE;
-    const roomAfter = end >= queue.length || end - index > QUEUE_EDGE;
-    if (
-      unchanged &&
-      index >= window.start &&
-      index < end &&
-      roomBefore &&
-      roomAfter
-    ) {
-      if (index !== lastIndex) {
-        lastIndex = index;
-        CarAutoBridge.setQueueIndex(index - window.start);
-      }
-      return;
-    }
-  }
-  const start = Math.max(0, index - QUEUE_WINDOW);
-  const slice = queue.slice(start, index + QUEUE_WINDOW + 1);
-  lastWindow = {
-    start,
-    length: slice.length,
-    ids: slice.map((track) => track.id).join("|"),
-  };
-  lastIndex = index;
-  CarAutoBridge.setQueue({
-    tracks: slice
-      .map(trackToNowPlaying)
-      .filter((track): track is NowPlayingPayload => track != null),
+  const start = Math.max(0, index - QUEUE_HISTORY);
+  const payload: QueuePayload = {
+    tracks: queue.slice(start, index + QUEUE_AHEAD + 1).map(trackToNowPlaying),
     currentIndex: index - start,
     offset: start,
-  });
-}
-
-export function queueOffset(): number {
-  return lastWindow?.start ?? 0;
+    title:
+      currentIndex != null && queue.length > 1
+        ? t("queueTitle", { position: index + 1, total: queue.length })
+        : undefined,
+  };
+  const key = JSON.stringify(payload);
+  if (!force && key === lastQueue) return;
+  lastQueue = key;
+  CarAutoBridge.setQueue(payload);
 }
 
 export function pushPlaybackState(force = false) {
@@ -249,4 +218,9 @@ export function startPlaybackMirror() {
     if (state.isAuthenticated !== prev.isAuthenticated) pushError();
   });
   subscribeEffectiveOnline(() => pushError());
+  useOffline.subscribe((state, prev) => {
+    if (state.downloadedTracks === prev.downloadedTracks) return;
+    pushNowPlaying();
+    pushQueue();
+  });
 }

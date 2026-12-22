@@ -1,7 +1,18 @@
-import { LegendList, type ViewToken } from "@legendapp/list/react-native";
+import type { ViewToken } from "@legendapp/list/react-native";
+import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { LayoutChangeEvent } from "react-native";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import CustomizeHomeCard from "@/components/home/CustomizeHomeCard";
 import {
   createEnabledSectionsStore,
@@ -13,6 +24,12 @@ import ArtistAlbumsSection from "@/components/home/sections/ArtistAlbumsSection"
 import ArtistCarouselSection from "@/components/home/sections/ArtistCarouselSection";
 import BecauseYouListenedSection from "@/components/home/sections/BecauseYouListenedSection";
 import CreatedForYouSection from "@/components/home/sections/CreatedForYouSection";
+import {
+  HomeSectionIdContext,
+  homeScrollActivity,
+  setHomeScreenFocused,
+  setViewableHomeSections,
+} from "@/components/home/sections/carouselWarmup";
 import InternetRadioSection from "@/components/home/sections/InternetRadioSection";
 import LeastPlayedAlbumsSection from "@/components/home/sections/LeastPlayedAlbumsSection";
 import NowPlayingSection from "@/components/home/sections/NowPlayingSection";
@@ -24,13 +41,17 @@ import {
   RandomSongsSection,
   SongsByGenreSection,
 } from "@/components/home/sections/SongCarouselSection";
-import StarredSection from "@/components/home/sections/StarredSection";
-import TabHeaderGradient from "@/components/TabHeaderGradient";
+import StarredAlbumsSection from "@/components/home/sections/StarredAlbumsSection";
+import StarredSongsSection from "@/components/home/sections/StarredSongsSection";
+import TabHeaderGradient, {
+  TabHeaderGradientBackdrop,
+} from "@/components/TabHeaderGradient";
 import { Box } from "@/components/ui/box";
 import { useGenres } from "@/hooks/backend/useBrowsing";
 import { useAlbumList2 } from "@/hooks/backend/useLists";
 import { useHomeSectionAvailability } from "@/hooks/useHomeSectionAvailability";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useAnyFeatureEnabled } from "@/services/features";
 import { getIsEffectivelyOnline } from "@/services/network";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
 import useApp from "@/stores/app";
@@ -46,8 +67,11 @@ const SECTION_LOOKAHEAD = 2;
 // Index up to which sections are enabled on first mount: roughly what's above
 // the fold, plus SECTION_LOOKAHEAD, so the first scroll has data waiting.
 const INITIAL_ENABLED_INDEX = 4;
-// After first paint, the tail of the feed is unlocked in small batches on an
-// idle timer so scrolling never has to trigger loads — see the backfill effect.
+// After first paint, sections up to BACKFILL_AHEAD slots below the furthest one
+// seen are unlocked in small batches on an idle timer, so scrolling rarely has
+// to trigger loads. It stops there rather than unlocking the whole feed: every
+// section stays mounted, so an enabled one fetches even if never scrolled to.
+const BACKFILL_AHEAD = 4;
 const BACKFILL_BATCH = 2;
 const BACKFILL_INTERVAL_MS = 350;
 const BACKFILL_START_DELAY_MS = 800;
@@ -72,10 +96,23 @@ const HOME_REFRESH_KEYS = [
   ["listenbrainz", "createdFor"],
 ] as const;
 
+const HEADER_OVERLAY_STYLE = {
+  position: "absolute",
+  top: 0,
+  left: 0,
+  right: 0,
+  zIndex: 10,
+} as const;
+
 const musicCustomizeCard = <CustomizeHomeCard target="music" />;
 
 const keyExtractor = (item: HomeSectionDescriptor) => item.id;
+const focusHomeScreen = () => {
+  setHomeScreenFocused(true);
+  return () => setHomeScreenFocused(false);
+};
 const getItemType = (item: HomeSectionDescriptor) => item.kind;
+const noop = () => {};
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -85,6 +122,8 @@ export default function HomeScreen() {
   const hiddenHomeSections = useApp((store) => store.hiddenHomeSections);
   const homeSectionOrder = useApp((store) => store.homeSectionOrder);
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+  const headerCollapses = !useAnyFeatureEnabled();
   const [sessionSeed, setSessionSeed] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
 
@@ -167,22 +206,33 @@ export default function HomeScreen() {
     createEnabledSectionsStore(INITIAL_ENABLED_INDEX),
   );
 
+  const seenThroughRef = useRef(0);
+  const resumeBackfillRef = useRef(noop);
   const sectionCount = sections.length;
   useEffect(() => {
-    if (enabledSections.getEnabledThrough() >= sectionCount - 1) return;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const target = () =>
+      Math.min(seenThroughRef.current + BACKFILL_AHEAD, sectionCount - 1);
     const schedule = (delay: number) => {
+      if (timer !== undefined) return;
+      if (enabledSections.getEnabledThrough() >= target()) return;
       timer = setTimeout(() => {
-        const next = Math.min(
-          enabledSections.getEnabledThrough() + BACKFILL_BATCH,
-          sectionCount - 1,
+        timer = undefined;
+        enabledSections.advanceTo(
+          Math.min(
+            enabledSections.getEnabledThrough() + BACKFILL_BATCH,
+            target(),
+          ),
         );
-        enabledSections.advanceTo(next);
-        if (next < sectionCount - 1) schedule(BACKFILL_INTERVAL_MS);
+        schedule(BACKFILL_INTERVAL_MS);
       }, delay);
     };
+    resumeBackfillRef.current = () => schedule(BACKFILL_INTERVAL_MS);
     schedule(BACKFILL_START_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      resumeBackfillRef.current = noop;
+    };
   }, [sectionCount, enabledSections]);
 
   const handleViewableItemsChanged = useCallback(
@@ -197,15 +247,22 @@ export default function HomeScreen() {
           maxIndex = v.index;
         }
       }
+      setViewableHomeSections(viewableItems.map((v) => v.key));
       if (maxIndex >= 0) {
         enabledSections.advanceTo(maxIndex + SECTION_LOOKAHEAD);
+      }
+      if (maxIndex > seenThroughRef.current) {
+        seenThroughRef.current = maxIndex;
+        resumeBackfillRef.current();
       }
     },
     [enabledSections],
   );
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: HomeSectionDescriptor; index: number }) => {
+  useFocusEffect(focusHomeScreen);
+
+  const renderSection = useCallback(
+    (item: HomeSectionDescriptor, index: number) => {
       switch (item.kind) {
         case "recentPlays":
           return <RecentPlaysSection />;
@@ -294,7 +351,9 @@ export default function HomeScreen() {
             />
           );
         case "starred":
-          return <StarredSection sectionIndex={index} />;
+          return <StarredAlbumsSection sectionIndex={index} />;
+        case "starredSongs":
+          return <StarredSongsSection sectionIndex={index} />;
         case "podcasts":
           return <PodcastCarouselSection sectionIndex={index} />;
         case "internetRadio":
@@ -304,17 +363,77 @@ export default function HomeScreen() {
     [t, sessionSeed],
   );
 
+  const renderItem = useCallback(
+    ({ item, index }: { item: HomeSectionDescriptor; index: number }) => (
+      <HomeSectionIdContext value={item.id}>
+        {renderSection(item, index)}
+      </HomeSectionIdContext>
+    ),
+    [renderSection],
+  );
+
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const collapseMax = useSharedValue(0);
+  const collapsed = useSharedValue(0);
+  const lastOffset = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    const y = event.contentOffset.y;
+    const diff = y - lastOffset.value;
+    lastOffset.value = y;
+    collapsed.value = Math.min(
+      Math.max(collapsed.value + diff, 0),
+      collapseMax.value,
+    );
+  });
+  const headerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: -collapsed.value }],
+  }));
+  const headerContentStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      collapsed.value,
+      [0, Math.max(collapseMax.value, 1)],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const handleHeaderLayout = (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout;
+    setHeaderHeight(height);
+    collapseMax.value = Math.max(height - insets.top, 0);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: headerCollapses is the trigger: the header must start expanded whenever it starts collapsing again
+  useEffect(() => {
+    collapsed.value = 0;
+  }, [headerCollapses, collapsed]);
+
+  const listTopPadding = headerCollapses ? headerHeight : 0;
+
   const contentContainerStyle = useMemo(
-    () => ({ paddingBottom: screenBottomPadding }),
-    [screenBottomPadding],
+    () => ({ paddingTop: listTopPadding, paddingBottom: screenBottomPadding }),
+    [listTopPadding, screenBottomPadding],
   );
 
   return (
     <Box className="flex-1">
       <TabHeaderGradient />
-      <HomeTabsNav active="music" />
+      {headerCollapses ? (
+        <Animated.View
+          onLayout={handleHeaderLayout}
+          style={[HEADER_OVERLAY_STYLE, headerStyle]}
+        >
+          <TabHeaderGradientBackdrop offsetY={collapsed} />
+          <Animated.View style={headerContentStyle}>
+            <HomeTabsNav active="music" />
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <HomeTabsNav active="music" />
+      )}
       <EnabledSectionsProvider store={enabledSections}>
-        <LegendList
+        <AnimatedLegendList
+          onScroll={scrollHandler}
+          progressViewOffset={listTopPadding}
           recycleItems
           data={sections}
           keyExtractor={keyExtractor}
@@ -322,7 +441,15 @@ export default function HomeScreen() {
           renderItem={renderItem}
           onViewableItemsChanged={handleViewableItemsChanged}
           viewabilityConfig={VIEWABILITY_CONFIG}
+          {...homeScrollActivity}
           drawDistance={500}
+          // LegendList starts with about list height / estimatedItemSize containers. The default 100 gives
+          // fewer than the feed has sections, so scrolling hands containers to other rows and rebuilds
+          // whole carousels; a small estimate gives each section its own container.
+          estimatedItemSize={30}
+          // Every section keeps its container (above), so without clipping all
+          // of them stay attached and every scroll frame redraws the whole feed.
+          removeClippedSubviews
           ListFooterComponent={musicCustomizeCard}
           onRefresh={handleRefresh}
           refreshing={refreshing}

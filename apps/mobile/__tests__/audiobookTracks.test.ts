@@ -83,7 +83,10 @@ describe("audiobookToTracks", () => {
   it("queues one entry per file, carrying its place in the book", () => {
     const snapshot = snapshotFromItem(item);
     if (!snapshot) throw new Error("no snapshot");
-    const tracks = audiobookToTracks(snapshot, "http://abs");
+    const tracks = audiobookToTracks(
+      snapshot,
+      "http://abs/api/items/item-1/cover?width=400&format=jpeg",
+    );
     expect(tracks).toHaveLength(2);
     expect(tracks[1]).toMatchObject({
       id: "abs:item-1:b",
@@ -106,7 +109,10 @@ describe("audiobookToTracks", () => {
     } as AbsLibraryItem);
     if (!snapshot) throw new Error("no snapshot");
     expect(
-      audiobookToTracks(snapshot, "http://abs")[0].artwork,
+      audiobookToTracks(
+        snapshot,
+        "http://abs/api/items/item-1/cover?width=400&format=jpeg",
+      )[0].artwork,
     ).toBeUndefined();
   });
 });

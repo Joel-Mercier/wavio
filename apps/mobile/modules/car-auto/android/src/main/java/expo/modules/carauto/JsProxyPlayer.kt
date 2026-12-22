@@ -56,6 +56,8 @@ class JsProxyPlayer(
 
   @Volatile private var nowPlaying: NowPlaying? = null
   @Volatile private var queue: List<NowPlaying> = emptyList()
+  @Volatile private var queueOffset: Int = 0
+  @Volatile private var queueTitle: String? = null
   @Volatile private var currentIndex: Int = 0
   @Volatile private var playback = PlaybackState(false, false, 0L, 1f, false, Player.REPEAT_MODE_OFF)
   @Volatile private var positionAt: Long = System.currentTimeMillis()
@@ -98,22 +100,19 @@ class JsProxyPlayer(
       durationMs = 0L,
     )
     queue = emptyList()
+    queueOffset = 0
+    queueTitle = null
     playback = playback.copy(playing = true, buffering = true, positionMs = 0L)
     positionAt = System.currentTimeMillis()
     invalidateState()
   }
 
-  fun applyQueue(items: List<NowPlaying>, index: Int) = runOnMain {
+  fun applyQueue(items: List<NowPlaying>, index: Int, offset: Int, title: String?) = runOnMain {
     queue = items
+    queueOffset = offset
+    queueTitle = title
     currentIndex = index.coerceIn(0, (items.size - 1).coerceAtLeast(0))
     items.getOrNull(currentIndex)?.let { nowPlaying = it }
-    invalidateState()
-  }
-
-  fun applyQueueIndex(index: Int) = runOnMain {
-    if (queue.isEmpty()) return@runOnMain
-    currentIndex = index.coerceIn(0, queue.size - 1)
-    queue.getOrNull(currentIndex)?.let { nowPlaying = it }
     invalidateState()
   }
 
@@ -187,6 +186,7 @@ class JsProxyPlayer(
       .setPlaybackState(playbackState)
       .setPlayerError(failure)
       .setPlaylist(items)
+      .setPlaylistMetadata(MediaMetadata.Builder().setTitle(queueTitle).build())
       .setCurrentMediaItemIndex(if (items.isEmpty()) 0 else activeIndex)
       .setContentPositionMs(
         if (state.playing && !state.buffering && failure == null) {
@@ -279,7 +279,12 @@ class JsProxyPlayer(
       return Futures.immediateVoidFuture()
     }
     if (seekCommand == Player.COMMAND_SEEK_TO_MEDIA_ITEM) {
-      CarAutoModule.deliverTransport("seekToIndex", mediaItemIndex.toDouble())
+      val tapped = queue.getOrNull(mediaItemIndex) ?: return Futures.immediateVoidFuture()
+      CarAutoModule.deliverTransport(
+        "seekToIndex",
+        (queueOffset + mediaItemIndex).toDouble(),
+        mediaId = tapped.id,
+      )
     } else {
       playback = playback.copy(positionMs = positionMs)
       positionAt = System.currentTimeMillis()

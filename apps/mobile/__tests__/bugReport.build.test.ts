@@ -173,8 +173,10 @@ jest.mock("@/stores/lastFm", () => ({
     scrobblingEnabled: true,
     submitNowPlaying: true,
     syncLoves: false,
+    submitOnWifiOnly: true,
     serverIsScrobbling: "no",
     queue: [],
+    loveQueue: [{ id: "l1" }],
   }),
 }));
 jest.mock("@/stores/listenBrainz", () => ({
@@ -186,6 +188,7 @@ jest.mock("@/stores/listenBrainz", () => ({
     baseUrl: "https://api.listenbrainz.org",
     scrobblingEnabled: false,
     submitNowPlaying: false,
+    submitOnWifiOnly: false,
     serverIsScrobbling: "unknown",
     queue: [],
   }),
@@ -193,6 +196,12 @@ jest.mock("@/stores/listenBrainz", () => ({
 jest.mock("@/stores/audioMuse", () => ({
   __esModule: true,
   default: store({ isConnected: false, serverVersion: null, serverUrl: "" }),
+}));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    subscribe: () => () => {},
+    getState: () => ({ libraries: [] }),
+  },
 }));
 jest.mock("@/stores/audiobookshelf", () => ({
   __esModule: true,
@@ -230,6 +239,29 @@ jest.mock("@/stores/podcasts", () => ({
   usePodcastsBase: store({
     taddyPodcastsApiKey: "taddy-key",
     taddyPodcastsLanguage: "ENGLISH",
+  }),
+}));
+
+jest.mock("@/stores/hiddenTracks", () => ({
+  useHiddenTracksBase: store({
+    tracks: { t1: {}, t2: {} },
+    artists: { a1: {} },
+    allowed: {},
+    unrecommendedTracks: { t3: {} },
+    unrecommendedArtists: {},
+    unrecommendedAlbums: { al1: {}, al2: {} },
+    unrecommendedGenres: { christmas: {} },
+  }),
+}));
+jest.mock("@/stores/carAuto", () => ({
+  carAutoSettings: () => ({
+    tabs: ["home", "library"],
+    homeRows: ["recent"],
+    libraryEntries: ["albums", "playlists"],
+    displayStyles: { albums: "grid", playlists: "list" },
+    collectionTap: "open",
+    playerButtons: { favorite: true, shuffle: false },
+    itemActions: { radio: true, download: false },
   }),
 }));
 
@@ -280,5 +312,16 @@ describe("buildBugReport", () => {
     expect(report).toContain("streamingFormat: raw");
     expect(report).toContain("downloadLocationUri: set");
     expect(report).toContain("failed downloads: 1");
+    expect(report).toContain("last.fm send only on wifi: true");
+    expect(report).toContain("last.fm queued loves: 1");
+    expect(report).toContain("listenbrainz send only on wifi: false");
+    expect(report).toContain("hidden songs: 2");
+    expect(report).toContain("blocked artists: 1");
+    expect(report).toContain("not recommended songs: 1");
+    expect(report).toContain("not recommended albums: 2");
+    expect(report).toContain("not recommended genres: 1");
+    expect(report).toContain("collection tap: open");
+    expect(report).toContain("player buttons: favorite");
+    expect(report).toContain("item actions: radio");
   });
 });

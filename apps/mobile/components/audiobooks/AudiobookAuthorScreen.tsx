@@ -14,24 +14,20 @@ import { ScrollView } from "@/components/ui/scroll-view";
 import { Spinner } from "@/components/ui/spinner";
 import { VStack } from "@/components/ui/vstack";
 import {
-  useAbsAuthor,
-  useAbsProgressMap,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookAuthor,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
 
 export default function AudiobookAuthorScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
   const params = useLocalSearchParams<{ id: string; name?: string }>();
-  const { data: author, error, isLoading } = useAbsAuthor(params.id);
-  const progress = useAbsProgressMap();
+  const { data: author, error, isLoading } = useAudiobookAuthor(params.id);
+  const progressOf = useBookProgress();
   const name = author?.name ?? params.name ?? "";
-  const books = author?.libraryItems ?? [];
-  const series = (author?.series ?? []).map((s) => ({
-    ...s,
-    books: s.items ?? s.books ?? [],
-  }));
+  const books = author?.books ?? [];
+  const series = author?.series ?? [];
 
   return (
     <Box className="h-full">
@@ -56,7 +52,7 @@ export default function AudiobookAuthorScreen() {
           <VStack className="items-center px-6 gap-y-4">
             <AuthorAvatar
               authorId={params.id}
-              hasImage={!!author?.imagePath}
+              hasImage={!!author?.hasImage}
               size="lg"
             />
             {!!author?.description && (
@@ -73,7 +69,7 @@ export default function AudiobookAuthorScreen() {
             <AudiobookShelfRow
               title={t("app.audiobooks.browse.series")}
               shelf={{ type: "series", entities: series }}
-              progress={progress}
+              progressOf={progressOf}
             />
           )}
           <Box className="px-6 mt-4 mb-2">
@@ -81,13 +77,13 @@ export default function AudiobookAuthorScreen() {
               {t("app.audiobooks.browse.books")}
             </Heading>
           </Box>
-          {books.map((item) => (
+          {books.map((book) => (
             <AudiobookCard
-              key={item.id}
-              itemId={item.id}
-              title={absTitle(item)}
-              subtitle={absAuthorName(item)}
-              progress={progress.get(item.id)}
+              key={book.id}
+              itemId={book.id}
+              title={book.title}
+              subtitle={book.author}
+              progress={progressOf(book)}
               layout="vertical"
             />
           ))}

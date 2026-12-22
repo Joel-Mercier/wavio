@@ -1,5 +1,8 @@
 import AudiobookFavoritesScreen from "@/components/audiobooks/AudiobookFavoritesScreen";
+import { withFeatureGate } from "@/components/FeatureGate";
 
-export default function AudiobookFavoritesRoute() {
+function AudiobookFavoritesRoute() {
   return <AudiobookFavoritesScreen />;
 }
+
+export default withFeatureGate("audiobooks", AudiobookFavoritesRoute);

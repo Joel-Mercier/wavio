@@ -12,8 +12,32 @@ let mockCapabilities = { extendedMetadata: true, songLists: true };
 let mockAudioMuseAvailable = false;
 let mockLastFmConnected = false;
 
+const mockSongsInSelectedLibraries = jest.fn();
+jest.mock("@/services/selectedLibraries", () => ({
+  songsInSelectedLibraries: (...args: unknown[]) =>
+    mockSongsInSelectedLibraries(...args),
+}));
+let mockUnrecommendedArtists: Record<string, unknown> = {};
+let mockUnrecommendedTrackIds = new Set<string>();
 jest.mock("@/stores/hiddenTracks", () => ({
+  __esModule: true,
+  default: {
+    getState: () => ({ unrecommendedArtists: mockUnrecommendedArtists }),
+  },
   withoutHidden: <T>(tracks: T[]) => tracks,
+  withoutUnrecommended: <T extends { id: string; artists?: { id: string }[] }>(
+    tracks: T[],
+    { exceptArtistId }: { exceptArtistId?: string } = {},
+  ) =>
+    tracks.filter((track) => {
+      if (mockUnrecommendedTrackIds.has(track.id)) return false;
+      const artistId = track.artists?.[0]?.id;
+      return (
+        !artistId ||
+        artistId === exceptArtistId ||
+        !(artistId in mockUnrecommendedArtists)
+      );
+    }),
 }));
 jest.mock("@/config/queryClient", () => ({
   queryClient: {
@@ -100,6 +124,8 @@ const songsBy = (artistId: string, count: number, genre = "Rock"): Child[] =>
 
 beforeEach(() => {
   nextId = 0;
+  mockUnrecommendedArtists = {};
+  mockUnrecommendedTrackIds = new Set();
   mockCapabilities = { extendedMetadata: true, songLists: true };
   mockAudioMuseAvailable = false;
   mockLastFmConnected = false;
@@ -114,6 +140,9 @@ beforeEach(() => {
       ids.map((id) => ({ id, name: id })),
     );
   mockGetRandomSongs.mockReset().mockResolvedValue({ songs: {} });
+  mockSongsInSelectedLibraries
+    .mockReset()
+    .mockImplementation(async (songs: Child[]) => songs);
   mockFetchTopSongs
     .mockReset()
     .mockImplementation(async ({ id }: { id: string }) => songsBy(id, 10));
@@ -296,6 +325,85 @@ describe("generateArtistMix", () => {
     expect(seedCount).toBeGreaterThan(0);
     expect(mix.featuredArtists[0]).toBe("Artist 0");
     expect(mix.featuredArtists).not.toContain("ar-seed");
+  });
+
+  it("drops other libraries' tracks before counting the similar artists' room", async () => {
+    mockGetArtistInfo2.mockResolvedValue({
+      artistInfo2: {
+        similarArtist: Array.from({ length: 12 }, (_, i) => ({
+          id: `ar-${i}`,
+          name: `Artist ${i}`,
+        })),
+      },
+    });
+    mockSongsInSelectedLibraries.mockImplementation(async (songs: Child[]) =>
+      songs.filter((t) =>
+        ["ar-seed", "ar-0"].includes(t.artists?.[0]?.id ?? ""),
+      ),
+    );
+    mockGetRandomSongs.mockImplementation(async () => ({
+      songs: { song: songsBy("ar-genre", 30, "Rock") },
+    }));
+
+    const mix = await generateArtistMix(seed, {
+      musicFolderIds: ["lib-music"],
+      rand: mulberry32(1),
+    });
+
+    expect(mockSongsInSelectedLibraries).toHaveBeenCalledTimes(1);
+    expect(mockSongsInSelectedLibraries).toHaveBeenCalledWith(
+      expect.any(Array),
+      ["lib-music"],
+      { signal: undefined },
+    );
+    const artists = new Set(mix.tracks.map((t) => t.artists?.[0]?.id));
+    expect([...artists].sort()).toEqual(["ar-0", "ar-genre", "ar-seed"]);
+    expect(mockGetRandomSongs).toHaveBeenCalledWith(
+      expect.objectContaining({ musicFolderIds: ["lib-music"] }),
+    );
+  });
+
+  it("fails rather than serving a genre-only mix when the library check fails", async () => {
+    mockSongsInSelectedLibraries.mockRejectedValue(new Error("500"));
+    mockGetRandomSongs.mockImplementation(async () => ({
+      songs: { song: songsBy("ar-genre", 30, "Rock") },
+    }));
+
+    await expect(
+      generateArtistMix(seed, {
+        musicFolderIds: ["lib-music"],
+        rand: mulberry32(1),
+      }),
+    ).rejects.toThrow("500");
+    expect(mockGetRandomSongs).not.toHaveBeenCalled();
+  });
+
+  it("keeps the asked-for artist but drops not-recommended artists and songs", async () => {
+    mockGetArtistInfo2.mockResolvedValue({
+      artistInfo2: {
+        similarArtist: [
+          { id: "ar-skip", name: "ar-skip" },
+          { id: "ar-keep", name: "ar-keep" },
+        ],
+      },
+    });
+    mockUnrecommendedArtists = { "ar-seed": {}, "ar-skip": {} };
+    const keepSongs = songsBy("ar-keep", 10);
+    mockFetchTopSongs.mockImplementation(async ({ id }: { id: string }) =>
+      id === "ar-keep" ? keepSongs : songsBy(id, 10),
+    );
+    mockUnrecommendedTrackIds = new Set([keepSongs[0].id]);
+
+    const mix = await generateArtistMix(seed, { rand: mulberry32(1) });
+
+    const artists = new Set(mix.tracks.map((t) => t.artists?.[0]?.id));
+    expect(artists.has("ar-seed")).toBe(true);
+    expect(artists.has("ar-keep")).toBe(true);
+    expect(artists.has("ar-skip")).toBe(false);
+    expect(mix.tracks.some((t) => t.id === keepSongs[0].id)).toBe(false);
+    expect(mockFetchTopSongs).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: "ar-skip" }),
+    );
   });
 
   it("survives one similar artist failing", async () => {

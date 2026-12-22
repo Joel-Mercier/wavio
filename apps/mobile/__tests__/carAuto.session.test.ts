@@ -25,7 +25,8 @@ const mockPlayFromSearch = jest.fn();
 const mockRunItemAction = jest.fn();
 const mockPushAll = jest.fn();
 const mockPushError = jest.fn();
-const mockQueueOffset = jest.fn(() => 0);
+const mockPushQueue = jest.fn();
+const mockI18nListeners = new Map<string, () => void>();
 const mockSetCurrentIndex = jest.fn();
 const mockPlay = jest.fn();
 const mockSavePlaybackPosition = jest.fn();
@@ -37,6 +38,7 @@ let mockAuthenticated = true;
 let mockAuthListener: ((state: object, prev: object) => void) | undefined;
 let mockAbsListener: ((state: object, prev: object) => void) | undefined;
 const mockInvalidateListings = jest.fn();
+let mockFeaturesListener: (() => void) | undefined;
 
 jest.mock("react-native", () => ({
   Platform: { OS: "android" },
@@ -49,7 +51,12 @@ jest.mock("react-native", () => ({
 }));
 jest.mock("@/config/i18n", () => ({
   __esModule: true,
-  default: { language: "en", on: jest.fn(), t: (key: string) => key },
+  default: {
+    language: "en",
+    on: (event: string, listener: () => void) =>
+      mockI18nListeners.set(event, listener),
+    t: (key: string) => key,
+  },
 }));
 
 const listen =
@@ -109,7 +116,7 @@ jest.mock("@/services/carAuto/artwork", () => ({
 jest.mock("@/services/carAuto/nowPlaying", () => ({
   pushAll: () => mockPushAll(),
   pushError: (force?: boolean) => mockPushError(force),
-  queueOffset: () => mockQueueOffset(),
+  pushQueue: () => mockPushQueue(),
   startPlaybackMirror: jest.fn(),
 }));
 jest.mock("@/services/carAuto/browse", () => ({
@@ -169,6 +176,12 @@ jest.mock("@/stores/auth", () => ({
     },
   },
 }));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    subscribe: () => () => {},
+    getState: () => ({ libraries: [] }),
+  },
+}));
 jest.mock("@/stores/audiobookshelf", () => ({
   useAudiobookshelfBase: {
     subscribe: (listener: (state: object, prev: object) => void) => {
@@ -178,6 +191,12 @@ jest.mock("@/stores/audiobookshelf", () => ({
 }));
 jest.mock("@/stores/carAuto", () => ({
   useCarAutoBase: { subscribe: jest.fn() },
+}));
+jest.mock("@/services/features", () => ({
+  subscribeEnabledFeatures: (listener: () => void) => {
+    mockFeaturesListener = listener;
+    return () => {};
+  },
 }));
 jest.mock("@/stores/offline", () => ({
   __esModule: true,
@@ -225,7 +244,7 @@ beforeEach(() => {
   mockRunItemAction.mockReset();
   mockPushAll.mockReset();
   mockPushError.mockReset();
-  mockQueueOffset.mockReset().mockReturnValue(0);
+  mockPushQueue.mockReset();
   mockSetCurrentIndex.mockReset();
   mockPlay.mockReset();
   mockSavePlaybackPosition.mockReset();
@@ -460,15 +479,69 @@ describe("requests from the car", () => {
     expect(mockNative.invalidateChildren).not.toHaveBeenCalled();
   });
 
-  it("maps a queue tap in the windowed queue back to the real index", async () => {
-    mockQueue = Array.from({ length: 80 }, (_, i) => ({ id: `t${i}` }));
-    mockQueueOffset.mockReturnValue(30);
+  it("drops the stored car tree when a feature is turned on or off", async () => {
+    mockCarConnected = true;
+    mockGetChildren.mockResolvedValue([]);
+    await startSession();
+    mockGetChildren.mockClear();
+    mockNative.invalidateChildren.mockClear();
+
+    mockFeaturesListener?.();
+    await flush();
+
+    expect(mockNative.clearChildren).toHaveBeenCalledTimes(1);
+    expect(mockNative.invalidateChildren).not.toHaveBeenCalled();
+    expect(mockGetChildren).toHaveBeenCalledWith("root");
+  });
+
+  it("re-titles the car queue when the language changes", async () => {
     await startSession();
 
-    mockListeners.transport({ action: "seekToIndex", value: 5 } as never);
+    mockI18nListeners.get("languageChanged")?.();
+
+    expect(mockPushQueue).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays the tapped queue row", async () => {
+    mockQueue = Array.from({ length: 80 }, (_, i) => ({ id: `t${i}` }));
+    await startSession();
+
+    mockListeners.transport({
+      action: "seekToIndex",
+      value: 35,
+      id: "t35",
+    } as never);
 
     expect(mockSetCurrentIndex).toHaveBeenCalledWith(35);
     expect(mockPlay).toHaveBeenCalled();
+  });
+
+  it("follows the tapped track when the queue moved under the tap", async () => {
+    mockQueue = Array.from({ length: 80 }, (_, i) => ({ id: `t${i}` }));
+    mockQueue.splice(10, 1);
+    await startSession();
+
+    mockListeners.transport({
+      action: "seekToIndex",
+      value: 35,
+      id: "t35",
+    } as never);
+
+    expect(mockSetCurrentIndex).toHaveBeenCalledWith(34);
+  });
+
+  it("ignores a tap on a track that left the queue", async () => {
+    mockQueue = [{ id: "t0" }, { id: "t1" }];
+    await startSession();
+
+    mockListeners.transport({
+      action: "seekToIndex",
+      value: 1,
+      id: "gone",
+    } as never);
+
+    expect(mockSetCurrentIndex).not.toHaveBeenCalled();
+    expect(mockPlay).not.toHaveBeenCalled();
   });
 });
 

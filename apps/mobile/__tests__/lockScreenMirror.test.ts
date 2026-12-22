@@ -4,7 +4,8 @@ const mockSetRemoteVolume = jest.fn();
 const mockPushLockScreenMetadata = jest.fn();
 jest.mock("@/services/player", () => ({
   getActivePlayer: () => ({
-    setRemotePlayback: (active: boolean) => mockSetRemotePlayback(active),
+    setRemotePlayback: (active: boolean, playsOnServer: boolean) =>
+      mockSetRemotePlayback(active, playsOnServer),
     updateRemotePlayback: (
       playing: boolean,
       positionMs: number,
@@ -42,13 +43,17 @@ jest.mock("@/hooks/player/playbackSnapshot", () => ({
 }));
 
 let mockRemoteActive = false;
+let mockRemoteTarget: { id: string; playsOnServer?: boolean } = {
+  id: "jukebox",
+  playsOnServer: true,
+};
 let mockRemoteVolume: number | undefined = 0.4;
 let mockRemoteListener: (() => void) | null = null;
 jest.mock("@/services/playback/targets", () => ({
   activeRemoteTarget: () =>
     mockRemoteActive
       ? {
-          id: "jukebox",
+          ...mockRemoteTarget,
           readSnapshot: () => mockRemoteSnapshot,
           getVolume:
             mockRemoteVolume == null ? undefined : () => mockRemoteVolume,
@@ -112,6 +117,7 @@ beforeEach(() => {
     duration: 0,
   };
   mockRemoteActive = false;
+  mockRemoteTarget = { id: "jukebox", playsOnServer: true };
   mockRemoteListener = null;
   mockStateListener = null;
   mockQueueListener = null;
@@ -134,7 +140,7 @@ describe("lock screen mirror - handover", () => {
 
     // Metadata before the swap, so a session that isn't up yet gets raised.
     expect(mockPushLockScreenMetadata).toHaveBeenCalledWith({ id: "a" });
-    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, true);
     expect(mockSetRemotePlayback).toHaveBeenCalledTimes(1);
   });
 
@@ -146,10 +152,44 @@ describe("lock screen mirror - handover", () => {
 
     setRemote(false);
 
-    expect(mockSetRemotePlayback).toHaveBeenCalledWith(false);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(false, false);
     // takeOverFromRemote reloads the track locally, which drives the controls
     // through the usual path — pushing metadata here would be redundant.
     expect(mockPushLockScreenMetadata).not.toHaveBeenCalled();
+  });
+
+  test("tells native a renderer the phone feeds does not play on its own", () => {
+    mockRemoteTarget = { id: "upnp" };
+    startLockScreenMirror();
+    setRemote(true);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, false);
+  });
+
+  test("re-claims with the new output's kind when one remote replaces another", () => {
+    startLockScreenMirror();
+    setRemote(true);
+    mockSetRemotePlayback.mockClear();
+    mockPushLockScreenMetadata.mockClear();
+
+    mockRemoteTarget = { id: "cast" };
+    mockRemoteListener?.();
+
+    expect(mockSetRemotePlayback).toHaveBeenCalledTimes(1);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, false);
+    expect(mockPushLockScreenMetadata).not.toHaveBeenCalled();
+  });
+
+  test("re-claims with the new output's kind even with no current track", () => {
+    startLockScreenMirror();
+    setRemote(true);
+    mockSetRemotePlayback.mockClear();
+    mockQueueState.queue = [];
+    mockQueueState.currentIndex = null;
+
+    mockRemoteTarget = { id: "upnp" };
+    mockRemoteListener?.();
+
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, false);
   });
 
   test("does not re-claim on a remote change that kept the same output", () => {
@@ -168,7 +208,7 @@ describe("lock screen mirror - handover", () => {
     // waiting for a remote-change event would leave the controls local forever.
     mockRemoteActive = true;
     startLockScreenMirror();
-    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, true);
   });
 
   test("says the claim again while a cold-started service comes up, then stops", () => {
@@ -182,7 +222,7 @@ describe("lock screen mirror - handover", () => {
     expect(mockSetRemotePlayback).toHaveBeenCalledTimes(1);
     jest.advanceTimersByTime(2500);
     expect(mockSetRemotePlayback).toHaveBeenCalledTimes(2);
-    expect(mockSetRemotePlayback).toHaveBeenLastCalledWith(true);
+    expect(mockSetRemotePlayback).toHaveBeenLastCalledWith(true, true);
     jest.advanceTimersByTime(10000);
     expect(mockSetRemotePlayback).toHaveBeenCalledTimes(2);
   });
@@ -195,7 +235,7 @@ describe("lock screen mirror - handover", () => {
     setRemote(false);
     jest.advanceTimersByTime(10000);
     expect(mockSetRemotePlayback).toHaveBeenCalledTimes(1);
-    expect(mockSetRemotePlayback).toHaveBeenCalledWith(false);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(false, false);
   });
 });
 
@@ -343,7 +383,7 @@ describe("lock screen mirror - track changes", () => {
     mockQueueState.queue = [{ id: "z" }];
     mockQueueState.currentIndex = 0;
     mockQueueListener?.();
-    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true);
+    expect(mockSetRemotePlayback).toHaveBeenCalledWith(true, true);
   });
 
   test("ignores track changes while this device owns playback", () => {

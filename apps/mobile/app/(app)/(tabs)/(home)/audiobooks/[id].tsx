@@ -1,5 +1,8 @@
 import AudiobookDetailScreen from "@/components/audiobooks/AudiobookDetailScreen";
+import { withFeatureGate } from "@/components/FeatureGate";
 
-export default function AudiobookDetailRoute() {
+function AudiobookDetailRoute() {
   return <AudiobookDetailScreen />;
 }
+
+export default withFeatureGate("audiobooks", AudiobookDetailRoute);

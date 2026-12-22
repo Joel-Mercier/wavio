@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
+import { withFeatureGate } from "@/components/FeatureGate";
 import AndroidAutoSection from "@/components/settings/sections/AndroidAutoSection";
 import AppearanceSection from "@/components/settings/sections/AppearanceSection";
 import BackupRestoreSection from "@/components/settings/sections/BackupRestoreSection";
@@ -23,8 +24,8 @@ const SECTIONS: Record<string, React.ComponentType> = {
   downloaders: DownloadersSection,
   integrations: IntegrationsSection,
   appearance: AppearanceSection,
-  podcasts: PodcastsSection,
-  radio: InternetRadioSection,
+  podcasts: withFeatureGate("podcasts", PodcastsSection),
+  radio: withFeatureGate("internetRadio", InternetRadioSection),
   storage: StorageDataSection,
   backup: BackupRestoreSection,
   security: SecuritySection,

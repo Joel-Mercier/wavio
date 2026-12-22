@@ -18,12 +18,22 @@ export type PlaybackNoticeCode =
   | "PLAYBACK_FORMAT_UNSUPPORTED"
   /** A remote output (renderer, Cast receiver) would not take the track. */
   | "REMOTE_TRACK_REFUSED"
+  /** The stream is on a Tailscale address, which the remote output can't reach. */
+  | "REMOTE_TAILNET_UNREACHABLE"
+  /** The output accepted a track this phone serves, but never fetched it. */
+  | "REMOTE_RELAY_UNREACHED"
+  /** The output couldn't reach the server, and plays through this phone instead. */
+  | "REMOTE_RELAY_FALLBACK"
   /** A remote output stopped answering; playback came back to this device. */
   | "REMOTE_LOST"
   /** Every track the user asked to play is hidden or by a blocked artist. */
   | "ALL_TRACKS_HIDDEN"
   /** The one song the user picked is hidden or by a blocked artist. */
-  | "TRACK_HIDDEN";
+  | "TRACK_HIDDEN"
+  /** "Shuffle library" found nothing it could play. */
+  | "SHUFFLE_LIBRARY_FAILED"
+  /** Every song "Shuffle library" drew is one the user chose not to have recommended. */
+  | "SHUFFLE_LIBRARY_ALL_UNRECOMMENDED";
 
 export type PlaybackNoticeParams = Record<string, string>;
 

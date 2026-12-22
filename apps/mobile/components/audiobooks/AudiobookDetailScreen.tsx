@@ -52,31 +52,22 @@ import {
   useToast,
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
-import { useAudiobookChapterPlaying } from "@/hooks/audiobookshelf/useAudiobookNowPlaying";
+import { useAudiobookChapterPlaying } from "@/hooks/audiobooks/useAudiobookNowPlaying";
 import {
-  useAbsBookProgress,
-  useAbsItem,
-  useAbsMoreLikeThis,
-  useAbsProgressMap,
+  useAudiobook,
+  useAudiobookCoverUri,
+  useAudiobookFavorite,
+  useAudiobookMoreLikeThis,
+  useBookProgress,
   useSetAudiobookFinished,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useIsPlaying } from "@/hooks/player";
 import useImageColors from "@/hooks/useImageColors";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import { audiobookCoverUrl } from "@/services/audiobookshelf/keys";
-import { playAudiobook } from "@/services/audiobookshelf/play";
-import type {
-  AbsLibraryItem,
-  AbsSeriesRef,
-} from "@/services/audiobookshelf/types";
+import { playAudiobook } from "@/services/audiobooks/play";
+import type { BookSummary } from "@/services/audiobooks/types";
 import useAudiobookProgressBase from "@/stores/audiobookProgress";
-import useAudiobookshelf from "@/stores/audiobookshelf";
 import type { AudiobookChapterSpan } from "@/utils/audiobookTimeline";
-import {
-  absAuthorName,
-  absNarratorName,
-  absTitle,
-} from "@/utils/audiobookToTrack";
 import { formatDuration, formatLongSeconds } from "@/utils/date";
 import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
@@ -84,11 +75,6 @@ import { TOAST_DURATION } from "@/utils/toastDuration";
 
 const APP_BAR_ROW_HEIGHT = 56;
 const TAB_BAR_HEIGHT = 48;
-
-function asSeriesList(series: AbsSeriesRef[] | AbsSeriesRef | undefined) {
-  if (!series) return [];
-  return Array.isArray(series) ? series : [series];
-}
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -112,18 +98,12 @@ export default function AudiobookDetailScreen() {
   const screenBottomPadding = useScreenBottomPadding();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const { data: item, error, isLoading } = useAbsItem(id);
+  const { data: book, error, isLoading } = useAudiobook(id);
   const snapshot = useAudiobookProgressBase((s) => s.books[id]);
-  const serverUrl = useAudiobookshelf((s) => s.serverUrl);
-  const canDelete = useAudiobookshelf((s) => s.canDelete);
-  const isFavorite = useAudiobookshelf((s) =>
-    s.favorites.some((f) => f.kind === "book" && f.id === id),
-  );
-  const toggleFavorite = useAudiobookshelf((s) => s.toggleFavorite);
-  const progress = useAbsBookProgress(id);
-  const progressMap = useAbsProgressMap();
+  const progressOf = useBookProgress();
+  const progress = id ? progressOf(book ?? { id }) : undefined;
   const setFinished = useSetAudiobookFinished();
-  const moreLikeThis = useAbsMoreLikeThis(item);
+  const moreLikeThis = useAudiobookMoreLikeThis(book);
   const isPlaying = useIsPlaying();
   const playing = useAudiobookChapterPlaying();
   const isCurrent = playing.itemId === id;
@@ -132,24 +112,26 @@ export default function AudiobookDetailScreen() {
   const menuRef = useRef<BottomSheetModal>(null);
   const sheetScrollRef = useRef<BottomSheetScrollViewMethods>(null);
 
-  const title = item ? absTitle(item) : (snapshot?.title ?? "");
-  const author = item ? absAuthorName(item) : (snapshot?.author ?? "");
-  const narrator = item ? absNarratorName(item) : (snapshot?.narrator ?? "");
-  const metadata = item?.media.metadata;
-  const authors = metadata?.authors ?? [];
-  const series = asSeriesList(metadata?.series);
-  const duration = item?.media.duration ?? snapshot?.duration ?? 0;
+  const title = book?.title ?? snapshot?.title ?? "";
+  const author = book?.author ?? snapshot?.author ?? "";
+  const narrator = book?.narrator ?? snapshot?.narrator ?? "";
+  const authors = book?.authors ?? [];
+  const series = book?.series ?? [];
+  const duration = book?.duration ?? snapshot?.duration ?? 0;
   const chapters = useMemo<AudiobookChapterSpan[]>(
-    () => item?.media.chapters ?? snapshot?.chapters ?? [],
-    [item, snapshot],
+    () => book?.chapters ?? snapshot?.chapters ?? [],
+    [book, snapshot],
   );
-  const hasAudio =
-    (item?.media.tracks?.length ?? item?.media.numAudioFiles ?? 0) > 0 ||
-    !!snapshot;
+  const hasAudio = !!book?.hasAudio || !!snapshot;
+  const favorite = useAudiobookFavorite({
+    kind: "book",
+    id,
+    name: title,
+    subtitle: author,
+  });
 
-  const hasCover = item ? !!item.media.coverPath : snapshot?.hasCover !== false;
-  const coverUri =
-    serverUrl && id && hasCover ? audiobookCoverUrl(serverUrl, id) : undefined;
+  const hasCover = book ? book.hasCover : snapshot?.hasCover !== false;
+  const coverUri = useAudiobookCoverUri(hasCover ? id : undefined);
   const colors = useImageColors(coverUri);
   const topColor =
     (colors?.platform === "ios"
@@ -181,10 +163,7 @@ export default function AudiobookDetailScreen() {
     if (!id || starting) return;
     setStarting(true);
     try {
-      const started = await playAudiobook(id, {
-        startAt,
-        item: item ?? undefined,
-      });
+      const started = await playAudiobook(id, { startAt, book });
       if (!started) showError(t("app.shared.notAvailableOfflineMessage"));
     } catch {
       showError(t("app.audiobooks.playErrorMessage"));
@@ -268,19 +247,11 @@ export default function AudiobookDetailScreen() {
           </VStack>
         )}
         <FadeOutScaleDown
-          onPress={() =>
-            id &&
-            toggleFavorite({
-              kind: "book",
-              id,
-              name: title,
-              subtitle: author,
-            })
-          }
+          onPress={() => id && favorite.toggle()}
           className="mt-4 border border-white rounded-full self-start py-1 px-2.5"
         >
           <Text className="text-white">
-            {isFavorite
+            {favorite.isFavorite
               ? t("app.audiobooks.removeFromFavorites")
               : t("app.audiobooks.addToFavorites")}
           </Text>
@@ -339,10 +310,10 @@ export default function AudiobookDetailScreen() {
             .join(", "),
         }
       : null,
-    metadata?.genres?.length
+    book?.genres.length
       ? {
           label: t("app.audiobooks.details.genres"),
-          value: metadata.genres.join(", "),
+          value: book.genres.join(", "),
         }
       : null,
     duration > 0
@@ -351,27 +322,27 @@ export default function AudiobookDetailScreen() {
           value: formatDuration(duration),
         }
       : null,
-    metadata?.publishedYear
+    book?.publishedYear
       ? {
           label: t("app.audiobooks.details.published"),
-          value: metadata.publishedYear,
+          value: String(book.publishedYear),
         }
       : null,
-    metadata?.publisher
+    book?.publisher
       ? {
           label: t("app.audiobooks.details.publisher"),
-          value: metadata.publisher,
+          value: book.publisher,
         }
       : null,
-    metadata?.language
+    book?.language
       ? {
           label: t("app.audiobooks.details.language"),
-          value: metadata.language,
+          value: book.language,
         }
       : null,
   ].filter((row): row is { label: string; value: string } => !!row);
 
-  const description = metadata?.description || metadata?.descriptionPlain;
+  const description = book?.description;
 
   const renderAbout = ({
     scrollHandler,
@@ -481,14 +452,14 @@ export default function AudiobookDetailScreen() {
       ref={ref}
       onScroll={scrollHandler}
       scrollEventThrottle={16}
-      data={moreLikeThis.books}
-      keyExtractor={(book: AbsLibraryItem) => book.id}
-      renderItem={({ item: book }: { item: AbsLibraryItem }) => (
+      data={moreLikeThis.data ?? []}
+      keyExtractor={(suggestion: BookSummary) => suggestion.id}
+      renderItem={({ item: suggestion }: { item: BookSummary }) => (
         <AudiobookCard
-          itemId={book.id}
-          title={absTitle(book)}
-          subtitle={absAuthorName(book)}
-          progress={progressMap.get(book.id)}
+          itemId={suggestion.id}
+          title={suggestion.title}
+          subtitle={suggestion.author}
+          progress={progressOf(suggestion)}
           layout="vertical"
         />
       )}
@@ -656,10 +627,10 @@ export default function AudiobookDetailScreen() {
                   </HStack>
                 </FadeOutScaleDown>
               ))}
-              {canDelete && !!item && (
+              {!!book?.canDelete && (
                 <DangerZone
                   onReveal={() => sheetScrollRef.current?.scrollToEnd()}
-                  itemId={item.id}
+                  itemId={book.id}
                   allowed
                 >
                   <DangerZoneDeleteRow
@@ -675,11 +646,12 @@ export default function AudiobookDetailScreen() {
           </Box>
         </BottomSheetScrollView>
       </CenteredBottomSheetModal>
-      {!!item && (
+      {!!book && (
         <AudiobookDeleteDialog
           isOpen={deleteOpen}
           onClose={() => setDeleteOpen(false)}
-          itemId={item.id}
+          itemId={book.id}
+          deleteRemovesFiles={book.deleteRemovesFiles}
           title={title}
           onDeleted={() => goBackOrHome(router)}
         />

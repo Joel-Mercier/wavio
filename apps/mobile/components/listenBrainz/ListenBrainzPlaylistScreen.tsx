@@ -20,6 +20,7 @@ import {
   useLibraryResolvedTracks,
   useListenBrainzPlaylist,
 } from "@/hooks/listenBrainz/useListenBrainzPlaylists";
+import { useWithoutUnrecommended } from "@/hooks/useHiddenTracks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import type { LibraryMatch } from "@/services/libraryMatch";
@@ -78,10 +79,25 @@ export default function ListenBrainzPlaylistScreen() {
     error,
   } = useListenBrainzPlaylist(mbid);
   const {
-    data: matches,
+    data: resolved,
     isLoading: isResolving,
     isPaused,
   } = useLibraryResolvedTracks(mbid, tracks);
+  const matchedTracks = useMemo(
+    () =>
+      (resolved ?? []).flatMap((match) =>
+        match.state === "matched" ? [match.track] : [],
+      ),
+    [resolved],
+  );
+  const recommendable = useWithoutUnrecommended(matchedTracks);
+  const matches = useMemo(() => {
+    if (recommendable === matchedTracks) return resolved;
+    const kept = new Set(recommendable?.map((track) => track.id));
+    return resolved?.filter(
+      (match) => match.state !== "matched" || kept.has(match.track.id),
+    );
+  }, [resolved, matchedTracks, recommendable]);
 
   // The list index counts the missing rows too, but useTrackListPress
   // indexes into the matched-only array — so each matched row has to carry the

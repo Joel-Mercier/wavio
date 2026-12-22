@@ -2,7 +2,9 @@ import {
   folderAssignmentFor,
   groupPlaylistsIntoFolders,
   type PlaylistFolderOptions,
+  playlistFolderPlacements,
   playlistFolderRow,
+  playlistTitleInFolder,
   splitPlaylistName,
 } from "@/utils/playlistFolders";
 
@@ -287,5 +289,115 @@ describe("folderAssignmentFor", () => {
     expect(
       folderAssignmentFor(playlist("1", "chill"), null, " - "),
     ).toBeUndefined();
+  });
+});
+
+describe("playlistTitleInFolder", () => {
+  const rock = { name: "Rock", color: null, createdAt: 1 };
+
+  it("drops the folder prefix of a detected playlist", () => {
+    expect(playlistTitleInFolder(playlist("1", "Rock - 80s"), options())).toBe(
+      "80s",
+    );
+  });
+
+  it("keeps the full name with detection off", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({ detect: false }),
+      ),
+    ).toBe("Rock - 80s");
+  });
+
+  it("keeps the full name of a playlist pinned to the root", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({ assignments: { "1": null } }),
+      ),
+    ).toBe("Rock - 80s");
+  });
+
+  it("keeps the full name of a playlist moved into another folder", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({
+          folders: { jazz: { name: "Jazz", color: null, createdAt: 1 } },
+          assignments: { "1": "jazz" },
+        }),
+      ),
+    ).toBe("Rock - 80s");
+  });
+
+  it("drops the prefix of a playlist moved into its detected folder", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({ folders: { rock }, assignments: { "1": "rock" } }),
+      ),
+    ).toBe("80s");
+  });
+
+  it("falls back to detection when the assigned folder was deleted", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({ assignments: { "1": "gone" } }),
+      ),
+    ).toBe("80s");
+  });
+
+  it("drops the prefix of a renamed folder's old name", () => {
+    expect(
+      playlistTitleInFolder(
+        playlist("1", "Rock - 80s"),
+        options({
+          folders: {
+            guitar: { ...rock, name: "Guitar", renamedFrom: ["rock"] },
+          },
+        }),
+      ),
+    ).toBe("80s");
+  });
+});
+
+describe("playlistFolderPlacements", () => {
+  it("places detected playlists under their folder's shared name", () => {
+    const placements = playlistFolderPlacements(
+      [
+        playlist("1", "rock - 80s"),
+        playlist("2", "Rock - alt-rock"),
+        playlist("3", "chill vibes"),
+      ],
+      options(),
+    );
+    expect(placements.get("1")).toEqual({ folder: "rock", title: "80s" });
+    expect(placements.get("2")).toEqual({ folder: "rock", title: "alt-rock" });
+    expect(placements.has("3")).toBe(false);
+  });
+
+  it("uses a local folder's name and keeps an assigned playlist's name", () => {
+    const placements = playlistFolderPlacements(
+      [playlist("1", "rock - 80s"), playlist("2", "chill vibes")],
+      options({
+        folders: { rock: { name: "Rock", color: null, createdAt: 1 } },
+        assignments: { "2": "rock" },
+      }),
+    );
+    expect(placements.get("1")).toEqual({ folder: "Rock", title: "80s" });
+    expect(placements.get("2")).toEqual({
+      folder: "Rock",
+      title: "chill vibes",
+    });
+  });
+
+  it("places nothing with detection off and no assignments", () => {
+    const placements = playlistFolderPlacements(
+      [playlist("1", "rock - 80s")],
+      options({ detect: false }),
+    );
+    expect(placements.size).toBe(0);
   });
 });

@@ -2,6 +2,7 @@ import {
   type BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
+import Airplay from "lucide-react-native/icons/airplay";
 import Cast from "lucide-react-native/icons/cast";
 import Check from "lucide-react-native/icons/check";
 import RefreshCw from "lucide-react-native/icons/refresh-cw";
@@ -15,9 +16,10 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 import CastContext from "react-native-google-cast";
 import { Uniwind } from "uniwind";
 import BottomSheetModalComponent from "@/components/CenteredBottomSheetModal";
@@ -31,6 +33,7 @@ import {
 } from "@/components/ui/checkbox";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
+import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import {
   Toast,
@@ -41,12 +44,25 @@ import {
 import { VStack } from "@/components/ui/vstack";
 import { useCanCast } from "@/hooks/player/useCanCast";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import {
+  AirPlayRouteButton,
+  type AudioRoute,
+  currentAudioRoute,
+  isAirPlayAvailable,
+  subscribeAudioRoute,
+} from "@/modules/airplay-route";
 import { isUpnpAvailable, type UpnpDevice } from "@/modules/upnp-cast";
 import {
   castDisconnect,
   castScrubVolume,
   castSetVolume,
 } from "@/services/cast";
+import {
+  isAlwaysRelayed,
+  isCastRelayAvailable,
+  setAlwaysRelayed,
+  subscribeRelayPreferences,
+} from "@/services/castRelay";
 import {
   activate as activateJukebox,
   jukeboxCommitGain,
@@ -57,10 +73,9 @@ import {
   takeOverLocally,
 } from "@/services/jukebox";
 import {
-  getCurrentTime,
-  isPlaying as isLocalPlaying,
-  pause as pauseLocal,
+  handOverPlayback,
   play as playLocal,
+  takeOverFromRemote,
 } from "@/services/player";
 import {
   upnpAddToGroup,
@@ -113,14 +128,17 @@ export function closeOutputSheet() {
 export default function OutputSheet() {
   const { t } = useTranslation();
   const toast = useToast();
-  const [emerald500, gray200] = Uniwind.getCSSVariable([
+  const [emerald500, gray200, gray500, white] = Uniwind.getCSSVariable([
     "--color-emerald-500",
     "--color-gray-200",
+    "--color-gray-500",
+    "--color-white",
   ]) as string[];
   const sheetRef = useRef<BottomSheetModal>(null);
   const capabilities = useCapabilities();
   const casting = useCast((s) => s.active);
   const castDeviceName = useCast((s) => s.deviceName);
+  const castDeviceId = useCast((s) => s.deviceId);
   const castVolume = useCast((s) => s.volume);
   const castAvailable = useCast((s) => s.available);
   const jukeboxActive = useJukebox((s) => s.active);
@@ -141,9 +159,32 @@ export default function OutputSheet() {
   const upnpGroup = useUpnp((s) => s.group);
   const [pendingRooms, setPendingRooms] = useState<string[]>([]);
 
+  const relayReceiver = !isCastRelayAvailable()
+    ? null
+    : casting && castDeviceId
+      ? { owner: "cast" as const, id: castDeviceId }
+      : upnpConnected && upnpDeviceId
+        ? { owner: "upnp" as const, id: upnpDeviceId }
+        : null;
+  const alwaysRelay = useSyncExternalStore(
+    subscribeRelayPreferences,
+    () =>
+      relayReceiver != null &&
+      isAlwaysRelayed(relayReceiver.owner, relayReceiver.id),
+  );
+
   const canCast = useCanCast();
   const showUpnp = canCast && isUpnpAvailable();
   const playingLocally = !jukeboxActive && !upnpConnected && !casting;
+  const airPlay = isAirPlayAvailable();
+  const [audioRoute, setAudioRoute] = useState<AudioRoute | null>(
+    currentAudioRoute,
+  );
+
+  useEffect(() => {
+    if (!airPlay) return;
+    return subscribeAudioRoute(setAudioRoute);
+  }, [airPlay]);
 
   // The connected Sonos speaker's household: the other rooms of its group, ticked,
   // and the rest, which could join. Listed here rather than as outputs of their
@@ -215,30 +256,19 @@ export default function OutputSheet() {
 
   const selectJukebox = async () => {
     if (jukeboxActive) return;
+    const { position, playing, fromRemote } = await handOverPlayback();
     try {
-      await releaseCurrentOutput();
-    } catch (e) {
-      logError(e);
-    }
-    const position = getCurrentTime();
-    const wasPlaying = isLocalPlaying();
-    pauseLocal();
-    try {
-      await activateJukebox({ position, autoplay: wasPlaying });
+      await activateJukebox({ position, autoplay: playing });
     } catch (error) {
       logError(error);
-      if (wasPlaying) playLocal();
+      if (fromRemote) takeOverFromRemote(position, playing);
+      else if (playing) playLocal();
       showError(t("app.player.jukeboxErrorMessage"));
     }
   };
 
   const selectUpnpDevice = async (device: UpnpDevice) => {
     if (upnpDeviceId === device.id) return;
-    try {
-      await releaseCurrentOutput();
-    } catch (e) {
-      logError(e);
-    }
     const connected = await upnpConnect(device);
     if (!connected) {
       showError(
@@ -374,6 +404,33 @@ export default function OutputSheet() {
               selectLocal,
             )}
 
+            {airPlay && playingLocally && (
+              <Box>
+                {outputRow(
+                  "airplay",
+                  <Airplay
+                    size={20}
+                    color={audioRoute?.airPlay ? emerald500 : gray200}
+                  />,
+                  audioRoute?.airPlay
+                    ? audioRoute.name
+                    : t("app.player.outputAirPlay"),
+                  !!audioRoute?.airPlay,
+                  () => {},
+                  audioRoute?.airPlay
+                    ? t("app.player.outputChromecastConnected")
+                    : t("app.player.outputAirPlayHint"),
+                )}
+                {/* The system's own picker, invisible, over the row: iOS has no
+                    public way to open it from a tap of ours. */}
+                <AirPlayRouteButton
+                  style={StyleSheet.absoluteFill}
+                  tint="transparent"
+                  activeTint="transparent"
+                />
+              </Box>
+            )}
+
             {capabilities.jukebox &&
               (jukeboxActive || jukeboxCanPlayCurrent) &&
               outputRow(
@@ -487,6 +544,14 @@ export default function OutputSheet() {
                     : undefined,
               )}
 
+            {!canCast && (
+              <Text className="text-sm text-primary-100">
+                {airPlay
+                  ? `${t("app.player.outputCastingUnavailable")} ${t("app.player.outputCastingUseAirPlay")}`
+                  : t("app.player.outputCastingUnavailable")}
+              </Text>
+            )}
+
             {jukeboxActive && (
               <VStack className="gap-y-2">
                 <Text className="text-sm text-primary-100">
@@ -560,6 +625,32 @@ export default function OutputSheet() {
                   onComplete={castSetVolume}
                 />
               </VStack>
+            )}
+
+            {relayReceiver && (
+              <HStack className="items-center justify-between">
+                <VStack className="flex-1 mr-4">
+                  <Text className="text-lg" style={{ color: gray200 }}>
+                    {t("app.player.outputAlwaysRelay")}
+                  </Text>
+                  <Text className="text-sm text-primary-100">
+                    {t("app.player.outputAlwaysRelayHint")}
+                  </Text>
+                </VStack>
+                <Switch
+                  size="md"
+                  trackColor={{ false: gray500, true: emerald500 }}
+                  thumbColor={white}
+                  value={alwaysRelay}
+                  onToggle={(value: boolean) =>
+                    setAlwaysRelayed(
+                      relayReceiver.owner,
+                      relayReceiver.id,
+                      value,
+                    )
+                  }
+                />
+              </HStack>
             )}
           </VStack>
         </Box>

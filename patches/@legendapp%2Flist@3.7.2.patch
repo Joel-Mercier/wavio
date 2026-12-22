@@ -1,0 +1,126 @@
+diff --git a/react-native.d.ts b/react-native.d.ts
+index 983e937cf5c19134e949e0b2f609ba21541b77af..488e0205b3c84c469add16baaeb9fec3278ba2ce 100644
+--- a/react-native.d.ts
++++ b/react-native.d.ts
+@@ -126,7 +126,7 @@ interface AdaptiveRenderConfig {
+      */
+     onChange?: (mode: AdaptiveRender, reason: AdaptiveRenderChangeReason) => void;
+ }
+-type BaseScrollViewProps<TScrollView> = Omit<TScrollView, "contentOffset" | "maintainVisibleContentPosition" | "stickyHeaderIndices" | "removeClippedSubviews" | "children" | "onScroll">;
++type BaseScrollViewProps<TScrollView> = Omit<TScrollView, "contentOffset" | "maintainVisibleContentPosition" | "stickyHeaderIndices" | "children" | "onScroll">;
+ interface DataModeProps<ItemT, TItemType extends string | undefined> {
+     /**
+      * Array of items to render in the list.
+diff --git a/react-native.js b/react-native.js
+index 4af685dfb961eb0c8a4bf1ae9132c9304cf4fa4d..8f1808e464ff79373f814cc635221b6394c8bb6c 100644
+--- a/react-native.js
++++ b/react-native.js
+@@ -6550,7 +6550,8 @@ var useCommittedMinSize = IsNewArchitecture ? () => useArr$(["totalSize"])[0] :
+ var ContainersLayer = typedMemo(function ContainersLayer2({
+   children,
+   freshDataTransitionEpoch,
+-  horizontal
++  horizontal,
++  removeClippedSubviews
+ }) {
+   const ctx = useStateContext();
+   const columnWrapperStyle = ctx.columnWrapperStyle;
+@@ -6585,7 +6586,7 @@ var ContainersLayer = typedMemo(function ContainersLayer2({
+       }
+     }
+   }
+-  return /* @__PURE__ */ React2__namespace.createElement(ReactNative.Animated.View, { pointerEvents: isVisible ? void 0 : "none", style }, /* @__PURE__ */ React2__namespace.createElement(ContainerLayoutCoordinator, null, children));
++  return /* @__PURE__ */ React2__namespace.createElement(ReactNative.Animated.View, { pointerEvents: isVisible ? void 0 : "none", removeClippedSubviews, style }, /* @__PURE__ */ React2__namespace.createElement(ContainerLayoutCoordinator, null, children));
+ });
+ var Containers = typedMemo(function Containers2({
+   freshDataTransitionEpoch,
+@@ -6593,7 +6594,8 @@ var Containers = typedMemo(function Containers2({
+   recycleItems,
+   ItemSeparatorComponent,
+   stickyHeaderConfig,
+-  getRenderedItem: getRenderedItem2
++  getRenderedItem: getRenderedItem2,
++  removeClippedSubviews
+ }) {
+   const [numContainersPooled] = useArr$(["numContainersPooled"]);
+   const containers = [];
+@@ -6613,7 +6615,7 @@ var Containers = typedMemo(function Containers2({
+       )
+     );
+   }
+-  return /* @__PURE__ */ React2__namespace.createElement(ContainersLayer, { freshDataTransitionEpoch, horizontal }, containers);
++  return /* @__PURE__ */ React2__namespace.createElement(ContainersLayer, { freshDataTransitionEpoch, horizontal, removeClippedSubviews }, containers);
+ });
+ var ListComponentScrollView = ReactNative.Animated.ScrollView;
+ 
+@@ -6926,6 +6928,7 @@ var ListComponent = typedMemo(function ListComponent2({
+         horizontal,
+         ItemSeparatorComponent,
+         recycleItems,
++        removeClippedSubviews: rest.removeClippedSubviews,
+         stickyHeaderConfig
+       }
+     ),
+diff --git a/react-native.mjs b/react-native.mjs
+index 9ebfddc183a9b202d35c990a387c9b628feeb185..f2c3849d2fc49bf44ddbf42a55cc006a77f08286 100644
+--- a/react-native.mjs
++++ b/react-native.mjs
+@@ -6529,7 +6529,8 @@ var useCommittedMinSize = IsNewArchitecture ? () => useArr$(["totalSize"])[0] :
+ var ContainersLayer = typedMemo(function ContainersLayer2({
+   children,
+   freshDataTransitionEpoch,
+-  horizontal
++  horizontal,
++  removeClippedSubviews
+ }) {
+   const ctx = useStateContext();
+   const columnWrapperStyle = ctx.columnWrapperStyle;
+@@ -6564,7 +6565,7 @@ var ContainersLayer = typedMemo(function ContainersLayer2({
+       }
+     }
+   }
+-  return /* @__PURE__ */ React2.createElement(Animated.View, { pointerEvents: isVisible ? void 0 : "none", style }, /* @__PURE__ */ React2.createElement(ContainerLayoutCoordinator, null, children));
++  return /* @__PURE__ */ React2.createElement(Animated.View, { pointerEvents: isVisible ? void 0 : "none", removeClippedSubviews, style }, /* @__PURE__ */ React2.createElement(ContainerLayoutCoordinator, null, children));
+ });
+ var Containers = typedMemo(function Containers2({
+   freshDataTransitionEpoch,
+@@ -6572,7 +6573,8 @@ var Containers = typedMemo(function Containers2({
+   recycleItems,
+   ItemSeparatorComponent,
+   stickyHeaderConfig,
+-  getRenderedItem: getRenderedItem2
++  getRenderedItem: getRenderedItem2,
++  removeClippedSubviews
+ }) {
+   const [numContainersPooled] = useArr$(["numContainersPooled"]);
+   const containers = [];
+@@ -6592,7 +6594,7 @@ var Containers = typedMemo(function Containers2({
+       )
+     );
+   }
+-  return /* @__PURE__ */ React2.createElement(ContainersLayer, { freshDataTransitionEpoch, horizontal }, containers);
++  return /* @__PURE__ */ React2.createElement(ContainersLayer, { freshDataTransitionEpoch, horizontal, removeClippedSubviews }, containers);
+ });
+ var ListComponentScrollView = Animated.ScrollView;
+ 
+@@ -6905,6 +6907,7 @@ var ListComponent = typedMemo(function ListComponent2({
+         horizontal,
+         ItemSeparatorComponent,
+         recycleItems,
++        removeClippedSubviews: rest.removeClippedSubviews,
+         stickyHeaderConfig
+       }
+     ),
+diff --git a/reanimated.d.ts b/reanimated.d.ts
+index 5b568f2d39783dd257e97e4727c45373cac41165..55666a30c6b20e16ab396c6c40c87221b5b42999 100644
+--- a/reanimated.d.ts
++++ b/reanimated.d.ts
+@@ -127,7 +127,7 @@ interface AdaptiveRenderConfig {
+      */
+     onChange?: (mode: AdaptiveRender, reason: AdaptiveRenderChangeReason) => void;
+ }
+-type BaseScrollViewProps<TScrollView> = Omit<TScrollView, "contentOffset" | "maintainVisibleContentPosition" | "stickyHeaderIndices" | "removeClippedSubviews" | "children" | "onScroll">;
++type BaseScrollViewProps<TScrollView> = Omit<TScrollView, "contentOffset" | "maintainVisibleContentPosition" | "stickyHeaderIndices" | "children" | "onScroll">;
+ interface DataModeProps<ItemT, TItemType extends string | undefined> {
+     /**
+      * Array of items to render in the list.

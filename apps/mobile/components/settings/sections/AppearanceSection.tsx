@@ -2,6 +2,7 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import LyricsDisplaySheet from "@/components/player/LyricsDisplaySheet";
 import HomeSectionsSheet from "@/components/settings/HomeSectionsSheet";
 import OptionsBottomSheetModal from "@/components/settings/OptionsBottomSheetModal";
 import PlaylistFolderSeparatorField, {
@@ -24,7 +25,8 @@ import { MAX_HOME_SHORTCUTS, MIN_HOME_SHORTCUTS } from "@/config/homeShortcuts";
 import { LanguageNames, SupportedLanguages } from "@/config/i18n";
 import { useHighlightedSetting } from "@/hooks/useHighlightedSetting";
 import { useHomeSectionAvailability } from "@/hooks/useHomeSectionAvailability";
-import useApp, { type SwipeAction } from "@/stores/app";
+import { useEnabledFeatures } from "@/services/features";
+import useApp, { APP_FEATURES, type SwipeAction } from "@/stores/app";
 import { availableHomeSections } from "@/utils/homeFeed";
 import { PLAYLIST_FOLDER_SEPARATOR_PRESETS } from "@/utils/playlistFolders";
 
@@ -54,7 +56,10 @@ export default function AppearanceSection() {
   const bottomSheetSwipeActionModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetHomeSectionsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetSeparatorModalRef = useRef<BottomSheetModal>(null);
+  const bottomSheetLyricsDisplayModalRef = useRef<BottomSheetModal>(null);
 
+  const enabledFeatures = useEnabledFeatures();
+  const setFeatureEnabled = useApp((store) => store.setFeatureEnabled);
   const locale = useApp((store) => store.locale);
   const setLocale = useApp((store) => store.setLocale);
   const showAddTab = useApp((store) => store.showAddTab);
@@ -66,6 +71,12 @@ export default function AppearanceSection() {
   const pinFavoritesShortcut = useApp((store) => store.pinFavoritesShortcut);
   const setPinFavoritesShortcut = useApp(
     (store) => store.setPinFavoritesShortcut,
+  );
+  const showShuffleLibraryShortcut = useApp(
+    (store) => store.showShuffleLibraryShortcut,
+  );
+  const setShowShuffleLibraryShortcut = useApp(
+    (store) => store.setShowShuffleLibraryShortcut,
   );
   const homeShortcutsCount = useApp((store) => store.homeShortcutsCount);
   const setHomeShortcutsCount = useApp((store) => store.setHomeShortcutsCount);
@@ -105,6 +116,14 @@ export default function AppearanceSection() {
     setCustomSeparatorOpen(false);
     setPlaylistFolderSeparator(value);
   };
+  const lyricsSource = useApp((store) => store.lyricsSource);
+  const showPronunciation = useApp((store) => store.lyricsShowPronunciation);
+  const showOriginal = useApp((store) => store.lyricsShowOriginal);
+  const showTranslation = useApp((store) => store.lyricsShowTranslation);
+  const shownLyricLayers =
+    Number(showOriginal || !showPronunciation) +
+    Number(showPronunciation) +
+    Number(showTranslation);
   const hapticFeedbackEnabled = useApp((store) => store.hapticFeedbackEnabled);
   const setHapticFeedbackEnabled = useApp(
     (store) => store.setHapticFeedbackEnabled,
@@ -146,6 +165,7 @@ export default function AppearanceSection() {
             dismissOnSelect
           />
           <HomeSectionsSheet modalRef={bottomSheetHomeSectionsModalRef} />
+          <LyricsDisplaySheet sheetRef={bottomSheetLyricsDisplayModalRef} />
           <OptionsBottomSheetModal
             modalRef={bottomSheetSeparatorModalRef}
             header={t("app.settings.libraryDisplaySettings.separatorLabel")}
@@ -222,6 +242,16 @@ export default function AppearanceSection() {
           value={pinFavoritesShortcut}
           onToggle={(value) => setPinFavoritesShortcut(value)}
         />
+        <SettingsToggleRow
+          label={t(
+            "app.settings.displaySettings.showShuffleLibraryShortcutLabel",
+          )}
+          description={t(
+            "app.settings.displaySettings.showShuffleLibraryShortcutDescription",
+          )}
+          value={showShuffleLibraryShortcut}
+          onToggle={(value) => setShowShuffleLibraryShortcut(value)}
+        />
         <SettingsStepperRow
           label={t("app.settings.displaySettings.homeShortcutsCountLabel")}
           description={t(
@@ -242,6 +272,30 @@ export default function AppearanceSection() {
           )}
           onPress={() => bottomSheetSwipeActionModalRef.current?.present()}
         />
+        <SettingsSelectRow
+          label={t("app.settings.displaySettings.lyricsDisplayLabel")}
+          description={t(
+            "app.settings.displaySettings.lyricsDisplayDescription",
+          )}
+          badgeText={t("app.settings.displaySettings.lyricsLayersCount", {
+            count: shownLyricLayers,
+          })}
+          disabled={lyricsSource === "off"}
+          onPress={() => bottomSheetLyricsDisplayModalRef.current?.present()}
+        />
+        <Divider className="bg-primary-400" />
+        <SettingsSectionTitle title={t("app.settings.featureSettings.title")} />
+        {APP_FEATURES.map((feature) => (
+          <SettingsToggleRow
+            key={feature}
+            label={t(`app.settings.featureSettings.${feature}Label`)}
+            description={t(
+              `app.settings.featureSettings.${feature}Description`,
+            )}
+            value={enabledFeatures[feature]}
+            onToggle={(value) => setFeatureEnabled(feature, value)}
+          />
+        ))}
         <Divider className="bg-primary-400" />
         <SettingsSectionTitle
           title={t("app.settings.libraryDisplaySettings.title")}

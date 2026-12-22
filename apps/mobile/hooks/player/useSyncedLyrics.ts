@@ -7,6 +7,7 @@ import type { QueueTrack } from "@/stores/queue";
 import {
   hasKaraoke,
   hasLyricContent,
+  type LyricLayers,
   sanitizeStructuredLyrics,
 } from "@/utils/lyrics";
 import { isLibraryTrack } from "@/utils/trackSource";
@@ -80,11 +81,7 @@ export function useSyncedLyrics(track: QueueTrack | undefined | null) {
   const picked = lrclib.isPicked ? lrclibLyrics : null;
   const lyrics = picked ?? backendLyrics ?? lrclibLyrics;
 
-  const layers = useMemo<{
-    main: StructuredLyrics | null;
-    translations: StructuredLyrics[];
-    pronunciations: StructuredLyrics[];
-  }>(() => {
+  const layers = useMemo<LyricLayers>(() => {
     // The kind layers are the backend's, aligned line-for-line against the
     // backend's own lyrics (alignLayerToMain). A picked sheet has a different
     // line set entirely, so carrying them over would bucket translations onto
@@ -103,7 +100,5 @@ export function useSyncedLyrics(track: QueueTrack | undefined | null) {
     isLoading,
     hasKaraoke: hasKaraoke(lyrics),
     layers,
-    hasTranslations: layers.translations.length > 0,
-    hasPronunciation: layers.pronunciations.length > 0,
   };
 }

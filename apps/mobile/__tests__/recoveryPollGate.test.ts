@@ -51,6 +51,12 @@ jest.mock("@/services/network", () => ({
   setRecoveryPollEnabled: (enabled: boolean) => mockSetEnabled(enabled),
 }));
 
+import {
+  noteInterruption,
+  notePauseIntent,
+  OUTAGE_AUTO_RESUME_MAX_MS,
+  resetOutageResumeForTests,
+} from "@/services/outageResume";
 import { startRecoveryPollGate } from "@/services/recoveryPollGate";
 
 // Mirror of IDLE_GRACE_MS in services/recoveryPollGate.ts.
@@ -75,6 +81,7 @@ const start = () => {
 };
 
 beforeEach(() => {
+  resetOutageResumeForTests();
   jest.useFakeTimers();
   mockSetEnabled.mockReset();
   mockAppState.currentState = "active";
@@ -156,5 +163,32 @@ describe("recovery poll gate", () => {
     setCar(true);
     setAppState("inactive");
     expect(mockSetEnabled.mock.calls).toEqual([[true]]);
+  });
+});
+
+describe("recovery poll gate with a stream waiting to resume", () => {
+  it("keeps polling in the background after the engine stopped, until the cap", () => {
+    start();
+    setPlaying(true);
+    setAppState("background");
+    // The stream dies: nothing is playing any more, but it should carry on.
+    setPlaying(false);
+    noteInterruption("a", true);
+    jest.advanceTimersByTime(IDLE_GRACE_MS * 2);
+    expect(lastCall()).toBe(true);
+    jest.advanceTimersByTime(OUTAGE_AUTO_RESUME_MAX_MS);
+    jest.advanceTimersByTime(IDLE_GRACE_MS * 2);
+    expect(lastCall()).toBe(false);
+  });
+
+  it("does not poll for a track that was paused or that the user paused", () => {
+    start();
+    setPlaying(true);
+    setAppState("background");
+    setPlaying(false);
+    noteInterruption("a", true);
+    notePauseIntent("a");
+    jest.advanceTimersByTime(IDLE_GRACE_MS + 1);
+    expect(lastCall()).toBe(false);
   });
 });

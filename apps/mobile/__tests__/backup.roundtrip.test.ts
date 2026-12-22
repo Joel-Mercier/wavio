@@ -50,6 +50,10 @@ jest.mock("expo-file-system", () => ({
 jest.mock("react-native-share", () => ({ default: { open: jest.fn() } }));
 jest.mock("@/services/errorReporting", () => ({ reportError: jest.fn() }));
 jest.mock("@/stores/auth", () => ({ useAuthBase: { getState: () => ({}) } }));
+const mockReconcileDownloads = jest.fn();
+jest.mock("@/services/offline/missingDownloads", () => ({
+  reconcileDownloads: (...args: unknown[]) => mockReconcileDownloads(...args),
+}));
 
 const mockServersState = {
   servers: [] as Array<Record<string, unknown>>,
@@ -116,6 +120,8 @@ beforeEach(() => {
   mockWrites.length = 0;
   mockServersState.servers = [server];
   mockServersState.users = [{ serverId: "srv-1", username: "alice" }];
+  mockReconcileDownloads.mockReset();
+  mockReconcileDownloads.mockReturnValue({ missing: [], moved: {} });
 });
 
 describe("writeBackupFile", () => {
@@ -314,9 +320,13 @@ describe("backup credentials", () => {
         sessionKey: "SECRET-lfm",
         userName: "alice",
         scrobblingEnabled: true,
+        submitOnWifiOnly: true,
       }),
     );
-    mockMem.set(`${NEW}:listenBrainzStore`, authBlob({ token: "SECRET-lb" }));
+    mockMem.set(
+      `${NEW}:listenBrainzStore`,
+      authBlob({ token: "SECRET-lb", submitOnWifiOnly: true }),
+    );
     mockMem.set(
       `${NEW}:lidarrStore`,
       authBlob({
@@ -341,6 +351,10 @@ describe("backup credentials", () => {
     expect(stateOf(values.lastFmStore)).toEqual({
       userName: "alice",
       scrobblingEnabled: true,
+      submitOnWifiOnly: true,
+    });
+    expect(stateOf(values.listenBrainzStore)).toEqual({
+      submitOnWifiOnly: true,
     });
     expect(stateOf(values.lidarrStore)).toEqual({ serverUrl: "http://lidarr" });
   });
@@ -423,6 +437,59 @@ describe("restoreBackup", () => {
     expect(restored.state.downloadedTracks.t1.path).toBe(
       `file:///doc/offline/${NEW}/t1.mp3`,
     );
+  });
+
+  it("drops downloads whose file isn't on this device, keeping collections", async () => {
+    mockReconcileDownloads.mockReturnValue({
+      missing: ["gone"],
+      moved: { here: "file:///doc/offline/new/here.mp3" },
+    });
+    const offlineStore = JSON.stringify({
+      state: {
+        downloadedTracks: {
+          gone: { id: "gone", path: `file:///doc/offline/${NEW}/gone.mp3` },
+          here: { id: "here", path: `file:///doc/offline/${NEW}/here.mp3` },
+        },
+        downloadProgress: {
+          gone: { trackId: "gone", status: "failed", progress: 0 },
+        },
+        downloadedCollections: {
+          a1: { id: "a1", kind: "album", trackIds: ["gone", "here"] },
+        },
+      },
+      version: 0,
+    });
+    await restoreBackup({
+      ...v1,
+      version: 2,
+      scoped: [{ scope: NEW, values: { offlineStore } }],
+    });
+    expect(mockReconcileDownloads.mock.calls[0].slice(1)).toEqual([
+      NEW,
+      { thorough: true },
+    ]);
+    const restored = JSON.parse(mockMem.get(`${NEW}:offlineStore`) ?? "{}");
+    expect(restored.state.downloadedTracks).toEqual({
+      here: { id: "here", path: "file:///doc/offline/new/here.mp3" },
+    });
+    expect(restored.state.downloadProgress).toEqual({});
+    expect(restored.state.downloadedCollections.a1.trackIds).toEqual([
+      "gone",
+      "here",
+    ]);
+  });
+
+  it("writes the offline store untouched when every download is present", async () => {
+    const offlineStore = JSON.stringify({
+      state: { downloadedTracks: { t1: { id: "t1", path: "x" } } },
+      version: 0,
+    });
+    await restoreBackup({
+      ...v1,
+      version: 2,
+      scoped: [{ scope: NEW, values: { offlineStore } }],
+    });
+    expect(mockMem.get(`${NEW}:offlineStore`)).toBe(offlineStore);
   });
 
   it("writes a v2 file's scopes verbatim", async () => {

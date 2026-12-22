@@ -1,4 +1,7 @@
+import { keepQueuedActionIdentities } from "@/services/gpodderSync/identity";
+import { noteFeedSubscription } from "@/services/gpodderSync/recorder";
 import * as L from "@/services/local/podcasts";
+import { queryPodcastChannelById } from "@/services/local/repository";
 import * as S from "@/services/openSubsonic/podcasts";
 import { useAuthBase } from "@/stores/auth";
 
@@ -23,13 +26,29 @@ export const getPodcastEpisode = podcastDispatch(
   S.getPodcastEpisode,
   L.getPodcastEpisode,
 );
+// The user's own subscriptions go to gPodder sync; the sync engine calls
+// services/local/podcasts directly, so what it applies is never echoed back.
+const createLocalPodcastChannel = async (url: string) => {
+  const result = await L.createPodcastChannel(url);
+  noteFeedSubscription(url, true);
+  return result;
+};
+
+const deleteLocalPodcastChannel = async (id: string) => {
+  const channel = await queryPodcastChannelById(id);
+  if (channel) await keepQueuedActionIdentities(channel);
+  const result = await L.deletePodcastChannel(id);
+  if (channel) noteFeedSubscription(channel.url, false);
+  return result;
+};
+
 export const createPodcastChannel = podcastDispatch(
   S.createPodcastChannel,
-  L.createPodcastChannel,
+  createLocalPodcastChannel,
 );
 export const deletePodcastChannel = podcastDispatch(
   S.deletePodcastChannel,
-  L.deletePodcastChannel,
+  deleteLocalPodcastChannel,
 );
 export const deletePodcastEpisode = podcastDispatch(
   S.deletePodcastEpisode,

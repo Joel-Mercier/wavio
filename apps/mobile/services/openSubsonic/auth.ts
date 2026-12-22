@@ -66,6 +66,10 @@ export function isCredentialErrorCode(code: unknown): boolean {
 // front of the server authenticates the request from its bearer header, and
 // Navidrome's external auth then ignores `p`/`t`/`s` entirely. Stream and cover
 // URLs built from this therefore carry no secret at all.
+//
+// An API-key session sends `apiKey` and nothing else. The OpenSubsonic
+// extension forbids `u` beside it: Navidrome answers error 43 when `u`, `p`,
+// `t`, `s` or `jwt` is present at all, even empty.
 export function subsonicAuthParams(): Record<string, string> {
   const {
     username,
@@ -75,6 +79,7 @@ export function subsonicAuthParams(): Record<string, string> {
     useTokenAuth,
     authMethod,
   } = useAuthBase.getState();
+  if (authMethod === "apiKey") return { apiKey: password };
   if (authMethod === "oidc" && !password) return { u: username };
   if (useTokenAuth !== false && subsonicToken && subsonicSalt) {
     return { u: username, t: subsonicToken, s: subsonicSalt };

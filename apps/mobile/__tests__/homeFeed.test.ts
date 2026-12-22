@@ -20,12 +20,16 @@ const allCapabilities = Object.fromEntries(
   Object.keys(getCapabilities("navidrome")).map((key) => [key, true]),
 ) as BackendCapabilities;
 
+const allFeatures = { podcasts: true, internetRadio: true, audiobooks: true };
+
 const availability = (
   listenBrainz = true,
   lastFm = listenBrainz,
+  features = allFeatures,
 ): HomeSectionAvailability => ({
   capabilities: allCapabilities,
   integrations: { listenBrainz, lastFm },
+  features,
 });
 
 const seedAlbums = Array.from({ length: 12 }, (_, i) => ({
@@ -108,6 +112,37 @@ describe("buildHomeFeed hidden sections", () => {
   });
 });
 
+describe("favorite albums and songs sections", () => {
+  it("keeps the two rows at least two sections apart on every server type", () => {
+    const serverTypes: ServerType[] = [
+      "navidrome",
+      "opensubsonic",
+      "jellyfin",
+      "local",
+      "webdav",
+      "smb",
+    ];
+    for (const serverType of serverTypes) {
+      const ids = buildHomeFeed({
+        seedAlbums,
+        genres,
+        availability: {
+          capabilities: getCapabilities(serverType),
+          integrations: { listenBrainz: false, lastFm: false },
+          features: allFeatures,
+        },
+        sessionSeed: 42,
+        hiddenSections: [],
+        order: [],
+      }).map((s) => s.id);
+      const albums = ids.indexOf("starred");
+      const songs = ids.indexOf("starredSongs");
+      expect(albums).toBeGreaterThan(ids.length / 2);
+      expect(songs - albums).toBeGreaterThan(2);
+    }
+  });
+});
+
 describe("least played albums section", () => {
   it("is offered on every server type", () => {
     const serverTypes: ServerType[] = [
@@ -125,6 +160,7 @@ describe("least played albums section", () => {
         availability: {
           capabilities: getCapabilities(serverType),
           integrations: { listenBrainz: false, lastFm: false },
+          features: allFeatures,
         },
         sessionSeed: 42,
         hiddenSections: [],
@@ -257,6 +293,50 @@ describe("integration-gated sections", () => {
   });
 });
 
+describe("feature-gated sections", () => {
+  const buildWithFeatures = (
+    features: HomeSectionAvailability["features"],
+    hiddenSections: string[] = [],
+  ) =>
+    buildHomeFeed({
+      seedAlbums,
+      genres,
+      availability: availability(true, true, features),
+      sessionSeed: 42,
+      hiddenSections,
+      order: [],
+    }).map((s) => s.id);
+
+  it("drops the podcasts and radio sections when their feature is off", () => {
+    const ids = buildWithFeatures({
+      podcasts: false,
+      internetRadio: false,
+      audiobooks: true,
+    });
+    expect(ids).not.toContain("podcasts");
+    expect(ids).not.toContain("internetRadio");
+    expect(ids).toEqual(
+      buildWithFeatures(allFeatures).filter(
+        (id) => id !== "podcasts" && id !== "internetRadio",
+      ),
+    );
+  });
+
+  it("gates each feature independently", () => {
+    const ids = buildWithFeatures({ ...allFeatures, podcasts: false });
+    expect(ids).not.toContain("podcasts");
+    expect(ids).toContain("internetRadio");
+  });
+
+  it("removes them from the section picker", () => {
+    const keys = availableHomeSections(
+      availability(true, true, { ...allFeatures, internetRadio: false }),
+    ).map((e) => e.key);
+    expect(keys).not.toContain("internetRadio");
+    expect(keys).toContain("podcasts");
+  });
+});
+
 describe("isHomeSectionAvailable", () => {
   const capabilities = {
     ...allCapabilities,
@@ -286,6 +366,7 @@ describe("isHomeSectionAvailable", () => {
       isHomeSectionAvailable(entry, {
         capabilities,
         integrations: { listenBrainz: true, lastFm: true },
+        features: allFeatures,
       }),
     ).toBe(expected);
   });

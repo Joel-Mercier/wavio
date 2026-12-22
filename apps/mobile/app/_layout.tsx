@@ -27,6 +27,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 import * as Application from "expo-application";
+import Constants from "expo-constants";
 import { AppState, type AppStateStatus, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -40,13 +41,13 @@ import { scrubBreadcrumb, scrubEvent } from "@/services/errorReporting";
 import { initHttpTransport } from "@/services/httpTransport";
 import {
   getIsEffectivelyOnline,
-  initConnectionType,
   probeServerPreferringPrimary,
   subscribeEffectiveOnline,
 } from "@/services/network";
 import { subscribeCollectionAdoption } from "@/services/offline/collectionAdoption";
 import { initOrientation } from "@/services/orientation";
 import { configurePlayback } from "@/services/player";
+import { initReleasePush } from "@/services/releasePush";
 import { initSentryScope } from "@/services/sentryScope";
 import { initSslTrust, refreshSslProxyOnForeground } from "@/services/sslTrust";
 import { applyStartupLocale } from "@/services/startupHydration";
@@ -55,14 +56,24 @@ import { initWidget } from "@/services/widget";
 import useApp from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import { logError } from "@/utils/log";
+import { resolveSentryReporting } from "@/utils/sentryConfig";
+
+const sentryReporting = resolveSentryReporting({
+  isDev: __DEV__,
+  buildEnv: process.env.EXPO_PUBLIC_ENV,
+  sentryEnabled: Constants.expoConfig?.extra?.sentryEnabled,
+  dsnOverride: process.env.EXPO_PUBLIC_SENTRY_DSN,
+});
 
 sentryInit({
-  dsn: "https://fdd67c7590ff4b680308d9dae6640460@o4511401546285056.ingest.de.sentry.io/4511401549758544",
+  dsn: sentryReporting.dsn,
 
-  // Report from every non-dev build — preview and production — so issues are
+  // Report from the official preview and production builds, so issues are
   // caught during QA, not only after release. Tagged by `environment` so the
-  // two can be filtered apart in Sentry.
-  enabled: !__DEV__ && process.env.EXPO_PUBLIC_ENV !== "development",
+  // two can be filtered apart in Sentry. Builds from source report nothing
+  // unless they were built with a SENTRY_AUTH_TOKEN (and, for a fork, their own
+  // EXPO_PUBLIC_SENTRY_DSN) — see utils/sentryConfig.ts.
+  enabled: sentryReporting.enabled,
   environment: process.env.EXPO_PUBLIC_ENV ?? "development",
 
   // Tie events to the shipped binary so uploaded source maps / dSYMs resolve
@@ -176,6 +187,7 @@ export default sentryWrap(function RootLayout() {
     // global; iOS also (re)starts the loopback proxy for trusted upstreams).
     void initSslTrust();
     const unsubscribeHttpTransport = initHttpTransport();
+    const unsubscribeReleasePush = initReleasePush();
     // Drive React Query's online state off effective connectivity (device
     // online AND server reachable) so it pauses refetches and serves cache when
     // the server is unreachable, instead of hammering it with failing requests.
@@ -189,7 +201,6 @@ export default sentryWrap(function RootLayout() {
     // The initial restore happens in app/(app)/_layout.tsx's scope-change
     // effect, which can also re-restore when switching servers in-app.
     const unsubscribePersist = subscribeQueryPersistence();
-    const unsubscribeConnectionType = initConnectionType();
     const unsubscribeSentryScope = initSentryScope();
     const unsubscribeOrientation = initOrientation();
     const unsubscribeCollectionAdoption = subscribeCollectionAdoption();
@@ -211,12 +222,12 @@ export default sentryWrap(function RootLayout() {
         clearTimeout(idle);
       }
       subscription.remove();
-      unsubscribeConnectionType();
       unsubscribeSentryScope();
       unsubscribeOrientation();
       unsubscribeCollectionAdoption();
       unsubscribePersist();
       unsubscribeHttpTransport();
+      unsubscribeReleasePush();
     };
   }, []);
 

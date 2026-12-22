@@ -4,17 +4,28 @@ import {
   getPlaybackSnapshot,
   subscribePlaybackState,
 } from "@/hooks/player/playbackSnapshot";
+import { reportError } from "@/services/errorReporting";
+import {
+  subscribeEnabledFeatures,
+  visibleRecentPlays,
+} from "@/services/features";
 import {
   cachedArtworkUri,
   ensureArtworkCached,
 } from "@/services/lockScreenArtwork";
-import { skipNext, skipPrevious, togglePlayPause } from "@/services/player";
+import {
+  configurePlayback,
+  skipNext,
+  skipPrevious,
+  togglePlayPause,
+} from "@/services/player";
 import {
   authHeadersForUrl,
   customHeaderHostMap,
   requestHeadersForUrl,
   subscribeCustomHeaders,
 } from "@/services/serverHeaders";
+import { hydratePlaybackStores } from "@/services/startupHydration";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useQueue from "@/stores/queue";
 import useRecentPlays, { type RecentPlay } from "@/stores/recentPlays";
@@ -42,6 +53,7 @@ type WidgetNative = {
       uri: string;
     }[],
   ) => void;
+  takePendingControls?: () => Promise<string[]>;
 };
 
 const Native: WidgetNative | null =
@@ -206,7 +218,10 @@ let lastRecentToken = 0;
 async function pushRecent() {
   if (!Native) return;
   const token = ++lastRecentToken;
-  const plays = useRecentPlays.getState().recentPlays.slice(0, 5);
+  const plays = visibleRecentPlays(useRecentPlays.getState().recentPlays).slice(
+    0,
+    5,
+  );
   const remoteCovers = plays.map((play) =>
     play.type === "internetRadioStation"
       ? (play.coverArt ?? null)
@@ -294,21 +309,50 @@ export function initWidget() {
   useRecentPlays.subscribe(() => {
     void pushRecent();
   });
-
-  DeviceEventEmitter.addListener("WavioWidgetControl", (action: string) => {
-    switch (action) {
-      case "play_pause":
-        togglePlayPause();
-        break;
-      case "next":
-        skipNext();
-        break;
-      case "prev":
-        skipPrevious();
-        break;
-    }
+  subscribeEnabledFeatures(() => {
+    void pushRecent();
   });
 
   void pushNowPlaying();
   void pushRecent();
+}
+
+function runControl(action: string) {
+  switch (action) {
+    case "play_pause":
+      togglePlayPause();
+      break;
+    case "next":
+      skipNext();
+      break;
+    case "prev":
+      skipPrevious();
+      break;
+  }
+}
+
+let controlsStarted = false;
+
+// Started from index.js: a tap with the app killed boots JS with no React tree.
+export function startWidgetControls() {
+  if (Platform.OS !== "android" || !Native || controlsStarted) return;
+  controlsStarted = true;
+  const ready = Promise.allSettled([
+    hydratePlaybackStores(),
+    configurePlayback(),
+  ]);
+  DeviceEventEmitter.addListener("WavioWidgetControl", (action: string) => {
+    void ready.then(() => runControl(action));
+  });
+  if (typeof Native.takePendingControls !== "function") return;
+  Native.takePendingControls()
+    .then(async (pending) => {
+      if (pending.length === 0) return;
+      await ready;
+      initWidget();
+      for (const action of pending) runControl(action);
+    })
+    .catch((error) => {
+      reportError(error, { area: "player", endpoint: "widget.takePending" });
+    });
 }

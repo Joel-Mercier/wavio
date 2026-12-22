@@ -18,13 +18,16 @@ import { VStack } from "@/components/ui/vstack";
 import { useHasPlayableTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
+import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import type { Child } from "@/services/openSubsonic/types";
 import {
   enqueueWithoutAutoplay,
   playTracks,
   togglePlayPause,
 } from "@/services/player";
-import useQueue, { type QueueSource } from "@/stores/queue";
+import { withoutHidden } from "@/stores/hiddenTracks";
+import usePlaybackNotice from "@/stores/playbackNotice";
+import type { QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 
 // The action bar over a track list the app generated rather than fetched: it has
@@ -60,12 +63,12 @@ export default function GeneratedTrackListActions({
   ]) as string[];
   const { showSuccessToast } = useSettingsToast();
   const [isSaveOpen, setIsSaveOpen] = useState(false);
+  const [saveTrackIds, setSaveTrackIds] = useState<string[]>([]);
 
   const isPlaying = useIsPlaying();
   const playingTrack = usePlayingTrack();
   const hasPlayableTracks = useHasPlayableTracks(tracks);
-  const shuffle = useQueue((store) => store.shuffle);
-  const setShuffle = useQueue((store) => store.setShuffle);
+  const { active: shuffle, toggle: toggleShuffle } = useSourceShuffle(source);
 
   const trackIdSet = useMemo(
     () => new Set(tracks.map((track) => track.id)),
@@ -94,6 +97,16 @@ export default function GeneratedTrackListActions({
     showSuccessToast(queuedMessage(added));
   };
 
+  const handleSavePress = () => {
+    const ids = withoutHidden(tracks).map((track) => track.id);
+    if (ids.length === 0) {
+      usePlaybackNotice.getState().raise("ALL_TRACKS_HIDDEN");
+      return;
+    }
+    setSaveTrackIds(ids);
+    setIsSaveOpen(true);
+  };
+
   const hasTracks = tracks.length > 0;
   const actionColor = hasTracks ? white : gray500;
 
@@ -114,7 +127,7 @@ export default function GeneratedTrackListActions({
             <HStack className="items-center gap-x-6">
               {canSave && (
                 <FadeOutScaleDown
-                  onPress={hasTracks ? () => setIsSaveOpen(true) : undefined}
+                  onPress={hasTracks ? handleSavePress : undefined}
                 >
                   <HStack className="items-center gap-x-2">
                     <Save size={16} color={actionColor} />
@@ -164,10 +177,7 @@ export default function GeneratedTrackListActions({
           />
         </Box>
         <HStack className="items-center justify-end gap-x-4 px-6">
-          <ShuffleToggle
-            active={shuffle}
-            onPress={() => setShuffle(!shuffle)}
-          />
+          <ShuffleToggle active={shuffle} onPress={toggleShuffle} />
           <PlayPauseButton
             isPlaying={isPlayingFromList && isPlaying}
             onPress={handlePlayPress}
@@ -183,7 +193,7 @@ export default function GeneratedTrackListActions({
       <SaveGeneratedPlaylistDialog
         isOpen={isSaveOpen}
         onClose={() => setIsSaveOpen(false)}
-        trackIds={tracks.map((track) => track.id)}
+        trackIds={saveTrackIds}
         defaultName={defaultPlaylistName}
         target={saveTarget}
       />

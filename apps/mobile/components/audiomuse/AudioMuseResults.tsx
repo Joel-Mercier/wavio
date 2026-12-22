@@ -10,12 +10,15 @@ import { Box } from "@/components/ui/box";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useHydratedTracks } from "@/hooks/audioMuse/useHydratedTracks";
+import { useWithoutUnrecommended } from "@/hooks/useHiddenTracks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import useSearchMusicFolderIds from "@/hooks/useSearchMusicFolderIds";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import useAudioMuse, {
   type AudioMuseIndexScope,
   selectEmptyReason,
 } from "@/stores/audioMuse";
+import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import type { QueueSource } from "@/stores/queue";
 import { loadingData } from "@/utils/loadingData";
 
@@ -30,7 +33,10 @@ export default function AudioMuseResults({
   defaultPlaylistName,
   indexScope = "analysis",
   header,
+  isSearch = false,
 }: {
+  /** A search the listener typed: scoped like the Search tab, nothing left out as not recommended. */
+  isSearch?: boolean;
   /** Scrolls with the list, above the count and actions. */
   header?: ReactNode;
   itemIds: string[];
@@ -45,14 +51,23 @@ export default function AudioMuseResults({
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
 
-  const { data: tracks, isLoading, error } = useHydratedTracks(itemIds);
+  const selectedFolderIds = useCurrentMusicFolderIds();
+  const searchFolderIds = useSearchMusicFolderIds();
+  const { data, isLoading, error } = useHydratedTracks(itemIds, {
+    musicFolderIds: isSearch ? searchFolderIds : selectedFolderIds,
+  });
+  const recommendable = useWithoutUnrecommended(data?.tracks);
+  const tracks = isSearch ? data?.tracks : recommendable;
+  const outsideSelectionCount = data?.outsideSelection ?? 0;
   const handleTrackPress = useTrackListPress(tracks, source);
   const analyzedTrackCount = useAudioMuse((store) => store.analyzedTrackCount);
   const clapIndexedCount = useAudioMuse((store) => store.clapIndexedCount);
 
   // The generator answers with ids the library may no longer have; saying so
   // beats silently returning a shorter playlist than the count promised.
-  const missingCount = tracks ? itemIds.length - tracks.length : 0;
+  const missingCount = data
+    ? itemIds.length - data.tracks.length - outsideSelectionCount
+    : 0;
 
   // An empty result set usually means the query matched nothing — but on a
   // deployment that never finished (or never ran) an analysis it means the index
@@ -96,6 +111,13 @@ export default function AudioMuseResults({
               <Text className="text-primary-100 text-sm">
                 {t("app.audiomuse.results.missing", {
                   count: missingCount,
+                })}
+              </Text>
+            )}
+            {outsideSelectionCount > 0 && (
+              <Text className="text-primary-100 text-sm">
+                {t("app.audiomuse.results.outsideSelection", {
+                  count: outsideSelectionCount,
                 })}
               </Text>
             )}

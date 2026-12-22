@@ -5,6 +5,7 @@ import { useSectionEnabled } from "@/components/home/enabledSections";
 import HomeSection from "@/components/home/sections/HomeSection";
 import { ARTIST_CAROUSEL_SKELETON } from "@/components/home/sections/skeletons";
 import { useLastFmBecauseYouListened } from "@/hooks/lastFm/useLastFmSimilarArtists";
+import { useWithoutUnrecommendedArtists } from "@/hooks/useHiddenTracks";
 
 // The home-screen cost is the top-artists request plus the artist index — both
 // of which the stats screen and the artists tab already cache under the same
@@ -20,10 +21,16 @@ function BecauseYouListenedSection({
 }) {
   const { t } = useTranslation();
   const enabled = useSectionEnabled(sectionIndex);
-  const { seedName, artists, isLoading, error } = useLastFmBecauseYouListened({
+  const {
+    seedName,
+    artists: similarArtists,
+    isLoading,
+    error,
+  } = useLastFmBecauseYouListened({
     enabled,
     sessionSeed,
   });
+  const artists = useWithoutUnrecommendedArtists(similarArtists) ?? [];
 
   return (
     <HomeSection
@@ -43,6 +50,7 @@ function BecauseYouListenedSection({
       // halfway down a home feed, and the section hides itself when empty.
       isEmpty={!!error || !seedName || artists.length === 0}
       skeleton={ARTIST_CAROUSEL_SKELETON}
+      cardShape="circle"
     >
       {artists.map((artist, index) => (
         <ArtistListItem

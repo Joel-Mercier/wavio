@@ -56,7 +56,8 @@ interface PodcastPlayedStore {
   // bucket → podcastPlayedKey(episode id) → when it was marked played (ms).
   played: Record<string, Record<string, number>>;
   isPlayed: (bucket: string, id: string) => boolean;
-  markPlayed: (bucket: string, id: string) => void;
+  playedAt: (bucket: string, id: string) => number | undefined;
+  markPlayed: (bucket: string, id: string, at?: number) => void;
   markAllPlayed: (bucket: string, ids: string[]) => void;
   markUnplayed: (bucket: string, id: string) => void;
   markAllUnplayed: (bucket: string, ids: string[]) => void;
@@ -70,15 +71,16 @@ export const usePodcastPlayedBase = create<PodcastPlayedStore>()(
       played: {},
       isPlayed: (bucket, id) =>
         get().played[bucket]?.[podcastPlayedKey(id)] !== undefined,
+      playedAt: (bucket, id) => get().played[bucket]?.[podcastPlayedKey(id)],
       // The end guard re-fires on every status tick in an episode's tail.
-      markPlayed: (bucket, id) => {
+      markPlayed: (bucket, id, at) => {
         if (get().isPlayed(bucket, id)) return;
         set((state) => ({
           played: {
             ...state.played,
             [bucket]: capBucket({
               ...state.played[bucket],
-              [podcastPlayedKey(id)]: Date.now(),
+              [podcastPlayedKey(id)]: at ?? Date.now(),
             }),
           },
         }));

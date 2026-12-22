@@ -1,6 +1,7 @@
 import { consumeSleepEndOfTrack } from "@/services/sleepTimer";
 import usePlaybackNotice from "@/stores/playbackNotice";
 import useQueue, { type QueueTrack } from "@/stores/queue";
+import { isTailnetUrl } from "@/utils/serverUrl";
 
 // What happens when a track ends somewhere other than this device, and what
 // happens when the next one cannot be handed over. Shared by every remote target
@@ -38,6 +39,23 @@ export function onRemoteTrackEnd(listener: (track: QueueTrack) => void) {
   };
 }
 
+export type QueueTailContinuation = {
+  advance: () => void;
+  reload: (track: QueueTrack) => void;
+  stop: () => void;
+};
+
+// Endless playback lives in the player, which imports this file.
+let queueTailHandler:
+  | ((continuation: QueueTailContinuation) => boolean)
+  | null = null;
+
+export function onRemoteQueueTail(
+  handler: (continuation: QueueTailContinuation) => boolean,
+) {
+  queueTailHandler = handler;
+}
+
 export function advanceAfterTrackEnd(handlers: Handlers) {
   const state = useQueue.getState();
   const current = state.getCurrent();
@@ -50,6 +68,20 @@ export function advanceAfterTrackEnd(handlers: Handlers) {
   }
   if (state.repeatMode === "one") {
     if (current) handlers.reload(current);
+    return;
+  }
+  const continuation: QueueTailContinuation = {
+    reload: handlers.reload,
+    stop: () => {},
+    advance: () => {
+      automaticAdvancePending = true;
+      useQueue.getState().next();
+    },
+  };
+  // Parked while the extension loads, so Play and seek reach a receiver that
+  // knows it holds nothing.
+  if (queueTailHandler?.(continuation)) {
+    handlers.stop();
     return;
   }
   if (atQueueTail(state)) {
@@ -89,13 +121,31 @@ export function noteRemoteLoadSucceeded() {
  * is the worse surprise. The receiver was stopped before the handover, so the
  * honest state is "this track, not playing" — say why, and let the listener pick
  * another. Only an advance nobody asked for is allowed to try the next one, once.
+ *
+ * A stream on a Tailscale address fails on every track, and the generic notice
+ * sends the listener looking at the track, so that case names the real cause.
  */
 export function handleRemoteLoadFailure(options: {
   automatic: boolean;
   deviceName: string;
   track: QueueTrack;
+  url?: string;
+  /**
+   * The track was served by this phone (services/castRelay.ts) and the output
+   * never asked for it: the output can't reach the phone, which is the same for
+   * every track, so skipping ahead would only fail again.
+   */
+  relayUnreached?: boolean;
 }): "skipped" | "held" {
   const queue = useQueue.getState();
+  if (options.relayUnreached) {
+    failedAutomaticAdvances = 0;
+    usePlaybackNotice.getState().raise("REMOTE_RELAY_UNREACHED", {
+      name: options.deviceName,
+      track: options.track.title ?? "",
+    });
+    return "held";
+  }
   if (options.automatic && failedAutomaticAdvances < 1 && !atQueueTail(queue)) {
     failedAutomaticAdvances += 1;
     automaticAdvancePending = true;
@@ -103,11 +153,23 @@ export function handleRemoteLoadFailure(options: {
     return "skipped";
   }
   failedAutomaticAdvances = 0;
+  if (isTailnetUrl(options.url)) {
+    usePlaybackNotice.getState().raise("REMOTE_TAILNET_UNREACHABLE", {
+      name: options.deviceName,
+    });
+    return "held";
+  }
   usePlaybackNotice.getState().raise("REMOTE_TRACK_REFUSED", {
     name: options.deviceName,
     track: options.track.title ?? "",
   });
   return "held";
+}
+
+export function noticeRelayFallback(deviceName: string) {
+  usePlaybackNotice.getState().raise("REMOTE_RELAY_FALLBACK", {
+    name: deviceName,
+  });
 }
 
 export function noticeRemoteLost(deviceName: string) {

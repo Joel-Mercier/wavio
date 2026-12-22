@@ -162,6 +162,9 @@ function collectIds(): Set<string> {
   for (const id of queue.originalOrderIds ?? []) add(id);
   add(queue.source?.id);
   addArtwork(queue.source?.coverArt);
+  for (const key of Object.keys(queue.shuffledSources)) {
+    add(shuffledSourceId(key));
+  }
 
   for (const entry of usePlayHistory.getState().history) {
     add(entry.id);
@@ -197,9 +200,23 @@ function collectIds(): Set<string> {
     add(key);
     for (const artistKey of entry.artistKeys) add(artistKey);
   }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedTracks)) {
+    add(key);
+    add(entry.albumId);
+    addArtwork(entry.coverArt);
+  }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedArtists)) {
+    add(key);
+    addArtwork(entry.coverArt);
+  }
+  for (const [key, entry] of Object.entries(hidden.unrecommendedAlbums)) {
+    add(key);
+    addArtwork(entry.coverArt);
+  }
 
   const playlists = usePlaylists.getState();
   for (const key of Object.keys(playlists.playlistSorts)) add(key);
+  for (const key of Object.keys(playlists.playlistLastPlayed)) add(key);
   for (const [key, order] of Object.entries(playlists.playlistTrackOrders)) {
     add(key);
     for (const trackId of order) add(trackId);
@@ -259,6 +276,16 @@ function collectIds(): Set<string> {
 
 function overrideId(key: string): string {
   return key.slice(key.indexOf(":") + 1);
+}
+
+function shuffledSourceId(key: string): string | null {
+  const idx = key.indexOf(":");
+  return idx > 0 ? key.slice(idx + 1) : null;
+}
+
+function remapShuffledSourceKey(key: string, remap: Remap): string {
+  const id = shuffledSourceId(key);
+  return id == null ? key : `${key.slice(0, key.indexOf(":"))}:${remap(id)}`;
 }
 
 function applyRemap(remap: Remap): void {
@@ -395,6 +422,12 @@ function applyRemap(remap: Remap): void {
       };
     }),
     originalOrderIds: queue.originalOrderIds?.map(remap) ?? null,
+    shuffledSources: Object.fromEntries(
+      Object.entries(queue.shuffledSources).map(([key, value]) => [
+        remapShuffledSourceKey(key, remap),
+        value,
+      ]),
+    ),
     source: queue.source
       ? {
           ...queue.source,
@@ -466,11 +499,34 @@ function applyRemap(remap: Remap): void {
         { ...entry, artistKeys: entry.artistKeys.map(remap) },
       ]),
     ),
+    unrecommendedTracks: Object.fromEntries(
+      Object.entries(hidden.unrecommendedTracks).map(([key, entry]) => [
+        remap(key),
+        {
+          ...entry,
+          albumId: remapOptional(entry.albumId, remap),
+          coverArt: remapArtworkId(entry.coverArt, remap),
+        },
+      ]),
+    ),
+    unrecommendedArtists: Object.fromEntries(
+      Object.entries(hidden.unrecommendedArtists).map(([key, entry]) => [
+        remap(key),
+        { ...entry, coverArt: remapArtworkId(entry.coverArt, remap) },
+      ]),
+    ),
+    unrecommendedAlbums: Object.fromEntries(
+      Object.entries(hidden.unrecommendedAlbums).map(([key, entry]) => [
+        remap(key),
+        { ...entry, coverArt: remapArtworkId(entry.coverArt, remap) },
+      ]),
+    ),
   });
 
   const playlists = usePlaylists.getState();
   usePlaylists.setState({
     playlistSorts: remapKeys(playlists.playlistSorts, remap),
+    playlistLastPlayed: remapKeys(playlists.playlistLastPlayed, remap),
     playlistTrackOrders: Object.fromEntries(
       Object.entries(playlists.playlistTrackOrders).map(([key, order]) => [
         remap(key),

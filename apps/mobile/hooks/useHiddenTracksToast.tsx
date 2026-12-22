@@ -1,6 +1,7 @@
 import Undo2 from "lucide-react-native/icons/undo-2";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useWindowDimensions } from "react-native";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import { HStack } from "@/components/ui/hstack";
@@ -22,6 +23,7 @@ export function useHiddenTracksToast() {
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const { t } = useTranslation();
   const toast = useToast();
+  const { width } = useWindowDimensions();
 
   return useCallback(
     (description: string, onUndo?: () => void) => {
@@ -30,7 +32,7 @@ export function useHiddenTracksToast() {
         placement: "top",
         duration: onUndo ? TOAST_DURATION.long : TOAST_DURATION.default,
         render: ({ id }) => (
-          <Toast action="success">
+          <Toast action="success" style={{ maxWidth: width - 24 }}>
             <HStack className="items-center gap-x-6">
               <VStack className="shrink">
                 <ToastTitle>{t("app.shared.toastSuccessTitle")}</ToastTitle>
@@ -60,6 +62,6 @@ export function useHiddenTracksToast() {
         ),
       });
     },
-    [toast, t, white],
+    [toast, t, white, width],
   );
 }

@@ -105,6 +105,7 @@ async function corroborate(
   url: string,
   key: SessionKey,
   endpoint: string | undefined,
+  code: number,
 ): Promise<void> {
   for (let attempt = 1; attempt <= CORROBORATION_ATTEMPTS; attempt++) {
     if (attempt > 1) await backgroundSleep(CORROBORATION_RETRY_DELAY_MS);
@@ -119,8 +120,8 @@ async function corroborate(
         reportedEndpoints.add(key);
         reportError(
           {
-            code: 40,
-            message: "Subsonic error 40 on a session the server still accepts",
+            code,
+            message: `Subsonic error ${code} on a session the server still accepts`,
           },
           {
             area: "auth",
@@ -154,13 +155,14 @@ async function corroborate(
 }
 
 /**
- * Record that a Subsonic request came back with error 40, and decide — out of
- * band — whether that means the session is over.
+ * Record that a Subsonic request came back with error 40 (or 44, an API key the
+ * server no longer knows), and decide — out of band — whether that means the
+ * session is over.
  *
  * Fire-and-forget: returns immediately, never throws, and at most one
  * corroboration round runs at a time.
  */
-export function noteSubsonicAuthFailure(endpoint?: string): void {
+export function noteSubsonicAuthFailure(endpoint?: string, code = 40): void {
   const { isAuthenticated, url, serverType, serverId, username } =
     useAuthBase.getState();
   // Nothing to corroborate: no session, no server, or an on-device library that
@@ -179,7 +181,7 @@ export function noteSubsonicAuthFailure(endpoint?: string): void {
   if (!getIsOnline()) return;
 
   inFlight = true;
-  void corroborate(url, { serverId, username }, endpoint).finally(() => {
+  void corroborate(url, { serverId, username }, endpoint, code).finally(() => {
     inFlight = false;
   });
 }

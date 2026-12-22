@@ -41,6 +41,9 @@ interface PlaylistsStore {
   setPlaylistTrackOrder: (playlistId: string, order: string[]) => void;
   clearPlaylistTrackOrder: (playlistId: string) => void;
   clearPlaylistPreferences: (playlistId: string) => void;
+  // When each playlist was last played from this app (no server tracks it).
+  playlistLastPlayed: Record<string, number>;
+  markPlaylistPlayed: (playlistId: string) => void;
   deletedPlaylists: Record<string, true>;
   markPlaylistDeleted: (playlistId: string) => void;
   reconcileDeletedPlaylists: (existingIds: string[]) => void;
@@ -129,6 +132,7 @@ const usePlaylistsBase = create<PlaylistsStore>()(
           !(playlistId in state.playlistSorts) &&
           !(playlistId in state.playlistTrackOrders) &&
           !(playlistId in state.playlistFolderAssignments) &&
+          !(playlistId in state.playlistLastPlayed) &&
           staleLinks.length === 0
         ) {
           return;
@@ -138,6 +142,8 @@ const usePlaylistsBase = create<PlaylistsStore>()(
           state.playlistTrackOrders;
         const { [playlistId]: _folder, ...playlistFolderAssignments } =
           state.playlistFolderAssignments;
+        const { [playlistId]: _played, ...playlistLastPlayed } =
+          state.playlistLastPlayed;
         const smartPlaylistSnapshots = { ...state.smartPlaylistSnapshots };
         for (const [smartId] of staleLinks)
           delete smartPlaylistSnapshots[smartId];
@@ -145,8 +151,18 @@ const usePlaylistsBase = create<PlaylistsStore>()(
           playlistSorts,
           playlistTrackOrders,
           playlistFolderAssignments,
+          playlistLastPlayed,
           smartPlaylistSnapshots,
         });
+      },
+      playlistLastPlayed: {},
+      markPlaylistPlayed: (playlistId: string) => {
+        set((state) => ({
+          playlistLastPlayed: {
+            ...state.playlistLastPlayed,
+            [playlistId]: Date.now(),
+          },
+        }));
       },
       // Ids the server no longer has. Persisted because a shortcut kept for its
       // downloads outlives the session that discovered the deletion, and every
@@ -284,6 +300,7 @@ const usePlaylistsBase = create<PlaylistsStore>()(
         set({
           playlistSorts: {},
           playlistTrackOrders: {},
+          playlistLastPlayed: {},
           deletedPlaylists: {},
           smartPlaylistSnapshots: {},
           playlistFolders: {},

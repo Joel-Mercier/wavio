@@ -35,6 +35,7 @@ import {
   resolveTargetDirectory,
 } from "@/services/offline/downloadDestination";
 import { albumSegments, exportFileName } from "@/services/offline/fileNaming";
+import { reconcileDownloads } from "@/services/offline/missingDownloads";
 import { ensureFreshAccessToken } from "@/services/oidc/session";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAppBase } from "@/stores/app";
@@ -47,6 +48,7 @@ import useOffline, {
   type OfflineTrack,
   type QueuedTrack,
 } from "@/stores/offline";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { logError } from "@/utils/log";
 import type { Child } from "../openSubsonic/types";
 
@@ -246,12 +248,12 @@ export class OfflineDownloadService {
 
   private constructor() {
     subscribeConnectionType((type) => {
-      if (type === "wifi") this.resumeAfterFailures();
+      if (isUnmeteredConnection(type)) this.resumeAfterFailures();
     });
     // Connectivity alone isn't enough: a cellular→offline→cellular round trip
-    // never reports type "wifi", and a server that stops answering while the
-    // device stays online doesn't change the connection type at all. Both leave
-    // a queue that only the effective-online signal can restart.
+    // never reports an unmetered type, and a server that stops answering while
+    // the device stays online doesn't change the connection type at all. Both
+    // leave a queue that only the effective-online signal can restart.
     subscribeEffectiveOnline(() => {
       if (getIsEffectivelyOnline()) this.resumeAfterFailures();
     });
@@ -479,6 +481,12 @@ export class OfflineDownloadService {
       this.retryTimer = null;
     }
 
+    offlineStore.removeManyDownloadedTracks(
+      reconcileDownloads(offlineStore.downloadedTracks, currentAuthScope(), {
+        thorough: false,
+      }).missing,
+    );
+
     const sized: OfflineTrack[] = [];
     for (const track of offlineStore.getDownloadedTracksList()) {
       if (track.size > 0) continue;
@@ -550,7 +558,7 @@ export class OfflineDownloadService {
     // by a drain kicked from executeDownload's finally.
     if (this.retryTimer) return;
 
-    if (downloadsWifiOnly && getConnectionType() !== "wifi") {
+    if (downloadsWifiOnly && !isUnmeteredConnection(getConnectionType())) {
       this.pauseQueued();
       return;
     }

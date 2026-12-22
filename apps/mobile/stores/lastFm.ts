@@ -52,6 +52,7 @@ interface LastFmStore {
   userName: string | null;
   scrobblingEnabled: boolean;
   submitNowPlaying: boolean;
+  submitOnWifiOnly: boolean;
   syncLoves: boolean;
   sessionInvalid: boolean;
   lastValidatedAt: number | null;
@@ -61,6 +62,7 @@ interface LastFmStore {
   setSession: (session: { sessionKey: string; userName: string }) => void;
   setScrobblingEnabled: (enabled: boolean) => void;
   setSubmitNowPlaying: (enabled: boolean) => void;
+  setSubmitOnWifiOnly: (enabled: boolean) => void;
   setSyncLoves: (enabled: boolean) => void;
   setSessionInvalid: (invalid: boolean) => void;
   setServerIsScrobbling: (state: ServerScrobbleState) => void;
@@ -91,6 +93,7 @@ const initialState = {
   // unless the server is already scrobbling for them.
   scrobblingEnabled: false,
   submitNowPlaying: true,
+  submitOnWifiOnly: false,
   // Off by default: unlike a scrobble, this *writes* to the user's Last.fm
   // account every time they tap a heart, so it has to be asked for.
   syncLoves: false,
@@ -129,6 +132,9 @@ const useLastFmBase = create<LastFmStore>()(
       },
       setSubmitNowPlaying: (submitNowPlaying) => {
         set({ submitNowPlaying });
+      },
+      setSubmitOnWifiOnly: (submitOnWifiOnly) => {
+        set({ submitOnWifiOnly });
       },
       setSyncLoves: (syncLoves) => {
         set({ syncLoves });
@@ -222,6 +228,7 @@ const useLastFmBase = create<LastFmStore>()(
         userName: state.userName,
         scrobblingEnabled: state.scrobblingEnabled,
         submitNowPlaying: state.submitNowPlaying,
+        submitOnWifiOnly: state.submitOnWifiOnly,
         syncLoves: state.syncLoves,
         sessionInvalid: state.sessionInvalid,
         lastValidatedAt: state.lastValidatedAt,

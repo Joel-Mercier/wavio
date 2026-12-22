@@ -153,6 +153,7 @@ interface PodcastsStore {
   clearFavoritePodcasts: () => void;
   podcastProgress: PodcastProgressEntry[];
   setPodcastProgress: (entry: PodcastProgressEntry) => void;
+  mergePodcastProgress: (entries: PodcastProgressEntry[]) => void;
   clearPodcastProgress: (id: string) => void;
   clearAllPodcastProgress: () => void;
   getRecommendationParams: () => RecommendationParams;
@@ -265,6 +266,22 @@ export const usePodcastsBase = create<PodcastsStore>()(
             entry,
             ...state.podcastProgress.filter((item) => item.id !== entry.id),
           ];
+          if (next.length > MAX_PROGRESS_ENTRIES) {
+            next.length = MAX_PROGRESS_ENTRIES;
+          }
+          return { podcastProgress: next };
+        });
+      },
+      // Entries that come with their own time (another device's progress): kept
+      // newest first, so an old one never displaces a more recent entry.
+      mergePodcastProgress: (entries) => {
+        if (entries.length === 0) return;
+        set((state) => {
+          const incoming = new Set(entries.map((entry) => entry.id));
+          const next = [
+            ...entries,
+            ...state.podcastProgress.filter((item) => !incoming.has(item.id)),
+          ].sort((a, b) => b.updatedAt - a.updatedAt);
           if (next.length > MAX_PROGRESS_ENTRIES) {
             next.length = MAX_PROGRESS_ENTRIES;
           }

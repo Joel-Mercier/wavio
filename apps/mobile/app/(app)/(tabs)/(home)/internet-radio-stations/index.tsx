@@ -5,6 +5,7 @@ import { type ReactElement, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import CustomizeHomeCard from "@/components/home/CustomizeHomeCard";
 import HomeTabsNav from "@/components/home/HomeTabsNav";
 import FavoriteRadioStationListItem from "@/components/internetRadioStations/FavoriteRadioStationListItem";
@@ -34,7 +35,7 @@ import {
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import useApp from "@/stores/app";
 
-export default function InternetRadioStationsScreen() {
+function InternetRadioStationsScreen() {
   const { t } = useTranslation();
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
   const screenBottomPadding = useScreenBottomPadding();
@@ -224,3 +225,5 @@ function TagRow({ tag }: { tag: string }) {
     />
   );
 }
+
+export default withFeatureGate("internetRadio", InternetRadioStationsScreen);

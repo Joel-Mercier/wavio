@@ -104,8 +104,13 @@ export default function ProfileScreen() {
     hasNavidromeNative ? "" : username,
   );
   const error = useNavidrome ? navidromeError : subsonicError;
-  const { data: ndPlaylistsData } = useNavidromePlaylistsByOwner(targetOwnerId);
-  const { data: playlistsData } = usePlaylists({ username });
+  const { data: ndPlaylistsData, error: ndPlaylistsError } =
+    useNavidromePlaylistsByOwner(targetOwnerId);
+  const { data: playlistsData, error: playlistsError } = usePlaylists({
+    username,
+  });
+  const listError =
+    error ?? (hasNavidromeNative ? ndPlaylistsError : playlistsError);
   const fetchedUsername = useNavidrome
     ? navidromeUser?.userName
     : subsonicData?.user?.username;
@@ -198,14 +203,17 @@ export default function ProfileScreen() {
                 {t("app.profile.playlists")}
               </Heading>
             </VStack>
-            {error && (
-              <Box className="px-6">
-                <ErrorDisplay error={error} />
-              </Box>
-            )}
           </>
         }
-        ListEmptyComponent={<EmptyDisplay />}
+        ListEmptyComponent={
+          listError ? (
+            <Box className="px-6 my-4">
+              <ErrorDisplay error={listError} />
+            </Box>
+          ) : (
+            <EmptyDisplay />
+          )
+        }
         contentContainerStyle={{
           paddingBottom: screenBottomPadding,
         }}

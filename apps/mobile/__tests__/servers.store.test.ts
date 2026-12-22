@@ -134,6 +134,42 @@ describe("servers store actions", () => {
     expect(users.find((u) => u.username === "drop")).toBeUndefined();
   });
 
+  it("remembers an API-key sign-in and forgets it on a password one", () => {
+    const s = useServersBase
+      .getState()
+      .addServer({ name: "A", url: "https://a.example.com" });
+    const { addOrUpdateUser } = useServersBase.getState();
+    addOrUpdateUser({ serverId: s.id, username: "u", authMethod: "apiKey" });
+    expect(useServersBase.getState().getUsersForServer(s.id)).toEqual([
+      { serverId: s.id, username: "u", authMethod: "apiKey" },
+    ]);
+    addOrUpdateUser({ serverId: s.id, username: "u", password: "pw" });
+    expect(useServersBase.getState().getUsersForServer(s.id)).toEqual([
+      { serverId: s.id, username: "u", password: "pw" },
+    ]);
+  });
+
+  it("syncServerUsers keeps how a surviving user signs in", () => {
+    const s = useServersBase
+      .getState()
+      .addServer({ name: "A", url: "https://a.example.com" });
+    useServersBase.getState().addOrUpdateUser({
+      serverId: s.id,
+      username: "keep",
+      password: "nds_key",
+      authMethod: "apiKey",
+    });
+    useServersBase.getState().syncServerUsers(s.id, ["keep"]);
+    expect(useServersBase.getState().getUsersForServer(s.id)).toEqual([
+      {
+        serverId: s.id,
+        username: "keep",
+        password: "nds_key",
+        authMethod: "apiKey",
+      },
+    ]);
+  });
+
   it("treats usernames differing in case as one user where the server does", () => {
     const s = useServersBase.getState().addServer({
       name: "N",

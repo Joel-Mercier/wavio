@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useGetInternetRadioStations } from "@/hooks/backend/useInternetRadioStations";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useSyncServerFavorites } from "@/hooks/useServerFavoritesSync";
+import { useFeatureEnabled } from "@/services/features";
 import type { InternetRadioStation } from "@/services/openSubsonic/types";
 import useApp from "@/stores/app";
 import { useCurrentAuthScope } from "@/stores/auth";
@@ -33,6 +34,8 @@ const favoriteId = (fav: FavoriteRadioStation) => fav.id;
 // prunes favorites whose station was deleted on the server.
 export function useSyncServerRadioFavorites() {
   const capabilities = useCapabilities();
+  const enabled =
+    useFeatureEnabled("internetRadio") && capabilities.internetRadio;
   const favorites = useRadioStations((s) => s.favoriteRadioStations);
   const removeFavoriteRadioStation = useRadioStations(
     (s) => s.removeFavoriteRadioStation,
@@ -41,7 +44,7 @@ export function useSyncServerRadioFavorites() {
     (s) => s.updateFavoriteRadioStation,
   );
   const { data, isLoading, isError } = useGetInternetRadioStations({
-    enabled: capabilities.internetRadio,
+    enabled,
   });
 
   const reconcile = useCallback(
@@ -62,7 +65,7 @@ export function useSyncServerRadioFavorites() {
   );
 
   useSyncServerFavorites({
-    enabled: capabilities.internetRadio,
+    enabled,
     isLoading,
     isError,
     live: data?.internetRadioStations?.internetRadioStation ?? [],

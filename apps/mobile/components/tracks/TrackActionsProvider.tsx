@@ -1,7 +1,6 @@
-import {
+import BottomSheet, {
   type BottomSheetModal,
   BottomSheetScrollView,
-  type BottomSheetScrollViewMethods,
 } from "@gorhom/bottom-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
@@ -28,6 +27,8 @@ import Radar from "lucide-react-native/icons/radar";
 import Share2 from "lucide-react-native/icons/share-2";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import Star from "lucide-react-native/icons/star";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import User from "lucide-react-native/icons/user";
 import UserCheck from "lucide-react-native/icons/user-check";
 import Waypoints from "lucide-react-native/icons/waypoints";
@@ -47,7 +48,9 @@ import { Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import MusicBrainz from "@/assets/images/musicbrainz.svg";
-import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
+import CenteredBottomSheetModal, {
+  renderBackdrop,
+} from "@/components/CenteredBottomSheetModal";
 import DangerZone, {
   DangerZoneDeleteRow,
 } from "@/components/deletion/DangerZone";
@@ -55,6 +58,7 @@ import DeleteFilesDialog, {
   type DeletionTarget,
 } from "@/components/deletion/DeleteFilesDialog";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import FrozenWhileHidden from "@/components/FrozenWhileHidden";
 import RatingModal from "@/components/RatingModal";
 import ShareOptionsSheet from "@/components/shares/ShareOptionsSheet";
 import TrackInfoModal from "@/components/tracks/TrackInfoModal";
@@ -94,10 +98,17 @@ import {
   useIsTrackAvailableOffline,
 } from "@/hooks/offline";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useCenteredSheetLayout } from "@/hooks/useCenteredSheetLayout";
 import { useFileDeletionAvailable } from "@/hooks/useFileDeletion";
-import { useBlockedArtist, useHiddenReason } from "@/hooks/useHiddenTracks";
+import {
+  useBlockedArtist,
+  useHiddenReason,
+  useUnrecommendedCause,
+  useUnrecommendedReason,
+} from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { usePersistentBottomSheet } from "@/hooks/usePersistentBottomSheet";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
 import { isTlsTrustFailure } from "@/services/errorReporting";
@@ -105,8 +116,11 @@ import {
   allowArtist,
   allowTrack,
   hideTrack,
+  recommendCause,
+  recommendTrack,
   restoreToQueue,
   unhideTrack,
+  unrecommendTrack,
 } from "@/services/hiddenTracks";
 import { isPermanentWriteRefusal } from "@/services/notFound";
 import { offlineDownloadService } from "@/services/offline";
@@ -124,6 +138,10 @@ import { ARTWORK_THUMB_SIZE, artworkUrl } from "@/utils/artwork";
 import { childToTrack } from "@/utils/childToTrack";
 import { logError } from "@/utils/log";
 import { TOAST_DURATION } from "@/utils/toastDuration";
+import {
+  recommendCauseLabel,
+  recommendedCauseMessage,
+} from "@/utils/unrecommendedCauseText";
 
 export interface TrackActionsContextValue {
   index?: number;
@@ -226,6 +244,8 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const hiddenReason = useHiddenReason(track);
   const blockedArtist = useBlockedArtist(track);
   const isTrackHidden = hiddenReason != null;
+  const unrecommendedReason = useUnrecommendedReason(track);
+  const unrecommendedCause = useUnrecommendedCause(track);
   const isUpcomingInQueue = useQueue((state) =>
     track
       ? removableQueueIndices(
@@ -244,9 +264,16 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const [clipboardText, setClipboardText] = useState("");
   const [clipoardCopyDone, setClipoardCopyDone] = useState(false);
 
-  const bottomSheetModalRef = useRef<BottomSheetModal>(null);
-
-  const sheetScrollRef = useRef<BottomSheetScrollViewMethods>(null);
+  const {
+    sheetRef: menuRef,
+    scrollRef: sheetScrollRef,
+    openCount: menuOpenCount,
+    visible: menuVisible,
+    requestOpen: requestMenuOpen,
+    close: closeMenu,
+    handleChange: handleMenuChange,
+  } = usePersistentBottomSheet();
+  const { style: menuStyle, ...menuLayout } = useCenteredSheetLayout();
   const bottomSheetShareModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetShareOptionsModalRef = useRef<BottomSheetModal>(null);
   const bottomSheetArtistsModalRef = useRef<BottomSheetModal>(null);
@@ -255,9 +282,9 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
     (nextTrack: Child, nextCtx: TrackActionsContextValue = {}) => {
       setTrack(nextTrack);
       setCtx(nextCtx);
-      bottomSheetModalRef.current?.present();
+      requestMenuOpen();
     },
-    [],
+    [requestMenuOpen],
   );
 
   const addToQueue = useCallback(
@@ -430,7 +457,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   );
 
   const handleGoToArtistPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (hasMultipleArtists) {
       bottomSheetArtistsModalRef.current?.present();
       return;
@@ -448,7 +475,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleGoToAlbumPress = () => {
     if (!track?.albumId) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate(`/albums/${track.albumId}`);
   };
 
@@ -460,7 +487,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handlePlayNextPress = () => {
     if (!track) return;
     const added = useQueue.getState().enqueueNext(childToTrack(track));
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (added === 0) return;
     toast.show({
       placement: "top",
@@ -479,7 +506,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleAddToQueuePress = () => {
     if (!track) return;
     const added = useQueue.getState().addToQueue(childToTrack(track));
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (added === 0) return;
     toast.show({
       placement: "top",
@@ -497,7 +524,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRemoveFromQueuePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const { queue, currentIndex, removeAtIndices } = useQueue.getState();
     const indices = removableQueueIndices(
       queue,
@@ -513,7 +540,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleHidePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const hidden = track;
     const removed = hideTrack(hidden);
     showHiddenToast(
@@ -527,7 +554,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleUnhidePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     unhideTrack(track.id);
     showHiddenToast(
       t("app.hiddenTracks.trackUnhiddenMessage", { title: track.title }),
@@ -536,7 +563,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAllowTrackPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     allowTrack(track);
     showHiddenToast(
       t("app.hiddenTracks.trackAllowedMessage", { title: track.title }),
@@ -545,7 +572,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAllowArtistPress = () => {
     if (!blockedArtist) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     allowArtist(blockedArtist.id);
     showHiddenToast(
       t("app.hiddenTracks.artistAllowedMessage", {
@@ -554,13 +581,45 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const handleUnrecommendPress = () => {
+    if (!track) return;
+    closeMenu();
+    const unrecommended = track;
+    const removed = unrecommendTrack(unrecommended);
+    showHiddenToast(
+      t("app.hiddenTracks.trackUnrecommendedMessage", {
+        title: unrecommended.title,
+      }),
+      () => {
+        recommendTrack(unrecommended.id);
+        restoreToQueue(removed);
+      },
+    );
+  };
+
+  const handleRecommendPress = () => {
+    if (!track) return;
+    closeMenu();
+    recommendTrack(track.id);
+    showHiddenToast(
+      t("app.hiddenTracks.trackRecommendedMessage", { title: track.title }),
+    );
+  };
+
+  const handleRecommendCausePress = () => {
+    if (!unrecommendedCause) return;
+    closeMenu();
+    recommendCause(unrecommendedCause);
+    showHiddenToast(recommendedCauseMessage(t, unrecommendedCause));
+  };
+
   const createShareLink = (options?: ShareLinkOptions) => {
     if (!track) return;
     doShare.mutate(
       { id: track.id, ...options },
       {
         onSuccess: (data) => {
-          bottomSheetModalRef.current?.dismiss();
+          closeMenu();
           setClipboardText(data?.shares?.share?.[0]?.url ?? "");
           queryClient.invalidateQueries({ queryKey: ["shares"] });
           bottomSheetShareModalRef.current?.present();
@@ -598,7 +657,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleSharePress = () => {
     if (!track) return;
     if (canTranscodeShares) {
-      bottomSheetModalRef.current?.dismiss();
+      closeMenu();
       bottomSheetShareOptionsModalRef.current?.present();
       return;
     }
@@ -607,7 +666,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAddToPlaylistPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/playlists/add-to-playlist",
       params: { ids: [track.id] },
@@ -621,7 +680,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   // round trip on the one action that exists to be instant.
   const handleQuickAddToPlaylistPress = () => {
     if (!track || !quickTarget) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     const cached = queryClient.getQueryData<{ playlist: PlaylistWithSongs }>([
       "playlist",
       quickTarget.id,
@@ -694,25 +753,25 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleSelectMultiplePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     useTrackSelection.getState().enter(track);
   };
 
   const handleRemoveFromPlaylistPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (ctx.handleRemoveFromPlaylist && ctx.index !== undefined) {
       ctx.handleRemoveFromPlaylist(ctx.index.toString());
     }
   };
 
   const handleInfoPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowInfoModal(true);
   };
 
   const handleDeleteFilePress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setDeleteTarget({
       kind: "tracks",
       tracks: [{ id: track.id, title: track.title, albumId: track.albumId }],
@@ -721,7 +780,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleSimilarSongsPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/tracks/[id]/similar",
       params: { id: track.id, title: track.title, artist: track.artist },
@@ -730,7 +789,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleAudioMuseSimilarPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/tracks/[id]/audiomuse-similar",
       params: { id: track.id, title: track.title },
@@ -741,7 +800,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   // screen.
   const handleAudioMuseSongPathPress = () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     router.navigate({
       pathname: "/playlists/new-path",
       params: {
@@ -755,7 +814,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   const handleCloseInfoModal = () => setShowInfoModal(false);
 
   const handleCreditsPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowCreditsModal(true);
   };
 
@@ -768,7 +827,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (permissionResponse?.status !== "granted") {
       await requestPermission();
     }
@@ -808,7 +867,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   };
 
   const handleRatingPress = () => {
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     setShowRatingModal(true);
   };
 
@@ -901,7 +960,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleMusicBrainzPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     if (
       track?.musicBrainzId &&
       (await Linking.canOpenURL(
@@ -916,7 +975,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleOfflineDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     try {
       await offlineDownloadService.downloadTrack(track);
       toast.show({
@@ -950,7 +1009,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
 
   const handleRemoveOfflineDownloadPress = async () => {
     if (!track) return;
-    bottomSheetModalRef.current?.dismiss();
+    closeMenu();
     try {
       await offlineDownloadService.removeDownloadedTrack(track.id);
       toast.show({
@@ -1068,388 +1127,455 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
           </Box>
         </BottomSheetScrollView>
       </CenteredBottomSheetModal>
-      <CenteredBottomSheetModal
-        ref={bottomSheetModalRef}
-        backgroundStyle={{ backgroundColor: "rgb(41, 41, 41)" }}
-        handleIndicatorStyle={{ backgroundColor: "#b3b3b3" }}
-      >
-        <BottomSheetScrollView
-          ref={sheetScrollRef}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ alignItems: "center" }}
+      <FrozenWhileHidden visible={menuVisible} updateOnHide>
+        <BottomSheet
+          ref={menuRef}
+          index={-1}
+          enablePanDownToClose
+          {...menuLayout}
+          style={menuStyle}
+          // Like a modal's, the backdrop only exists while the sheet is shown: a
+          // transparent one left over the whole app would still be a screen-reader
+          // button.
+          backdropComponent={menuVisible ? renderBackdrop : undefined}
+          onChange={handleMenuChange}
+          backgroundStyle={{ backgroundColor: "rgb(41, 41, 41)" }}
+          handleIndicatorStyle={{ backgroundColor: "#b3b3b3" }}
         >
-          {track && (
-            <Box className="p-6 w-full mb-12">
-              <HStack className="items-center">
-                {track.coverArt ? (
-                  <Image
-                    source={{
-                      uri: artworkUrl(track.coverArt, ARTWORK_THUMB_SIZE),
-                    }}
-                    className="w-16 h-16 rounded-md aspect-square"
-                    alt="Track cover"
-                  />
-                ) : (
-                  <Box className="w-16 h-16 aspect-square rounded-md bg-primary-800 items-center justify-center">
-                    <AudioLines size={24} color={white} />
-                  </Box>
-                )}
-                <VStack className="ml-4 flex-1">
-                  <Heading
-                    className="text-white font-normal"
-                    size="lg"
-                    numberOfLines={1}
-                  >
-                    {track.title}
-                  </Heading>
-                  <Text numberOfLines={1} className="text-md text-primary-100">
-                    {track.artist || t("app.shared.unknownArtist")} ⦁{" "}
-                    {track.album || t("app.shared.unknownAlbum")}
-                  </Text>
-                </VStack>
-              </HStack>
-              <VStack className="mt-6 gap-y-8">
-                {!track.starred && (
-                  <FadeOutScaleDown onPress={handleFavoritePress}>
-                    <HStack className="items-center">
-                      <Heart size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.addToFavorites")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {quickTarget && (
-                  <FadeOutScaleDown
-                    testID="track-quick-add-to-playlist-button"
-                    onPress={handleQuickAddToPlaylistPress}
-                  >
-                    <HStack className="items-center">
-                      <PlusCircle size={24} color={gray200} />
-                      <Text
-                        className="ml-4 text-lg text-gray-200 flex-1"
+          <BottomSheetScrollView
+            ref={sheetScrollRef}
+            accessibilityElementsHidden={!menuVisible}
+            importantForAccessibility={
+              menuVisible ? "auto" : "no-hide-descendants"
+            }
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ alignItems: "center" }}
+          >
+            <FrozenWhileHidden visible={menuVisible}>
+              {track && (
+                <Box className="p-6 w-full mb-12">
+                  <HStack className="items-center">
+                    {track.coverArt ? (
+                      <Image
+                        source={{
+                          uri: artworkUrl(track.coverArt, ARTWORK_THUMB_SIZE),
+                        }}
+                        className="w-16 h-16 rounded-md aspect-square"
+                        alt="Track cover"
+                      />
+                    ) : (
+                      <Box className="w-16 h-16 aspect-square rounded-md bg-primary-800 items-center justify-center">
+                        <AudioLines size={24} color={white} />
+                      </Box>
+                    )}
+                    <VStack className="ml-4 flex-1">
+                      <Heading
+                        className="text-white font-normal"
+                        size="lg"
                         numberOfLines={1}
                       >
-                        {t("app.tracks.addToLastPlaylist", {
-                          name: quickTarget.name,
-                        })}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                <FadeOutScaleDown onPress={handleAddToPlaylistPress}>
-                  <HStack className="items-center">
-                    <PlusCircle size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {inPlaylistContext
-                        ? t("app.tracks.addToAnotherPlaylist")
-                        : t("app.tracks.addToPlaylist")}
-                    </Text>
-                  </HStack>
-                </FadeOutScaleDown>
-                {inPlaylistContext && (
-                  <FadeOutScaleDown onPress={handleRemoveFromPlaylistPress}>
-                    <HStack className="items-center">
-                      <CircleX size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.removeFromPlaylist")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                <FadeOutScaleDown
-                  onPress={handleGoToArtistPress}
-                  disabled={!artistReachable}
-                >
-                  <HStack className="items-center">
-                    <User size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {t("app.tracks.goToArtist", {
-                        count: trackArtists.length || 1,
-                      })}
-                    </Text>
-                  </HStack>
-                </FadeOutScaleDown>
-                {track.albumId && (
-                  <FadeOutScaleDown
-                    onPress={handleGoToAlbumPress}
-                    disabled={!albumReachable}
-                  >
-                    <HStack className="items-center">
-                      <Disc3 size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.goToAlbum")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {!isTrackHidden && (
-                  <FadeOutScaleDown onPress={handlePlayNextPress}>
-                    <HStack className="items-center">
-                      <ListStart size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.playNext")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {!isTrackHidden && (
-                  <FadeOutScaleDown onPress={handleAddToQueuePress}>
-                    <HStack className="items-center">
-                      <ListPlus size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.addToQueue")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {isUpcomingInQueue && (
-                  <FadeOutScaleDown
-                    testID="track-remove-from-queue-button"
-                    onPress={handleRemoveFromQueuePress}
-                  >
-                    <HStack className="items-center">
-                      <ListX size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.queue.removeFromQueue")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {hiddenReason === null && (
-                  <FadeOutScaleDown
-                    testID="track-hide-button"
-                    onPress={handleHidePress}
-                  >
-                    <HStack className="items-center">
-                      <EyeOff size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.hiddenTracks.hideTrack")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {hiddenReason === "track" && (
-                  <FadeOutScaleDown
-                    testID="track-unhide-button"
-                    onPress={handleUnhidePress}
-                  >
-                    <HStack className="items-center">
-                      <Eye size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.hiddenTracks.unhideTrack")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {hiddenReason === "artist" && (
-                  <FadeOutScaleDown
-                    testID="track-allow-button"
-                    onPress={handleAllowTrackPress}
-                  >
-                    <HStack className="items-center">
-                      <Eye size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.hiddenTracks.allowTrack")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {hiddenReason === "artist" && blockedArtist && (
-                  <FadeOutScaleDown
-                    testID="track-allow-artist-button"
-                    onPress={handleAllowArtistPress}
-                  >
-                    <HStack className="items-center">
-                      <UserCheck size={24} color={gray200} />
+                        {track.title}
+                      </Heading>
                       <Text
-                        className="ml-4 text-lg text-gray-200 flex-1"
                         numberOfLines={1}
+                        className="text-md text-primary-100"
                       >
-                        {t("app.hiddenTracks.allowArtistNamed", {
-                          name:
-                            blockedArtist.name || t("app.shared.unknownArtist"),
-                        })}
+                        {track.artist || t("app.shared.unknownArtist")} ⦁{" "}
+                        {track.album || t("app.shared.unknownAlbum")}
                       </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                <FadeOutScaleDown
-                  testID="track-select-multiple-button"
-                  onPress={handleSelectMultiplePress}
-                >
-                  <HStack className="items-center">
-                    <ListChecks size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {t("app.tracks.selectMultiple")}
-                    </Text>
+                    </VStack>
                   </HStack>
-                </FadeOutScaleDown>
-                {capabilities.offlineDownload &&
-                  !isDownloading &&
-                  !isDownloaded && (
-                    <FadeOutScaleDown
-                      onPress={handleOfflineDownloadPress}
-                      disabled={!isOnline}
-                    >
+                  <VStack className="mt-6 gap-y-8">
+                    {!track.starred && (
+                      <FadeOutScaleDown onPress={handleFavoritePress}>
+                        <HStack className="items-center">
+                          <Heart size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.addToFavorites")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {quickTarget && (
+                      <FadeOutScaleDown
+                        testID="track-quick-add-to-playlist-button"
+                        onPress={handleQuickAddToPlaylistPress}
+                      >
+                        <HStack className="items-center">
+                          <PlusCircle size={24} color={gray200} />
+                          <Text
+                            className="ml-4 text-lg text-gray-200 flex-1"
+                            numberOfLines={1}
+                          >
+                            {t("app.tracks.addToLastPlaylist", {
+                              name: quickTarget.name,
+                            })}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    <FadeOutScaleDown onPress={handleAddToPlaylistPress}>
                       <HStack className="items-center">
-                        <Box className="size-6 rounded-full bg-emerald-500 items-center justify-center">
-                          <ArrowDown size={20} color={black} />
-                        </Box>
-                        <Text className="ml-4 text-lg text-emerald-400">
-                          {t("app.tracks.downloadForOffline")}
+                        <PlusCircle size={24} color={gray200} />
+                        <Text className="ml-4 text-lg text-gray-200">
+                          {inPlaylistContext
+                            ? t("app.tracks.addToAnotherPlaylist")
+                            : t("app.tracks.addToPlaylist")}
                         </Text>
                       </HStack>
                     </FadeOutScaleDown>
-                  )}
-                {capabilities.offlineDownload && isDownloading && (
-                  <HStack className="items-center">
-                    <Download size={24} color={gray400} />
-                    <Text className="ml-4 text-lg text-gray-400">
-                      {t("app.tracks.downloadingForOffline")} (
-                      {downloadProgress?.progress || 0}%)
-                    </Text>
-                  </HStack>
-                )}
-                {capabilities.offlineDownload && isDownloaded && (
-                  <FadeOutScaleDown onPress={handleRemoveOfflineDownloadPress}>
-                    <HStack className="items-center">
-                      <X size={24} color={red500} />
-                      <Text className="ml-4 text-lg text-red-400">
-                        {t("app.tracks.removeOfflineDownload")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {capabilities.setRating && (
-                  <FadeOutScaleDown onPress={handleRatingPress}>
-                    <HStack className="items-center justify-between">
+                    {inPlaylistContext && (
+                      <FadeOutScaleDown onPress={handleRemoveFromPlaylistPress}>
+                        <HStack className="items-center">
+                          <CircleX size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.removeFromPlaylist")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    <FadeOutScaleDown
+                      onPress={handleGoToArtistPress}
+                      disabled={!artistReachable}
+                    >
                       <HStack className="items-center">
-                        <Star size={24} color={gray200} />
+                        <User size={24} color={gray200} />
                         <Text className="ml-4 text-lg text-gray-200">
-                          {t("app.tracks.rate")}
+                          {t("app.tracks.goToArtist", {
+                            count: trackArtists.length || 1,
+                          })}
                         </Text>
                       </HStack>
-                      <HStack className="items-center">
-                        {track?.userRating && (
-                          <Text className="ml-4 text-lg text-emerald-500">
-                            {track?.userRating}/5
+                    </FadeOutScaleDown>
+                    {track.albumId && (
+                      <FadeOutScaleDown
+                        onPress={handleGoToAlbumPress}
+                        disabled={!albumReachable}
+                      >
+                        <HStack className="items-center">
+                          <Disc3 size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.goToAlbum")}
                           </Text>
-                        )}
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {!isTrackHidden && (
+                      <FadeOutScaleDown onPress={handlePlayNextPress}>
+                        <HStack className="items-center">
+                          <ListStart size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.playNext")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {!isTrackHidden && (
+                      <FadeOutScaleDown onPress={handleAddToQueuePress}>
+                        <HStack className="items-center">
+                          <ListPlus size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.addToQueue")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {isUpcomingInQueue && (
+                      <FadeOutScaleDown
+                        testID="track-remove-from-queue-button"
+                        onPress={handleRemoveFromQueuePress}
+                      >
+                        <HStack className="items-center">
+                          <ListX size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.queue.removeFromQueue")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === null && (
+                      <FadeOutScaleDown
+                        testID="track-hide-button"
+                        onPress={handleHidePress}
+                      >
+                        <HStack className="items-center">
+                          <EyeOff size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.hiddenTracks.hideTrack")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === "track" && (
+                      <FadeOutScaleDown
+                        testID="track-unhide-button"
+                        onPress={handleUnhidePress}
+                      >
+                        <HStack className="items-center">
+                          <Eye size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.hiddenTracks.unhideTrack")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === "artist" && (
+                      <FadeOutScaleDown
+                        testID="track-allow-button"
+                        onPress={handleAllowTrackPress}
+                      >
+                        <HStack className="items-center">
+                          <Eye size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.hiddenTracks.allowTrack")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === "artist" && blockedArtist && (
+                      <FadeOutScaleDown
+                        testID="track-allow-artist-button"
+                        onPress={handleAllowArtistPress}
+                      >
+                        <HStack className="items-center">
+                          <UserCheck size={24} color={gray200} />
+                          <Text
+                            className="ml-4 text-lg text-gray-200 flex-1"
+                            numberOfLines={1}
+                          >
+                            {t("app.hiddenTracks.allowArtistNamed", {
+                              name:
+                                blockedArtist.name ||
+                                t("app.shared.unknownArtist"),
+                            })}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === null && unrecommendedReason === null && (
+                      <FadeOutScaleDown
+                        testID="track-unrecommend-button"
+                        onPress={handleUnrecommendPress}
+                      >
+                        <HStack className="items-center">
+                          <ThumbsDown size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.hiddenTracks.unrecommendTrack")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {hiddenReason === null &&
+                      unrecommendedReason === "track" && (
+                        <FadeOutScaleDown
+                          testID="track-recommend-button"
+                          onPress={handleRecommendPress}
+                        >
+                          <HStack className="items-center">
+                            <ThumbsUp size={24} color={gray200} />
+                            <Text className="ml-4 text-lg text-gray-200">
+                              {t("app.hiddenTracks.recommendTrack")}
+                            </Text>
+                          </HStack>
+                        </FadeOutScaleDown>
+                      )}
+                    {hiddenReason === null && unrecommendedCause && (
+                      <FadeOutScaleDown
+                        testID={`track-recommend-${unrecommendedCause.kind}-button`}
+                        onPress={handleRecommendCausePress}
+                      >
+                        <HStack className="items-center">
+                          <ThumbsUp size={24} color={gray200} />
+                          <Text
+                            className="ml-4 text-lg text-gray-200 flex-1"
+                            numberOfLines={1}
+                          >
+                            {recommendCauseLabel(t, unrecommendedCause)}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    <FadeOutScaleDown
+                      testID="track-select-multiple-button"
+                      onPress={handleSelectMultiplePress}
+                    >
+                      <HStack className="items-center">
+                        <ListChecks size={24} color={gray200} />
+                        <Text className="ml-4 text-lg text-gray-200">
+                          {t("app.tracks.selectMultiple")}
+                        </Text>
                       </HStack>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {capabilities.similarSongs && (
-                  <FadeOutScaleDown
-                    onPress={handleSimilarSongsPress}
-                    disabled={!isOnline}
-                  >
-                    <HStack className="items-center">
-                      <Sparkles size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.similarSongs")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {audioMuseSimilarAvailable && (
-                  <FadeOutScaleDown
-                    onPress={handleAudioMuseSimilarPress}
-                    disabled={!isOnline}
-                  >
-                    <HStack className="items-center">
-                      <Radar size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.audioMuseSimilarTracks")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {audioMuseSongPathAvailable && (
-                  <FadeOutScaleDown
-                    onPress={handleAudioMuseSongPathPress}
-                    disabled={!isOnline}
-                  >
-                    <HStack className="items-center">
-                      <Waypoints size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.audioMuseSongPath")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {capabilities.sharing && (
-                  <FadeOutScaleDown
-                    onPress={handleSharePress}
-                    disabled={!isOnline}
-                  >
-                    <HStack className="items-center">
-                      <Share2 size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.share")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                <FadeOutScaleDown onPress={handleInfoPress}>
-                  <HStack className="items-center">
-                    <Info size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {t("app.tracks.getInfo")}
-                    </Text>
-                  </HStack>
-                </FadeOutScaleDown>
-                <FadeOutScaleDown
-                  onPress={handleDownloadPress}
-                  disabled={!isOnline}
-                >
-                  <HStack className="items-center">
-                    <Download size={24} color={gray200} />
-                    <Text className="ml-4 text-lg text-gray-200">
-                      {t("app.tracks.download")}
-                    </Text>
-                  </HStack>
-                </FadeOutScaleDown>
-                {hasCredits && (
-                  <FadeOutScaleDown onPress={handleCreditsPress}>
-                    <HStack className="items-center">
-                      <ListMusic size={24} color={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.showCredits")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {track?.musicBrainzId && (
-                  <FadeOutScaleDown
-                    onPress={handleMusicBrainzPress}
-                    disabled={!isOnline}
-                  >
-                    <HStack className="items-center">
-                      <MusicBrainz width={24} height={24} fill={gray200} />
-                      <Text className="ml-4 text-lg text-gray-200">
-                        {t("app.tracks.musicBrainz")}
-                      </Text>
-                    </HStack>
-                  </FadeOutScaleDown>
-                )}
-                {fileDeletionAvailable && (
-                  <DangerZone
-                    onReveal={() => sheetScrollRef.current?.scrollToEnd()}
-                    itemId={track.id}
-                  >
-                    <DangerZoneDeleteRow
-                      label={t("app.fileDeletion.deleteTrack")}
-                      onPress={handleDeleteFilePress}
-                    />
-                  </DangerZone>
-                )}
-              </VStack>
-            </Box>
-          )}
-        </BottomSheetScrollView>
-      </CenteredBottomSheetModal>
+                    </FadeOutScaleDown>
+                    {capabilities.offlineDownload &&
+                      !isDownloading &&
+                      !isDownloaded && (
+                        <FadeOutScaleDown
+                          onPress={handleOfflineDownloadPress}
+                          disabled={!isOnline}
+                        >
+                          <HStack className="items-center">
+                            <Box className="size-6 rounded-full bg-emerald-500 items-center justify-center">
+                              <ArrowDown size={20} color={black} />
+                            </Box>
+                            <Text className="ml-4 text-lg text-emerald-400">
+                              {t("app.tracks.downloadForOffline")}
+                            </Text>
+                          </HStack>
+                        </FadeOutScaleDown>
+                      )}
+                    {capabilities.offlineDownload && isDownloading && (
+                      <HStack className="items-center">
+                        <Download size={24} color={gray400} />
+                        <Text className="ml-4 text-lg text-gray-400">
+                          {t("app.tracks.downloadingForOffline")} (
+                          {downloadProgress?.progress || 0}%)
+                        </Text>
+                      </HStack>
+                    )}
+                    {capabilities.offlineDownload && isDownloaded && (
+                      <FadeOutScaleDown
+                        onPress={handleRemoveOfflineDownloadPress}
+                      >
+                        <HStack className="items-center">
+                          <X size={24} color={red500} />
+                          <Text className="ml-4 text-lg text-red-400">
+                            {t("app.tracks.removeOfflineDownload")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {capabilities.setRating && (
+                      <FadeOutScaleDown onPress={handleRatingPress}>
+                        <HStack className="items-center justify-between">
+                          <HStack className="items-center">
+                            <Star size={24} color={gray200} />
+                            <Text className="ml-4 text-lg text-gray-200">
+                              {t("app.tracks.rate")}
+                            </Text>
+                          </HStack>
+                          <HStack className="items-center">
+                            {track?.userRating && (
+                              <Text className="ml-4 text-lg text-emerald-500">
+                                {track?.userRating}/5
+                              </Text>
+                            )}
+                          </HStack>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {capabilities.similarSongs && (
+                      <FadeOutScaleDown
+                        onPress={handleSimilarSongsPress}
+                        disabled={!isOnline}
+                      >
+                        <HStack className="items-center">
+                          <Sparkles size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.similarSongs")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {audioMuseSimilarAvailable && (
+                      <FadeOutScaleDown
+                        onPress={handleAudioMuseSimilarPress}
+                        disabled={!isOnline}
+                      >
+                        <HStack className="items-center">
+                          <Radar size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.audioMuseSimilarTracks")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {audioMuseSongPathAvailable && (
+                      <FadeOutScaleDown
+                        onPress={handleAudioMuseSongPathPress}
+                        disabled={!isOnline}
+                      >
+                        <HStack className="items-center">
+                          <Waypoints size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.audioMuseSongPath")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {capabilities.sharing && (
+                      <FadeOutScaleDown
+                        onPress={handleSharePress}
+                        disabled={!isOnline}
+                      >
+                        <HStack className="items-center">
+                          <Share2 size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.share")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    <FadeOutScaleDown onPress={handleInfoPress}>
+                      <HStack className="items-center">
+                        <Info size={24} color={gray200} />
+                        <Text className="ml-4 text-lg text-gray-200">
+                          {t("app.tracks.getInfo")}
+                        </Text>
+                      </HStack>
+                    </FadeOutScaleDown>
+                    <FadeOutScaleDown
+                      onPress={handleDownloadPress}
+                      disabled={!isOnline}
+                    >
+                      <HStack className="items-center">
+                        <Download size={24} color={gray200} />
+                        <Text className="ml-4 text-lg text-gray-200">
+                          {t("app.tracks.download")}
+                        </Text>
+                      </HStack>
+                    </FadeOutScaleDown>
+                    {hasCredits && (
+                      <FadeOutScaleDown onPress={handleCreditsPress}>
+                        <HStack className="items-center">
+                          <ListMusic size={24} color={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.showCredits")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {track?.musicBrainzId && (
+                      <FadeOutScaleDown
+                        onPress={handleMusicBrainzPress}
+                        disabled={!isOnline}
+                      >
+                        <HStack className="items-center">
+                          <MusicBrainz width={24} height={24} fill={gray200} />
+                          <Text className="ml-4 text-lg text-gray-200">
+                            {t("app.tracks.musicBrainz")}
+                          </Text>
+                        </HStack>
+                      </FadeOutScaleDown>
+                    )}
+                    {fileDeletionAvailable && (
+                      <DangerZone
+                        key={menuOpenCount}
+                        onReveal={() => sheetScrollRef.current?.scrollToEnd()}
+                        itemId={track.id}
+                      >
+                        <DangerZoneDeleteRow
+                          label={t("app.fileDeletion.deleteTrack")}
+                          onPress={handleDeleteFilePress}
+                        />
+                      </DangerZone>
+                    )}
+                  </VStack>
+                </Box>
+              )}
+            </FrozenWhileHidden>
+          </BottomSheetScrollView>
+        </BottomSheet>
+      </FrozenWhileHidden>
       <RatingModal
         isOpen={showRatingModal}
         onClose={handleCloseRatingModal}

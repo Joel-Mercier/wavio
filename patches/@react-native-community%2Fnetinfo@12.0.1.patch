@@ -1,0 +1,30 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java b/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
+index 591ddca4d99652178b0237834bc5667427aeee98..0f60ffcf8c7eef7cf8e1b0df25a848d1fcab8f72 100644
+--- a/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
++++ b/android/src/main/java/com/reactnativecommunity/netinfo/ConnectivityReceiver.java
+@@ -46,6 +46,7 @@ public abstract class ConnectivityReceiver {
+     @Nullable
+     private CellularGeneration mCellularGeneration = null;
+     private boolean mIsInternetReachable = false;
++    private boolean mIsConnectionExpensive = false;
+     private Boolean mIsInternetReachableOverride;
+ 
+     private static String getSubnet(InetAddress inetAddress) throws SocketException {
+@@ -120,11 +121,16 @@ public abstract class ConnectivityReceiver {
+         boolean connectionTypeChanged = connectionType != mConnectionType;
+         boolean cellularGenerationChanged = cellularGeneration != mCellularGeneration;
+         boolean isInternetReachableChanged = isInternetReachable != mIsInternetReachable;
++        boolean isConnectionExpensive =
++                getConnectivityManager() == null || getConnectivityManager().isActiveNetworkMetered();
++        boolean isConnectionExpensiveChanged = isConnectionExpensive != mIsConnectionExpensive;
+ 
+-        if (connectionTypeChanged || cellularGenerationChanged || isInternetReachableChanged) {
++        if (connectionTypeChanged || cellularGenerationChanged || isInternetReachableChanged
++                || isConnectionExpensiveChanged) {
+             mConnectionType = connectionType;
+             mCellularGeneration = cellularGeneration;
+             mIsInternetReachable = isInternetReachable;
++            mIsConnectionExpensive = isConnectionExpensive;
+             if (hasListener) {
+                 sendConnectivityChangedEvent();
+             }

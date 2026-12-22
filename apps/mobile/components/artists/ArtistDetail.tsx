@@ -15,6 +15,8 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import Heart from "lucide-react-native/icons/heart";
 import ListMusic from "lucide-react-native/icons/list-music";
 import Star from "lucide-react-native/icons/star";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import User from "lucide-react-native/icons/user";
 import UserCheck from "lucide-react-native/icons/user-check";
 import UserX from "lucide-react-native/icons/user-x";
@@ -86,19 +88,25 @@ import { useHasPlayableTracks, useOfflineArtist } from "@/hooks/offline";
 import { useIsPlaying } from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useFileDeletionAvailable } from "@/hooks/useFileDeletion";
-import { useIsArtistBlocked } from "@/hooks/useHiddenTracks";
+import {
+  useIsArtistBlocked,
+  useIsArtistUnrecommended,
+} from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useRefreshRecentPlay } from "@/hooks/useRefreshRecentPlay";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { SIMILAR_ARTISTS_DEFAULT_RESULTS } from "@/services/audioMuse/artists";
 import { getAlbum } from "@/services/backend/browsing";
 import {
   allowArtist,
   blockArtist,
+  recommendArtist,
   restoreToQueue,
+  unrecommendArtist,
 } from "@/services/hiddenTracks";
 import { ARTIST_SCREEN_SIMILAR_PARAMS } from "@/services/mixes/artistMix";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
@@ -146,6 +154,7 @@ export default function ArtistDetail() {
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const sheetScrollRef = useRef<BottomSheetScrollViewMethods>(null);
   const isArtistBlocked = useIsArtistBlocked(id);
+  const isArtistUnrecommended = useIsArtistUnrecommended(id);
   const showHiddenToast = useHiddenTracksToast();
   const { data: serverData, isLoading, error } = useArtist(id);
   // Offline (or before the server query resolves) fall back to the artist
@@ -479,11 +488,37 @@ export default function ArtistDetail() {
     );
   };
 
-  const shuffle = useQueue((store) => store.shuffle);
-  const setShuffle = useQueue((store) => store.setShuffle);
-  const handleShufflePress = () => {
-    setShuffle(!shuffle);
+  const handleUnrecommendArtistPress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    const removed = unrecommendArtist({
+      id,
+      name: data?.artist?.name,
+      coverArt: data?.artist?.coverArt,
+    });
+    showHiddenToast(
+      t("app.hiddenTracks.artistUnrecommendedMessage", {
+        name: artistDisplayName(),
+      }),
+      () => {
+        recommendArtist(id);
+        restoreToQueue(removed);
+      },
+    );
   };
+
+  const handleRecommendArtistPress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    recommendArtist(id);
+    showHiddenToast(
+      t("app.hiddenTracks.artistRecommendedMessage", {
+        name: artistDisplayName(),
+      }),
+    );
+  };
+
+  const { active: shuffle, toggle: handleShufflePress } = useSourceShuffle(
+    artistSource ?? { type: "artist", name: "", id },
+  );
 
   const handleTrackPressCallback = () => {
     if (data?.artist) {
@@ -1148,6 +1183,32 @@ export default function ArtistDetail() {
                   </HStack>
                 </FadeOutScaleDown>
               )}
+              {!isArtistBlocked &&
+                (isArtistUnrecommended ? (
+                  <FadeOutScaleDown
+                    testID="artist-recommend-button"
+                    onPress={handleRecommendArtistPress}
+                  >
+                    <HStack className="items-center">
+                      <ThumbsUp size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.hiddenTracks.recommendArtist")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                ) : (
+                  <FadeOutScaleDown
+                    testID="artist-unrecommend-button"
+                    onPress={handleUnrecommendArtistPress}
+                  >
+                    <HStack className="items-center">
+                      <ThumbsDown size={24} color={gray200} />
+                      <Text className="ml-4 text-lg text-gray-200">
+                        {t("app.hiddenTracks.unrecommendArtist")}
+                      </Text>
+                    </HStack>
+                  </FadeOutScaleDown>
+                ))}
               {capabilities.setRating && (
                 <FadeOutScaleDown onPress={handleRatingPress}>
                   <HStack className="items-center justify-between">

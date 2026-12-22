@@ -4,10 +4,15 @@ import { createDynamicScopedStorage } from "@/config/storage";
 import {
   filterHidden,
   filterHiddenFromStart,
+  filterUnrecommended,
   type HiddenIndex,
   type HiddenMatchable,
   hiddenReason,
   isHiddenIndexEmpty,
+  isUnrecommendedIndexEmpty,
+  type UnrecommendedExceptions,
+  type UnrecommendedIndex,
+  unrecommendedReason,
 } from "@/services/hiddenTracks/match";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import createSelectors from "@/utils/createSelectors";
@@ -29,6 +34,19 @@ export type HiddenArtistEntry = {
   coverArt?: string;
 };
 
+export type UnrecommendedAlbumEntry = {
+  hiddenAt: number;
+  name?: string;
+  artist?: string;
+  coverArt?: string;
+};
+
+// Keyed by genreKey; `name` keeps the spelling the listener marked.
+export type UnrecommendedGenreEntry = {
+  hiddenAt: number;
+  name: string;
+};
+
 // A track allowed to play despite its artist being blocked. It only covers the
 // artist keys it was allowed against: lifting one of those blocks drops that
 // key, so the exception never silently outlives a later re-block. A direct hide
@@ -38,15 +56,36 @@ export type AllowedTrackEntry = {
   artistKeys: string[];
 };
 
-interface HiddenTracksStore extends HiddenIndex {
+interface HiddenTracksStore extends HiddenIndex, UnrecommendedIndex {
   tracks: Record<string, HiddenTrackEntry>;
   artists: Record<string, HiddenArtistEntry>;
   allowed: Record<string, AllowedTrackEntry>;
+  unrecommendedTracks: Record<string, HiddenTrackEntry>;
+  unrecommendedArtists: Record<string, HiddenArtistEntry>;
+  unrecommendedAlbums: Record<string, UnrecommendedAlbumEntry>;
+  unrecommendedGenres: Record<string, UnrecommendedGenreEntry>;
   hideTrack: (id: string, entry: Omit<HiddenTrackEntry, "hiddenAt">) => void;
   unhideTrack: (id: string) => void;
   hideArtist: (id: string, entry: Omit<HiddenArtistEntry, "hiddenAt">) => void;
   unhideArtist: (id: string) => void;
   allowTrack: (id: string, artistKeys: string[]) => void;
+  unrecommendTrack: (
+    id: string,
+    entry: Omit<HiddenTrackEntry, "hiddenAt">,
+  ) => void;
+  recommendTrack: (id: string) => void;
+  unrecommendArtist: (
+    id: string,
+    entry: Omit<HiddenArtistEntry, "hiddenAt">,
+  ) => void;
+  recommendArtist: (id: string) => void;
+  unrecommendAlbum: (
+    id: string,
+    entry: Omit<UnrecommendedAlbumEntry, "hiddenAt">,
+  ) => void;
+  recommendAlbum: (id: string) => void;
+  unrecommendGenre: (key: string, name: string) => void;
+  recommendGenre: (key: string) => void;
   clearAll: () => void;
   __reset: () => void;
 }
@@ -62,6 +101,10 @@ const initialState = {
   tracks: {} as Record<string, HiddenTrackEntry>,
   artists: {} as Record<string, HiddenArtistEntry>,
   allowed: {} as Record<string, AllowedTrackEntry>,
+  unrecommendedTracks: {} as Record<string, HiddenTrackEntry>,
+  unrecommendedArtists: {} as Record<string, HiddenArtistEntry>,
+  unrecommendedAlbums: {} as Record<string, UnrecommendedAlbumEntry>,
+  unrecommendedGenres: {} as Record<string, UnrecommendedGenreEntry>,
 };
 
 export const useHiddenTracksBase = create<HiddenTracksStore>()(
@@ -104,6 +147,58 @@ export const useHiddenTracksBase = create<HiddenTracksStore>()(
             [id]: { allowedAt: Date.now(), artistKeys },
           },
         })),
+      unrecommendTrack: (id, entry) =>
+        set((state) => ({
+          unrecommendedTracks: {
+            ...state.unrecommendedTracks,
+            [id]: { ...entry, hiddenAt: Date.now() },
+          },
+        })),
+      recommendTrack: (id) =>
+        set((state) =>
+          id in state.unrecommendedTracks
+            ? { unrecommendedTracks: without(state.unrecommendedTracks, id) }
+            : state,
+        ),
+      unrecommendArtist: (id, entry) =>
+        set((state) => ({
+          unrecommendedArtists: {
+            ...state.unrecommendedArtists,
+            [id]: { ...entry, hiddenAt: Date.now() },
+          },
+        })),
+      recommendArtist: (id) =>
+        set((state) =>
+          id in state.unrecommendedArtists
+            ? { unrecommendedArtists: without(state.unrecommendedArtists, id) }
+            : state,
+        ),
+      unrecommendAlbum: (id, entry) =>
+        set((state) => ({
+          unrecommendedAlbums: {
+            ...state.unrecommendedAlbums,
+            [id]: { ...entry, hiddenAt: Date.now() },
+          },
+        })),
+      recommendAlbum: (id) =>
+        set((state) =>
+          id in state.unrecommendedAlbums
+            ? { unrecommendedAlbums: without(state.unrecommendedAlbums, id) }
+            : state,
+        ),
+      unrecommendGenre: (key, name) =>
+        set((state) => ({
+          unrecommendedGenres: {
+            ...state.unrecommendedGenres,
+            [key]: { name, hiddenAt: Date.now() },
+          },
+        })),
+      recommendGenre: (key) =>
+        set((state) =>
+          key in state.unrecommendedGenres
+            ? { unrecommendedGenres: without(state.unrecommendedGenres, key) }
+            : state,
+        ),
       clearAll: () => set({ ...initialState }),
       __reset: () => set({ ...initialState }),
     }),
@@ -116,6 +211,10 @@ export const useHiddenTracksBase = create<HiddenTracksStore>()(
         tracks: state.tracks,
         artists: state.artists,
         allowed: state.allowed,
+        unrecommendedTracks: state.unrecommendedTracks,
+        unrecommendedArtists: state.unrecommendedArtists,
+        unrecommendedAlbums: state.unrecommendedAlbums,
+        unrecommendedGenres: state.unrecommendedGenres,
       }),
       skipHydration: true,
     },
@@ -128,6 +227,12 @@ export function hiddenReasonNow(track: HiddenMatchable) {
   const index = useHiddenTracksBase.getState();
   if (isHiddenIndexEmpty(index)) return null;
   return hiddenReason(index, track, activeServerType());
+}
+
+export function unrecommendedReasonNow(track: HiddenMatchable) {
+  const index = useHiddenTracksBase.getState();
+  if (isUnrecommendedIndexEmpty(index)) return null;
+  return unrecommendedReason(index, track, activeServerType());
 }
 
 export function withoutHidden<T extends HiddenMatchable>(tracks: T[]): T[] {
@@ -154,6 +259,17 @@ export function withoutHiddenFromStart<T extends HiddenMatchable>(
   const index = useHiddenTracksBase.getState();
   if (isHiddenIndexEmpty(index)) return { tracks, startIndex };
   return filterHiddenFromStart(tracks, startIndex, index, activeServerType());
+}
+
+// For generated queues and lists only: a track the listener asked for directly
+// plays whatever its recommendation state.
+export function withoutUnrecommended<T extends HiddenMatchable>(
+  tracks: T[],
+  exceptions: UnrecommendedExceptions = {},
+): T[] {
+  const index = useHiddenTracksBase.getState();
+  if (isUnrecommendedIndexEmpty(index)) return tracks;
+  return filterUnrecommended(tracks, index, activeServerType(), exceptions);
 }
 
 const useHiddenTracks = createSelectors(useHiddenTracksBase);

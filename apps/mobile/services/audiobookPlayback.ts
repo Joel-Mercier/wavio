@@ -1,5 +1,6 @@
 import axios from "axios";
 import { queryClient } from "@/config/queryClient";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
 import {
   AudiobookshelfSessionExpiredError,
   absServerUrl,
@@ -20,7 +21,21 @@ import {
 } from "@/services/audiobookshelf/sessions";
 import type { AbsLocalSession } from "@/services/audiobookshelf/types";
 import { isNetworkNoise, reportError } from "@/services/errorReporting";
-import { getIsOnline, subscribeIsOnline } from "@/services/network";
+import {
+  getAudiobookUserData,
+  reportAudiobookProgress,
+  reportAudiobookStart,
+  reportAudiobookStopped,
+  saveAudiobookPosition,
+  setAudiobookPlayed,
+} from "@/services/jellyfin/audiobooks";
+import { staticAudioUrl } from "@/services/jellyfin/streaming";
+import {
+  getIsEffectivelyOnline,
+  getIsOnline,
+  subscribeEffectiveOnline,
+  subscribeIsOnline,
+} from "@/services/network";
 import { downloadedAudiobookFile } from "@/stores/audiobookDownloads";
 import {
   type AudiobookSnapshot,
@@ -30,13 +45,14 @@ import {
   isAudiobookshelfConnected,
   useAudiobookshelfBase,
 } from "@/stores/audiobookshelf";
+import { useAuthBase } from "@/stores/auth";
 import type { QueueTrack } from "@/stores/queue";
 import { chapterEndAt, resumeOffsetInFile } from "@/utils/audiobookTimeline";
 
-// The player's side of an Audiobookshelf book. Positions are kept in book time
-// (what the server stores), progress is reported through a playback session,
-// and listening done without the server is kept as a local session and
-// uploaded once it answers again.
+// The player's side of a book. Positions are kept in book time (what the
+// servers store), progress is reported through a playback session, and
+// listening done without the server is kept and sent once it answers again:
+// as a local session to Audiobookshelf, as the position itself to Jellyfin.
 
 // How often an open session is told where playback is. The ABS apps use 15 s.
 const SYNC_INTERVAL_MS = 15_000;
@@ -153,6 +169,9 @@ export function audiobookPlaybackUrl(
   if (!parsed) return null;
   const downloaded = downloadedAudiobookFile(parsed.itemId, parsed.ino);
   if (downloaded) return { url: downloaded.path, isOffline: true };
+  if (isJellyfinAudiobookId(parsed.itemId)) {
+    return { url: staticAudioUrl(parsed.ino), isOffline: false };
+  }
   const serverUrl = absServerUrl();
   if (!serverUrl) return null;
   return {
@@ -163,11 +182,15 @@ export function audiobookPlaybackUrl(
 
 /**
  * The URL a Cast receiver or UPnP renderer should fetch. Neither can send our
- * bearer token, so it is the open session's public track URL; with no session
- * yet, the token rides in the query (accepted on GETs) for that one file.
+ * bearer token, so for Audiobookshelf it is the open session's public track
+ * URL; with no session yet, the token rides in the query (accepted on GETs)
+ * for that one file. Jellyfin's file URL carries its own key.
  */
 export function audiobookRemoteUrl(track: QueueTrack): string | undefined {
   const parsed = parseAudiobookTrackId(track.id);
+  if (parsed && isJellyfinAudiobookId(parsed.itemId)) {
+    return staticAudioUrl(parsed.ino);
+  }
   const serverUrl = absServerUrl();
   if (!parsed || !serverUrl) return undefined;
   if (active?.itemId === parsed.itemId && active.sessionId) {
@@ -192,6 +215,7 @@ export async function ensureAudiobookSession(track: QueueTrack): Promise<void> {
 
 interface BookRuntime {
   itemId: string;
+  jellyfin: boolean;
   sessionId: string | null;
   opening: Promise<string> | null;
   unsyncedSeconds: number;
@@ -200,6 +224,7 @@ interface BookRuntime {
   lastTickAt: number | null;
   lastSyncAt: number;
   lastStoredTime: number;
+  playing: boolean;
   syncing: boolean;
   // Finished and not played since: whatever the engine reports while parked
   // on the last file, or as the queue moves on, isn't a position.
@@ -246,6 +271,7 @@ function activate(track: QueueTrack): BookRuntime {
   const currentTime = getAudiobookPosition(itemId) ?? 0;
   active = {
     itemId,
+    jellyfin: isJellyfinAudiobookId(itemId),
     sessionId: null,
     opening: null,
     unsyncedSeconds: 0,
@@ -254,6 +280,7 @@ function activate(track: QueueTrack): BookRuntime {
     lastTickAt: null,
     lastSyncAt: 0,
     lastStoredTime: currentTime,
+    playing: false,
     syncing: false,
     finished:
       useAudiobookProgressBase.getState().positions[itemId]?.isFinished ??
@@ -264,12 +291,30 @@ function activate(track: QueueTrack): BookRuntime {
   return active;
 }
 
+function jellyfinItemId(runtime: BookRuntime): string {
+  return runtime.itemId.slice("jf:".length);
+}
+
+async function startJellyfinSession(runtime: BookRuntime): Promise<string> {
+  const playSessionId = `wavio-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  await reportAudiobookStart({
+    itemId: jellyfinItemId(runtime),
+    playSessionId,
+    positionSeconds: runtime.currentTime,
+  });
+  return playSessionId;
+}
+
 function openSession(runtime: BookRuntime): Promise<string> {
   if (runtime.sessionId) return Promise.resolve(runtime.sessionId);
-  runtime.opening ??= startPlaybackSession(runtime.itemId)
-    .then((session) => {
-      runtime.sessionId = session.id;
-      return session.id;
+  runtime.opening ??= (
+    runtime.jellyfin
+      ? startJellyfinSession(runtime)
+      : startPlaybackSession(runtime.itemId).then((session) => session.id)
+  )
+    .then((sessionId) => {
+      runtime.sessionId = sessionId;
+      return sessionId;
     })
     .finally(() => {
       runtime.opening = null;
@@ -305,6 +350,14 @@ function storePosition(runtime: BookRuntime, force = false) {
 }
 
 function keepLocally(runtime: BookRuntime) {
+  if (runtime.jellyfin) {
+    if (!runtime.finished) {
+      useAudiobookProgressBase
+        .getState()
+        .setPositionPending(runtime.itemId, true);
+    }
+    return;
+  }
   if (runtime.unsyncedSeconds <= 0) return;
   runtime.local = {
     ...runtime.local,
@@ -316,8 +369,67 @@ function keepLocally(runtime: BookRuntime) {
   useAudiobookProgressBase.getState().upsertPendingSession(runtime.local);
 }
 
+// Playback reports keep the server's "now playing" and play count; they also
+// go through its audiobook resume rules, so the position is written straight
+// after them as it is.
+async function syncJellyfin(runtime: BookRuntime, close: boolean) {
+  if (!getIsEffectivelyOnline()) {
+    keepLocally(runtime);
+    return;
+  }
+  const playSessionId =
+    close && !runtime.sessionId && !runtime.opening
+      ? null
+      : await openSession(runtime);
+  if (runtime.detached) return;
+  if (playSessionId) {
+    const report = {
+      itemId: jellyfinItemId(runtime),
+      playSessionId,
+      positionSeconds: runtime.currentTime,
+      isPaused: !runtime.playing,
+    };
+    if (close) {
+      runtime.sessionId = null;
+      await reportAudiobookStopped(report);
+    } else {
+      await reportAudiobookProgress(report);
+    }
+    if (runtime.detached) return;
+  }
+  if (!runtime.finished) {
+    await saveAudiobookPosition(jellyfinItemId(runtime), {
+      positionSeconds: runtime.currentTime,
+      played: false,
+      at: Date.now(),
+    });
+  }
+  if (runtime.detached) return;
+  runtime.unsyncedSeconds = 0;
+  useAudiobookProgressBase.getState().setPositionPending(runtime.itemId, false);
+}
+
 async function sync(runtime: BookRuntime, close = false): Promise<void> {
   if (runtime.syncing && !close) return;
+  if (runtime.jellyfin) {
+    runtime.syncing = true;
+    runtime.lastSyncAt = Date.now();
+    try {
+      await syncJellyfin(runtime, close);
+    } catch (error) {
+      if (runtime.detached) return;
+      keepLocally(runtime);
+      if (!isNetworkNoise(error))
+        reportError(error, {
+          area: "player",
+          backend: "jellyfin",
+          endpoint: "audiobook-progress",
+        });
+    } finally {
+      runtime.syncing = false;
+    }
+    return;
+  }
   runtime.syncing = true;
   runtime.lastSyncAt = Date.now();
   const listened = runtime.unsyncedSeconds;
@@ -402,6 +514,7 @@ export function recordAudiobookProgress(
     );
   }
   runtime.lastTickAt = playing ? now : null;
+  runtime.playing = playing;
   runtime.currentTime = bookTimeOf(track, positionInFile);
   if (Number(track.bookDuration) > 0)
     runtime.duration = Number(track.bookDuration);
@@ -438,10 +551,31 @@ export function isNearBookEnd(itemId: string, bookTime: number): boolean {
   return duration > 0 && bookTime >= duration - FINISH_GUARD_SECONDS;
 }
 
+/**
+ * Jellyfin writes back, with every report of a playback session, the user data
+ * it read when the session opened: a favorite or played change made meanwhile
+ * would be undone. Ending the session first lets the next report open a fresh
+ * one that reads the change.
+ */
+export async function closeAudiobookServerSession(itemId: string) {
+  const runtime = active;
+  if (
+    !runtime?.jellyfin ||
+    runtime.itemId !== itemId ||
+    (!runtime.sessionId && !runtime.opening) ||
+    !getIsEffectivelyOnline()
+  ) {
+    return;
+  }
+  storePosition(runtime, true);
+  await sync(runtime, true);
+}
+
 export async function setAudiobookFinished(
   itemId: string,
   isFinished: boolean,
 ): Promise<void> {
+  await closeAudiobookServerSession(itemId);
   const duration =
     getAudiobookSnapshot(itemId)?.duration ??
     useAudiobookProgressBase.getState().positions[itemId]?.duration ??
@@ -451,26 +585,43 @@ export async function setAudiobookFinished(
     active.currentTime = isFinished ? duration : 0;
     active.finished = isFinished;
   }
-  if (isFinished) {
+  const jellyfin = isJellyfinAudiobookId(itemId);
+  if (isFinished || jellyfin) {
     useAudiobookProgressBase.getState().setPosition(itemId, {
-      currentTime: duration,
+      currentTime: isFinished ? duration : 0,
       duration,
-      isFinished: true,
+      isFinished,
       updatedAt: Date.now(),
     });
   } else {
     useAudiobookProgressBase.getState().removePosition(itemId);
   }
+  useAudiobookProgressBase.getState().setPositionPending(itemId, false);
   try {
-    await updateMediaProgress(
-      itemId,
-      isFinished
-        ? { isFinished: true }
-        : { isFinished: false, currentTime: 0, progress: 0 },
-    );
+    if (jellyfin) {
+      await setAudiobookPlayed(itemId.slice("jf:".length), isFinished).catch(
+        (error) => {
+          // Sent later from the local position, which says which way it went.
+          useAudiobookProgressBase.getState().setPositionPending(itemId, true);
+          if (!isNetworkNoise(error)) throw error;
+        },
+      );
+    } else {
+      await updateMediaProgress(
+        itemId,
+        isFinished
+          ? { isFinished: true }
+          : { isFinished: false, currentTime: 0, progress: 0 },
+      );
+    }
   } finally {
-    void queryClient.invalidateQueries({ queryKey: ["abs"] });
+    invalidateAudiobookQueries();
   }
+}
+
+function invalidateAudiobookQueries() {
+  void queryClient.invalidateQueries({ queryKey: ["abs"] });
+  void queryClient.invalidateQueries({ queryKey: ["audiobooks"] });
 }
 
 /**
@@ -499,10 +650,74 @@ export function reconcileAudiobookPosition(
   });
 }
 
+let uploadingPositions = false;
+
+// A position listened to elsewhere since (the server's is newer) is left alone.
+async function uploadPendingJellyfinPositions(): Promise<void> {
+  if (
+    uploadingPositions ||
+    useAuthBase.getState().serverType !== "jellyfin" ||
+    !getIsEffectivelyOnline()
+  ) {
+    return;
+  }
+  const { pendingPositions, positions } = useAudiobookProgressBase.getState();
+  const pending = pendingPositions.filter(
+    (id) =>
+      isJellyfinAudiobookId(id) && !(id === active?.itemId && active.playing),
+  );
+  if (pending.length === 0) return;
+  uploadingPositions = true;
+  let uploaded = false;
+  try {
+    for (const itemId of pending) {
+      const local = positions[itemId];
+      const jellyfinId = itemId.slice("jf:".length);
+      try {
+        await closeAudiobookServerSession(itemId);
+        if (local) {
+          const server = await getAudiobookUserData(jellyfinId);
+          const serverAt = server.LastPlayedDate
+            ? Date.parse(server.LastPlayedDate)
+            : 0;
+          if (!(serverAt > local.updatedAt)) {
+            if (local.isFinished) await setAudiobookPlayed(jellyfinId, true);
+            else
+              await saveAudiobookPosition(jellyfinId, {
+                positionSeconds: local.currentTime,
+                played: false,
+                at: local.updatedAt,
+              });
+          }
+        }
+      } catch (error) {
+        // Unreachable again: the rest waits for the next reconnect. A book the
+        // server refuses (deleted, no access) is dropped so it can't block them.
+        if (isNetworkNoise(error)) break;
+        const status = axios.isAxiosError(error) ? error.response?.status : 0;
+        if (!status || status < 400 || status >= 500) {
+          reportError(error, {
+            area: "player",
+            backend: "jellyfin",
+            endpoint: "audiobook-progress-pending",
+          });
+          continue;
+        }
+      }
+      useAudiobookProgressBase.getState().setPositionPending(itemId, false);
+      uploaded = true;
+    }
+    if (uploaded) invalidateAudiobookQueries();
+  } finally {
+    uploadingPositions = false;
+  }
+}
+
 let uploadingLocal = false;
 
 /** Upload listening recorded while the server was out of reach. */
 export async function uploadPendingAudiobookSessions(): Promise<void> {
+  await uploadPendingJellyfinPositions();
   if (uploadingLocal || !getIsOnline() || !isAudiobookshelfConnected()) return;
   const pending = useAudiobookProgressBase
     .getState()
@@ -514,7 +729,7 @@ export async function uploadPendingAudiobookSessions(): Promise<void> {
     useAudiobookProgressBase
       .getState()
       .removePendingSessions(pending.map((session) => session.id));
-    void queryClient.invalidateQueries({ queryKey: ["abs"] });
+    invalidateAudiobookQueries();
   } catch (error) {
     if (!isUnreachable(error))
       reportError(error, {
@@ -536,6 +751,9 @@ export function initAudiobookSync() {
     subscribeIsOnline(() => {
       if (getIsOnline()) void uploadPendingAudiobookSessions();
     });
+    subscribeEffectiveOnline(() => {
+      if (getIsEffectivelyOnline()) void uploadPendingAudiobookSessions();
+    });
   }
   void uploadPendingAudiobookSessions();
 }
@@ -550,7 +768,7 @@ export function resetAudiobookPlaybackRuntime() {
     active.detached = true;
     storePosition(active, true);
     keepLocally(active);
-    if (active.sessionId) {
+    if (active.sessionId && !active.jellyfin) {
       const { serverUrl, accessToken } = useAudiobookshelfBase.getState();
       void closePlaybackSession(active.sessionId, undefined, {
         serverUrl,

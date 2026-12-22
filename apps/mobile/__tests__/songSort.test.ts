@@ -6,39 +6,29 @@ import {
   songSortParam,
 } from "@/utils/songSort";
 
-const CAN_ALBUM_ARTIST = { songAlbumArtist: true };
-const NO_ALBUM_ARTIST = { songAlbumArtist: false };
-
 describe("songSortFields", () => {
   // The whole-library browse is paginated, so its order has to come from the
-  // backend. Plain OpenSubsonic browses through an empty-query search3, which
-  // takes no sort parameter — offering the control there would sort the fetched
-  // pages and then append unsorted rows behind them.
-  it("offers nothing on plain OpenSubsonic", () => {
-    expect(songSortFields("opensubsonic", CAN_ALBUM_ARTIST, false)).toEqual([]);
-    // Not even if a native Navidrome session somehow exists.
-    expect(songSortFields("opensubsonic", CAN_ALBUM_ARTIST, true)).toEqual([]);
+  // backend. Where the `songListSorting` capability is off, offering the
+  // control would sort the fetched pages and then append unsorted rows behind
+  // them.
+  it("offers nothing where the backend can't sort the browse", () => {
+    expect(
+      songSortFields({ songListSorting: false, songAlbumArtist: true }),
+    ).toEqual([]);
   });
 
-  it("offers every field on Jellyfin and the local library", () => {
-    expect(songSortFields("local", CAN_ALBUM_ARTIST, false)).toEqual(
-      SONG_SORT_FIELDS,
-    );
-    // Jellyfin fills a song's artist from AlbumArtist, so that sort would
-    // duplicate the artist one.
-    expect(songSortFields("jellyfin", NO_ALBUM_ARTIST, false)).toEqual(
-      SONG_SORT_FIELDS.filter((field) => field !== "albumArtist"),
-    );
+  it("offers every field where it can", () => {
+    expect(
+      songSortFields({ songListSorting: true, songAlbumArtist: true }),
+    ).toEqual(SONG_SORT_FIELDS);
   });
 
-  // Navidrome sorts through its native REST API, which needs the JWT taken at
-  // login: without it /api/song answers 401, breaking the browse itself rather
-  // than just the sort.
-  it("needs a native session on Navidrome", () => {
-    expect(songSortFields("navidrome", CAN_ALBUM_ARTIST, true)).toEqual(
-      SONG_SORT_FIELDS,
-    );
-    expect(songSortFields("navidrome", CAN_ALBUM_ARTIST, false)).toEqual([]);
+  // Jellyfin fills a song's artist from AlbumArtist, so that sort would
+  // duplicate the artist one.
+  it("drops the album-artist sort where it would repeat the artist one", () => {
+    expect(
+      songSortFields({ songListSorting: true, songAlbumArtist: false }),
+    ).toEqual(SONG_SORT_FIELDS.filter((field) => field !== "albumArtist"));
   });
 });
 

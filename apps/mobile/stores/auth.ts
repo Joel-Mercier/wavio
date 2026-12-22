@@ -75,8 +75,10 @@ export const loginSchema = z
     plainPasswordAuth: z.boolean(),
     // Which sign-in button was pressed. "oidc" signs in through the server's
     // SSO proxy, where the username and password become optional — the proxy
-    // vouches for the user (see services/oidc/).
-    authMethod: z.enum(["password", "oidc"]),
+    // vouches for the user (see services/oidc/). "apiKey" signs in with an
+    // OpenSubsonic API key typed into the password field; the server names the
+    // user, so the username is optional too.
+    authMethod: z.enum(["password", "oidc", "apiKey"]),
     // Manual SSO settings, for a proxy that doesn't publish where its sign-in
     // lives. Both empty means discover them.
     oidcIssuer: z.string().trim(),
@@ -102,8 +104,10 @@ export const loginSchema = z
     // Single sign-on hides the credential fields: the proxy vouches for the
     // user. Only the Subsonic backends offer it.
     if (data.authMethod === "oidc" && usesSubsonicAuthType(data.type)) return;
+    const apiKey =
+      data.authMethod === "apiKey" && usesSubsonicAuthType(data.type);
     const username = z.string().min(1).trim().safeParse(data.username);
-    if (!username.success) {
+    if (!apiKey && !username.success) {
       ctx.addIssue({
         code: "custom",
         path: ["username"],
@@ -134,8 +138,11 @@ export type JellyfinSession = {
 
 // How the session proves who it is. "oidc" sessions carry an access token from
 // the server's single-sign-on proxy (stores/oidc.ts), with or without a
-// Subsonic password behind it.
-export type AuthMethod = "password" | "oidc";
+// Subsonic password behind it. "apiKey" sessions hold an OpenSubsonic API key
+// in `password` and send it as `apiKey` alone (services/openSubsonic/auth.ts).
+// Navidrome accepts a key on its Subsonic API only, so such a session never has
+// a native one: see sessionCapabilityOverrides.
+export type AuthMethod = "password" | "oidc" | "apiKey";
 
 export type LoginOptions = {
   serverType?: ServerType;
@@ -178,6 +185,10 @@ type AuthStore = {
   serverVersion: string | null;
   subsonicSalt: string | null;
   subsonicToken: string | null;
+  // When this session signed in. Changes on every sign-in, which is what lets
+  // a cover with no version in its id be fetched again (utils/imageCacheKey.ts)
+  // when the request itself carries nothing that changes.
+  signedInAt: number | null;
   // Whether this session authenticates with Subsonic token+salt (`t`/`s`) or
   // falls back to password auth (`p`) for servers that reject token auth
   // (OpenSubsonic error 41/42, e.g. LMS/Lyrion's Subsonic bridge).
@@ -212,6 +223,7 @@ export const useAuthBase = create<AuthStore>()(
       serverVersion: null,
       subsonicSalt: null,
       subsonicToken: null,
+      signedInAt: null,
       useTokenAuth: true,
       login: ({
         serverId,
@@ -239,6 +251,7 @@ export const useAuthBase = create<AuthStore>()(
           jellyfinUserId: jellyfin?.userId ?? null,
           subsonicSalt: options.subsonicSalt ?? null,
           subsonicToken: options.subsonicToken ?? null,
+          signedInAt: Date.now(),
           useTokenAuth: options.useTokenAuth ?? true,
         });
       },
@@ -302,6 +315,7 @@ export const useAuthBase = create<AuthStore>()(
           serverVersion: null,
           subsonicSalt: null,
           subsonicToken: null,
+          signedInAt: null,
           useTokenAuth: true,
         });
         // Wipe every cached server response so reconnecting to a different
@@ -390,7 +404,12 @@ useOidcBase.subscribe(publishSessionBearer);
 const publishImageCacheOwner = (state: AuthStore): void => {
   setImageCacheOwner(
     state.isAuthenticated && state.serverId && state.username
-      ? { serverId: state.serverId, username: state.username, url: state.url }
+      ? {
+          serverId: state.serverId,
+          username: state.username,
+          url: state.url,
+          signedInAt: state.signedInAt,
+        }
       : null,
   );
 };

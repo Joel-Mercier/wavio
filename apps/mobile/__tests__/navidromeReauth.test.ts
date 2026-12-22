@@ -183,6 +183,24 @@ describe("navidrome native 401 auto-reauth interceptor", () => {
     expect(useAuthBase.getState().hasNavidromeNative).toBe(false);
   });
 
+  // An unreachable /auth/login says nothing about the session. Dropping it would
+  // hide every native-only feature (sessionCapabilityOverrides) until the next
+  // sign-in, so it stays for the next native call to try again.
+  // The caller gets the reason re-auth failed, so a screen says the server
+  // can't be reached instead of showing a raw 401.
+  it("keeps the session when re-auth never got an answer", async () => {
+    const noAnswer = new axios.AxiosError("Network Error", "ERR_NETWORK");
+    reauth.mockRejectedValue(noAnswer);
+    navidromeApiInstance.defaults.adapter = async (config) => {
+      throw unauthorized(config);
+    };
+
+    await expect(navidromeApiInstance.get("/song")).rejects.toBe(noAnswer);
+    expect(reauth).toHaveBeenCalledTimes(1);
+    expect(useAuthBase.getState().hasNavidromeNative).toBe(true);
+    expect(useAuthBase.getState().token).toBe("expired-token");
+  });
+
   it("does not retry more than once if the fresh token is also rejected", async () => {
     reauth.mockResolvedValue("still-bad-token");
 

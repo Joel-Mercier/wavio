@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useAlbumList2 } from "@/hooks/backend/useLists";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import type { AlbumListType } from "@/services/openSubsonic/lists";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
 import useApp from "@/stores/app";
-import { useAuthBase } from "@/stores/auth";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import {
   type AlbumSortField,
@@ -105,12 +105,11 @@ export function useAlbumSort(options?: {
   isRandom: boolean;
   resolve: (next: AlbumSortType) => AlbumSortType;
 } {
-  const serverType = useAuthBase((store) => store.serverType);
-  const hasNavidromeNative = useAuthBase((store) => store.hasNavidromeNative);
+  const { albumListOrder } = useCapabilities();
   const sort = useApp((store) => store.allAlbumsSort);
   const lockedDirections = useMemo(
-    () => albumLockedDirections(serverType, hasNavidromeNative),
-    [serverType, hasNavidromeNative],
+    () => albumLockedDirections(albumListOrder),
+    [albumListOrder],
   );
   // Every backend can order albums, so unlike the track browse a field is only
   // withheld when the library holds no data for it — the direction is the other

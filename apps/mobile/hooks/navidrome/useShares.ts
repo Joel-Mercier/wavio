@@ -6,8 +6,7 @@ import { useAuthBase } from "@/stores/auth";
 
 export const useCanTranscodeShares = () => {
   const { sharing, shareTranscoding } = useCapabilities();
-  const hasNavidromeNative = useAuthBase((store) => store.hasNavidromeNative);
-  return sharing && shareTranscoding && hasNavidromeNative;
+  return sharing && shareTranscoding;
 };
 
 // Navidrome reports its EnableDownloads setting as every user's downloadRole;

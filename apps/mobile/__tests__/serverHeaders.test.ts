@@ -212,7 +212,12 @@ const keyOf = (uri: string) =>
 const signIn = (over: Partial<Server> = {}, username = "joel") => {
   const saved = server(over);
   setServers([saved]);
-  setImageCacheOwner({ serverId: saved.id, username, url: saved.url });
+  setImageCacheOwner({
+    serverId: saved.id,
+    username,
+    url: saved.url,
+    signedInAt: null,
+  });
 };
 
 describe("withServerHeaders", () => {
@@ -287,6 +292,7 @@ describe("withServerHeaders", () => {
       serverId: "1",
       username: "kid",
       url: "https://music.example.com",
+      signedInAt: null,
     });
     expect(keyOf(uri)).toBe("1_kid/Items/abc/Images/Primary");
   });
@@ -298,6 +304,7 @@ describe("withServerHeaders", () => {
       serverId: "2",
       username: "joel",
       url: "https://music.example.com",
+      signedInAt: null,
     });
     expect(keyOf(uri)).toBe("2_joel/rest/getCoverArt?id=al-1_68e6");
     setImageCacheOwner(null);

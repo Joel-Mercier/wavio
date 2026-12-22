@@ -21,6 +21,7 @@ import {
 } from "@/stores/app";
 import { useAuthBase } from "@/stores/auth";
 import { useServersBase } from "@/stores/servers";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 import { normalizeServerUrl } from "@/utils/serverUrl";
 
 // Re-exported for the existing importers; defined in utils/userAgent.ts, which
@@ -32,6 +33,8 @@ import { normalizeServerUrl } from "@/utils/serverUrl";
 export { USER_AGENT } from "@/utils/userAgent";
 
 let currentType: NetInfoStateType = "unknown" as NetInfoStateType;
+// NetInfo's isConnectionExpensive: null when unreported or not Wi-Fi/ethernet.
+let currentExpensive: boolean | null = null;
 // Optimistic default — matches the previous per-component useIsOnline behavior
 // of assuming online until the first NetInfo result arrives.
 let isOnline = true;
@@ -60,6 +63,14 @@ const HEARTBEAT_MS = 30000;
 // reconnect.
 const FAILURES_BEFORE_UNREACHABLE = 2;
 const QUICK_RETRY_MS = 2000;
+// Per-route budget for every round after a failed one: the round that would
+// confirm "unreachable", and the recovery rounds that would undo it. The first
+// round keeps probeUrl's short default so failover to a fallback stays quick,
+// but taking the whole app offline on it would treat a route that answers in
+// 5 s as dead while every real request (15 s timeout) still goes through — the
+// state a Tailscale relay over mobile data lives in (issue #344). Kept under
+// RECOVERY_POLL_MS so recovery rounds don't stack.
+const CONFIRM_PROBE_TIMEOUT_MS = 10000;
 // While pinned to the fallback, only re-check the primary on events that could
 // plausibly mean "you're home again" — a transport change, a reconnect, an app
 // foreground — never on the steady heartbeat, and at most this often. Foreground
@@ -96,6 +107,7 @@ const INTERNET_CHECK_TIMEOUT_MS = 4000;
 const OFFLINE_GRACE_MS = 2500;
 
 const typeListeners = new Set<(type: NetInfoStateType) => void>();
+const unmeteredListeners = new Set<() => void>();
 const onlineListeners = new Set<() => void>();
 const reachableListeners = new Set<() => void>();
 const routeSwapListeners = new Set<(swap: RouteSwap) => void>();
@@ -122,6 +134,20 @@ let lastPrimaryRecheckAt = 0;
 
 export function getConnectionType(): NetInfoStateType {
   return currentType;
+}
+
+// Stricter than isUnmeteredConnection: a link that doesn't say counts as metered.
+export function getIsUnmeteredNetwork(): boolean {
+  return isUnmeteredConnection(currentType) && currentExpensive === false;
+}
+
+// Fires when getIsUnmeteredNetwork() flips, including a metered change on the
+// same transport (a hotspot, or the user marking the Wi-Fi as metered).
+export function subscribeUnmeteredNetwork(cb: () => void): () => void {
+  unmeteredListeners.add(cb);
+  return () => {
+    unmeteredListeners.delete(cb);
+  };
 }
 
 export function getIsOnline(): boolean {
@@ -342,8 +368,10 @@ export async function probeServer({
     // probeUrl owns its own deadline and never throws, so a round always
     // settles and probeInFlight can't wedge.
     const failed = new Set<string>();
+    const timeoutMs =
+      consecutiveProbeFailures > 0 ? CONFIRM_PROBE_TIMEOUT_MS : undefined;
     for (const candidate of orderCandidates(preferPrimary)) {
-      if (!(await probeUrl(candidate))) {
+      if (!(await probeUrl(candidate, timeoutMs))) {
         failed.add(candidate);
         continue;
       }
@@ -521,10 +549,19 @@ export function resetServerReachable(): void {
 
 function applyState(state: NetInfoState) {
   const nextOnline = !!state.isConnected;
+  const wasUnmetered = getIsUnmeteredNetwork();
+  const details = state.details as { isConnectionExpensive?: boolean } | null;
+  currentExpensive =
+    typeof details?.isConnectionExpensive === "boolean"
+      ? details.isConnectionExpensive
+      : null;
   if (state.type !== currentType) {
     const prevType = currentType;
     currentType = state.type;
     for (const cb of typeListeners) cb(currentType);
+    if (getIsUnmeteredNetwork() !== wasUnmetered) {
+      for (const cb of unmeteredListeners) cb();
+    }
     // Transport handoff while staying online (e.g. WiFi→cellular): revalidate the
     // server on the new network now instead of waiting up to HEARTBEAT_MS. The
     // FAILURES_BEFORE_UNREACHABLE grace window absorbs a transient miss for a
@@ -541,6 +578,8 @@ function applyState(state: NetInfoState) {
     ) {
       probeServerPreferringPrimary();
     }
+  } else if (getIsUnmeteredNetwork() !== wasUnmetered) {
+    for (const cb of unmeteredListeners) cb();
   }
   if (nextOnline) {
     // Connectivity is present: cancel any pending offline flip from a transient

@@ -977,6 +977,71 @@ export async function queryPodcastEpisodeById(
   );
 }
 
+// Well under SQLite's bound-parameter limit on every Android version.
+const SQL_VARIABLE_CHUNK = 500;
+
+export async function queryPodcastEpisodesByIds(
+  ids: string[],
+): Promise<PodcastEpisodeRow[]> {
+  if (ids.length === 0) return [];
+  const db = await getLocalLibraryDb();
+  const rows: PodcastEpisodeRow[] = [];
+  for (let i = 0; i < ids.length; i += SQL_VARIABLE_CHUNK) {
+    const chunk = ids.slice(i, i + SQL_VARIABLE_CHUNK);
+    rows.push(
+      ...(await db.getAllAsync<PodcastEpisodeRow>(
+        `SELECT * FROM podcast_episodes WHERE id IN (${chunk.map(() => "?").join(", ")})`,
+        ...chunk,
+      )),
+    );
+  }
+  return rows;
+}
+
+export type PodcastEpisodeIdentity = Pick<
+  PodcastEpisodeRow,
+  "id" | "channel_id" | "guid" | "duration" | "stream_url"
+>;
+
+export async function queryPodcastEpisodeIdentities(): Promise<
+  PodcastEpisodeIdentity[]
+> {
+  const db = await getLocalLibraryDb();
+  return db.getAllAsync<PodcastEpisodeIdentity>(
+    "SELECT id, channel_id, guid, duration, stream_url FROM podcast_episodes",
+  );
+}
+
+export async function queryPodcastEpisodesByGuids(
+  guids: string[],
+): Promise<PodcastEpisodeRow[]> {
+  if (guids.length === 0) return [];
+  const db = await getLocalLibraryDb();
+  const rows: PodcastEpisodeRow[] = [];
+  for (let i = 0; i < guids.length; i += SQL_VARIABLE_CHUNK) {
+    const chunk = guids.slice(i, i + SQL_VARIABLE_CHUNK);
+    rows.push(
+      ...(await db.getAllAsync<PodcastEpisodeRow>(
+        `SELECT * FROM podcast_episodes WHERE guid IN (${chunk.map(() => "?").join(", ")})`,
+        ...chunk,
+      )),
+    );
+  }
+  return rows;
+}
+
+export async function updatePodcastChannelUrl(
+  id: string,
+  url: string,
+): Promise<void> {
+  const db = await getLocalLibraryDb();
+  await db.runAsync(
+    "UPDATE podcast_channels SET url = ? WHERE id = ?",
+    url,
+    id,
+  );
+}
+
 export async function insertPodcastChannel(
   row: PodcastChannelRow,
 ): Promise<void> {

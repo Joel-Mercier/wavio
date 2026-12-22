@@ -26,6 +26,7 @@ import { useAuthBase } from "@/stores/auth";
 import useOffline from "@/stores/offline";
 import { artworkUrl } from "@/utils/artwork";
 import { artworkCacheFileName, artworkCacheKey } from "@/utils/artworkCacheKey";
+import { isUnmeteredConnection } from "@/utils/connectionType";
 
 const ARTWORK_SIZE = 600;
 // Covers are small next to audio files, so they can run wider than the track
@@ -112,7 +113,7 @@ export class ArtworkCacheService {
       if (getIsEffectivelyOnline()) this.resume();
     });
     subscribeConnectionType((type) => {
-      if (type === "wifi") this.processQueue();
+      if (isUnmeteredConnection(type)) this.processQueue();
     });
   }
 
@@ -334,7 +335,8 @@ export class ArtworkCacheService {
 
   private processQueue(): void {
     const { downloadsWifiOnly } = useAppBase.getState();
-    if (downloadsWifiOnly && getConnectionType() !== "wifi") return;
+    if (downloadsWifiOnly && !isUnmeteredConnection(getConnectionType()))
+      return;
     if (this.trustBlocked) return;
     while (this.active < ARTWORK_CONCURRENCY) {
       const coverArt = this.queue.shift();

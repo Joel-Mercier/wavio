@@ -12,6 +12,11 @@ import {
 } from "@/services/listenBrainz/client";
 import { toListen, toQueuedListen } from "@/services/listenBrainz/payload";
 import { getIsOnline, subscribeIsOnline } from "@/services/network";
+import {
+  canSubmitScrobbles,
+  isHeldForWifi,
+  subscribeUnmeteredArrival,
+} from "@/services/scrobbling/network";
 
 // The submission rule is identical on Last.fm, so it lives in one place.
 export {
@@ -37,9 +42,10 @@ const BACKOFF_STEPS_MS = [30_000, 60_000, 120_000, 300_000, 900_000, 1_800_000];
 
 let started = false;
 let unsubscribeOnline: (() => void) | null = null;
+let unsubscribeWifi: (() => void) | null = null;
 let lastOnline = false;
-let draining = false;
 let drainRequested = false;
+let forcedDrainRequested = false;
 let generation = 0;
 let backoffTimer: BackgroundTimer | null = null;
 let backoffLevel = 0;
@@ -95,8 +101,9 @@ export function enqueueListen(track: QueueTrack, listenedAt: number): void {
  */
 export function submitNowPlaying(track: QueueTrack): void {
   if (!isListenBrainzScrobblingEnabled()) return;
-  if (!useListenBrainzBase.getState().submitNowPlaying) return;
-  if (!getIsOnline()) return;
+  const { submitNowPlaying, submitOnWifiOnly } = useListenBrainzBase.getState();
+  if (!submitNowPlaying) return;
+  if (!canSubmitScrobbles(submitOnWifiOnly)) return;
   const queued = toQueuedListen(track, 0);
   if (!queued) return;
   void postNowPlaying({
@@ -105,70 +112,88 @@ export function submitNowPlaying(track: QueueTrack): void {
   });
 }
 
-export async function drainListenQueue(): Promise<void> {
-  if (draining) {
+const holdsForWifi = (ignoreWifiOnly: boolean) =>
+  !ignoreWifiOnly && useListenBrainzBase.getState().submitOnWifiOnly;
+
+let activeDrain: Promise<void> | null = null;
+
+export function drainListenQueue({
+  ignoreWifiOnly = false,
+}: {
+  ignoreWifiOnly?: boolean;
+} = {}): Promise<void> {
+  if (activeDrain) {
     drainRequested = true;
-    return;
+    if (ignoreWifiOnly) forcedDrainRequested = true;
+    return activeDrain;
   }
+  activeDrain = runDrains(ignoreWifiOnly);
+  return activeDrain;
+}
+
+// A drain requested mid-flight re-runs before the caller's promise settles, and
+// regardless of the generation: it is usually the incoming scope's init() after
+// a server switch (which bumps the generation), and dropping it would leave
+// that scope's listens waiting for the next play.
+async function runDrains(ignoreWifiOnly: boolean): Promise<void> {
+  let next = ignoreWifiOnly;
+  try {
+    for (;;) {
+      await drainPass(next);
+      if (!drainRequested) return;
+      next = forcedDrainRequested;
+      drainRequested = false;
+      forcedDrainRequested = false;
+    }
+  } finally {
+    activeDrain = null;
+  }
+}
+
+async function drainPass(ignoreWifiOnly: boolean): Promise<void> {
   // Gated on the connection alone, not on the scrobbling toggle: plays already
   // in the queue were earned while it was on, and turning it off must stop new
   // ones being recorded (see enqueueListen), not strand the pending ones.
   if (!isListenBrainzConnected()) return;
-  draining = true;
   const gen = generation;
   clearBackoffTimer();
-  try {
-    // Keyed off *device* connectivity, not getIsEffectivelyOnline(): that also
-    // requires the user's music server to answer, and ListenBrainz has nothing
-    // to do with it. A local library has no server at all, and a Navidrome that
-    // is down must not hold plays hostage.
-    while (getIsOnline()) {
+  while (canSubmitScrobbles(holdsForWifi(ignoreWifiOnly))) {
+    if (gen !== generation) return;
+    const batch = useListenBrainzBase
+      .getState()
+      .queue.slice(0, MAX_LISTENS_PER_REQUEST);
+    if (batch.length === 0) break;
+    const ids = batch.map((item) => item.id);
+    try {
+      await submitBatch(batch);
       if (gen !== generation) return;
-      const batch = useListenBrainzBase
-        .getState()
-        .queue.slice(0, MAX_LISTENS_PER_REQUEST);
-      if (batch.length === 0) break;
-      const ids = batch.map((item) => item.id);
-      try {
-        await submitBatch(batch);
-        if (gen !== generation) return;
+      useListenBrainzBase.getState().removeListens(ids);
+      backoffLevel = 0;
+    } catch (error) {
+      if (gen !== generation) return;
+      if (isNetworkNoise(error) || !getIsOnline()) break;
+      const permanent = isPermanentError(error);
+      const exhausted = batch[0].retryCount + 1 >= MAX_ATTEMPTS;
+      if (permanent || exhausted) {
         useListenBrainzBase.getState().removeListens(ids);
-        backoffLevel = 0;
-      } catch (error) {
-        if (gen !== generation) return;
-        if (isNetworkNoise(error) || !getIsOnline()) break;
-        const permanent = isPermanentError(error);
-        const exhausted = batch[0].retryCount + 1 >= MAX_ATTEMPTS;
-        if (permanent || exhausted) {
-          useListenBrainzBase.getState().removeListens(ids);
-          reportError(error, {
-            area: "api",
-            api: "listenbrainz",
-            endpoint: "submit-listens",
-            status: httpStatus(error),
-            // A stale or revoked token is the user's to fix in settings, not a
-            // bug — the screen surfaces it as a disconnected integration.
-            unauthorizedIsExpected: true,
-            extra: { listenCount: batch.length, permanent },
-          });
-        } else {
-          useListenBrainzBase.getState().bumpRetry(ids);
-        }
-        break;
+        reportError(error, {
+          area: "api",
+          api: "listenbrainz",
+          endpoint: "submit-listens",
+          status: httpStatus(error),
+          // A stale or revoked token is the user's to fix in settings, not a
+          // bug — the screen surfaces it as a disconnected integration.
+          unauthorizedIsExpected: true,
+          extra: { listenCount: batch.length, permanent },
+        });
+      } else {
+        useListenBrainzBase.getState().bumpRetry(ids);
       }
+      break;
     }
-  } finally {
-    draining = false;
   }
-  // Before the generation check: a drain requested mid-flight is usually the
-  // incoming scope's init() after a server switch (which bumps the generation),
-  // and dropping it would leave that scope's listens waiting for the next play.
-  if (drainRequested) {
-    drainRequested = false;
-    void drainListenQueue();
-    return;
-  }
-  if (gen !== generation) return;
+  if (drainRequested || gen !== generation) return;
+  if (isHeldForWifi(holdsForWifi(false))) return;
   if (useListenBrainzBase.getState().queue.length > 0) scheduleBackoff();
 }
 
@@ -194,16 +219,24 @@ export function initListenBrainzScrobbler(): void {
     if (online && !lastOnline) void drainListenQueue();
     lastOnline = online;
   });
+  unsubscribeWifi = subscribeUnmeteredArrival(() => {
+    if (useListenBrainzBase.getState().submitOnWifiOnly) {
+      void drainListenQueue();
+    }
+  });
   if (lastOnline) void drainListenQueue();
 }
 
 export function stopListenBrainzScrobbler(): void {
   unsubscribeOnline?.();
   unsubscribeOnline = null;
+  unsubscribeWifi?.();
+  unsubscribeWifi = null;
   clearBackoffTimer();
   backoffLevel = 0;
   generation++;
   drainRequested = false;
+  forcedDrainRequested = false;
   started = false;
 }
 

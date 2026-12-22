@@ -25,8 +25,11 @@ import {
   requestAudiobookStart,
   resetAudiobookPlaybackRuntime,
 } from "@/services/audiobookPlayback";
+import { isJellyfinAudiobookId } from "@/services/audiobooks/ids";
+import { isAudiobookServerReachable } from "@/services/audiobooks/index";
 import { refreshAccessToken as refreshAudiobookshelfToken } from "@/services/audiobookshelf/index";
 import { audiobookTrackId } from "@/services/audiobookshelf/keys";
+import { getCapabilities } from "@/services/backend/capabilities";
 import { isIndexBacked } from "@/services/backend/dispatch";
 import { scrobble } from "@/services/backend/mediaAnnotation";
 import { isNetworkShareType } from "@/services/backend/serverTraits";
@@ -54,11 +57,14 @@ import {
   lockScreenPlaceholderUri,
 } from "@/services/lockScreenArtwork";
 import {
+  getConnectionType,
   getIsEffectivelyOnline,
   getIsOnline,
   getServerReachable,
   probeServer,
+  subscribeEffectiveOnline,
   subscribeRouteSwap,
+  subscribeUnmeteredNetwork,
   USER_AGENT,
 } from "@/services/network";
 import { downloadedFileIsReadable } from "@/services/offline/downloadDestination";
@@ -74,16 +80,42 @@ import type {
   Child,
 } from "@/services/openSubsonic/types";
 import {
+  clearInterruption,
+  hasInterruption,
+  interruptionSawOutage,
+  manualResumePosition,
+  noteConnectionLost,
+  noteInterruption,
+  notePauseIntent,
+  notePosition,
+  restartedPosition,
+  takeAutoResume,
+} from "@/services/outageResume";
+import {
+  clearTranscodeRetried,
   hasTranscodeRetried,
   mustStreamOverOffline,
+  noteDownloadFallback,
   noteStreamOverOffline,
   noteTranscodeRetried,
 } from "@/services/playback/decodeFallback";
-import { onRemoteTrackEnd } from "@/services/playback/remoteAdvance";
+import useLoadedSource, {
+  type LoadedSource,
+  setLoadedSource,
+} from "@/services/playback/loadedSource";
+import {
+  onRemoteQueueTail,
+  onRemoteTrackEnd,
+  type QueueTailContinuation,
+} from "@/services/playback/remoteAdvance";
 // Not through targets.ts: that imports cast/upnp/jukebox, which import this
 // file, so at boot its exports are still undefined when the subscription
 // below runs. remoteTarget.ts imports nothing.
-import { subscribeRemoteChange } from "@/services/playback/remoteTarget";
+import {
+  type RemoteTarget,
+  subscribeRemoteChange,
+} from "@/services/playback/remoteTarget";
+import { shouldStreamOverDownload } from "@/services/playback/streamOverDownload";
 import { activeRemoteTarget } from "@/services/playback/targets";
 import {
   notePlaybackRateChanged,
@@ -140,16 +172,17 @@ import {
   type MediaControlButton,
   useAppBase,
 } from "@/stores/app";
-import { isAudiobookshelfConnected } from "@/stores/audiobookshelf";
 import { registerLogoutHandler, useAuthBase } from "@/stores/auth";
 import { hiddenReasonNow, withoutHiddenFromStart } from "@/stores/hiddenTracks";
 import useOffline from "@/stores/offline";
 import usePlaybackNotice from "@/stores/playbackNotice";
 import usePlayHistory from "@/stores/playHistory";
+import usePlaylists from "@/stores/playlists";
 import useQueue, {
   nextRepeatMode,
   type QueueSource,
   type QueueTrack,
+  resolveSourceShuffle,
 } from "@/stores/queue";
 import { resolveOfflineTrackArtwork } from "@/utils/artwork";
 import {
@@ -192,14 +225,35 @@ function cancelSleepFade() {
 let isLoading = false;
 let playbackInitialized = false;
 // Endless playback extends the queue with similar tracks when it runs dry.
-// `endlessFetchInFlight` guards a single in-flight fetch; `endlessPrefetchedSeedId`
-// records the tail-track id we've already tried to extend from so the prefetch
-// fires once per tail (the status listener ticks ~4×/s); `endlessResumeWhenReady`
-// flags that the tail track finished mid-fetch, so the in-flight extension must
-// advance onto the first appended track and start it rather than just append.
+// `endlessFetchInFlight` guards a single in-flight fetch. `endlessTried` is the
+// seed already fetched for and the queue it was fetched against, so the prefetch
+// fires once per tail (the status listener ticks ~4×/s). Any queue write since
+// (a new queue, the tracks it appended being removed, a hide) makes it worth
+// another fetch: what comes back depends on what is already queued. The tail
+// track always gets a try of its own, so a fetch that came back empty earlier
+// (the similarity tiers turn a dropped connection into an empty list) can't end
+// playback there.
+// `trackRadioSeedId` holds back the prefetch while track radio fills the queue
+// behind its seed, which would otherwise queue the same similar tracks twice.
+// `endlessResume` is set when the tail track finished mid-fetch, so the in-flight
+// extension must advance onto the first appended track and start it rather than
+// just append, on this device or on whichever remote output finished it.
 let endlessFetchInFlight = false;
-let endlessPrefetchedSeedId: string | null = null;
-let endlessResumeWhenReady = false;
+let endlessTried: {
+  seedId: string;
+  queue: QueueTrack[];
+  index: number | null;
+  empty: boolean;
+  failed: boolean;
+} | null = null;
+let trackRadioSeedId: string | null = null;
+let endlessResume:
+  | (QueueTailContinuation & {
+      trackId: string;
+      index: number;
+      target: RemoteTarget | null;
+    })
+  | null = null;
 
 // A resume seek can't be applied the instant a source is replaced — expo-audio
 // may not have the media ready, and the bookmark map may still be loading. We
@@ -227,6 +281,9 @@ let submittedScrobbleId: string | null = null;
 // server answered and refused, so that play falls back to the stopped-count.
 let earlyScrobbledId: string | null = null;
 let scrobbleStartedAt: number | null = null;
+// A remote play already under way when this run picked it up, so its start lies
+// before the first time this run saw it.
+let adoptedPlay: { id: string; startedAt: number } | null = null;
 // ListenBrainz and Last.fm each get their own "already submitted this track"
 // marker rather than sharing `submittedScrobbleId`: they are enabled
 // independently, and a single marker would let whichever ran first suppress the
@@ -255,7 +312,9 @@ function isScrobblable(track: QueueTrack): boolean {
 function reportNowPlaying(track: QueueTrack) {
   if (nowPlayingScrobbledId === track.id) return;
   nowPlayingScrobbledId = track.id;
-  scrobbleStartedAt = Date.now();
+  scrobbleStartedAt =
+    adoptedPlay?.id === track.id ? adoptedPlay.startedAt : Date.now();
+  adoptedPlay = null;
   // Log every track the user actually starts playing to the Activity feed,
   // decoupled from the scrobble-count gate below so short/skipped plays (and the
   // very first track after navigating to a list) still register.
@@ -553,8 +612,28 @@ function resetScrobbleState() {
   submittedScrobbleId = null;
   earlyScrobbledId = null;
   scrobbleStartedAt = null;
+  adoptedPlay = null;
   listenBrainzSubmittedId = null;
   lastFmSubmittedId = null;
+}
+
+// A jukebox or renderer plays on while the app is dead, so the run before this
+// one may have counted the current play already. Past the threshold there is no telling,
+// and counting it again would scrobble it twice: leave it counted.
+export function adoptRemotePlayInProgress(positionSeconds: number) {
+  const current = useQueue.getState().getCurrent();
+  if (!current || nowPlayingScrobbledId === current.id) return;
+  adoptedPlay = {
+    id: current.id,
+    startedAt: Date.now() - positionSeconds * 1000,
+  };
+  if (!reachedSubmissionThreshold(positionSeconds, current.duration ?? 0)) {
+    return;
+  }
+  submittedScrobbleId = current.id;
+  earlyScrobbledId = current.id;
+  listenBrainzSubmittedId = current.id;
+  lastFmSubmittedId = current.id;
 }
 
 // A track that played to its end counts even if it never crossed the threshold
@@ -580,9 +659,12 @@ function countFinishedPlay(track: QueueTrack, played: number) {
 // A renderer or Cast receiver fetches the stream itself, which no server counts
 // as a play (issue #237), and the local engine is parked meanwhile, so its ticks
 // say nothing. Drive the same announce/count pipeline from the target's state.
+// The jukebox too (issue #323): no server forwards a jukebox play to its
+// scrobblers, and Navidrome and gonic don't even count it. Airsonic does count
+// it, so there a jukebox play adds two to the play count, as with DSub.
 subscribeRemoteChange(() => {
   const remote = activeRemoteTarget();
-  if (!remote || remote.playsOnServer) return;
+  if (!remote) return;
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   const { playing, buffering, currentTime, duration } = remote.readSnapshot();
@@ -611,6 +693,7 @@ subscribeRemoteChange(() => {
   reportNowPlaying(current);
   wasPlaying = true;
   maybeSubmitScrobble(true, currentTime, duration);
+  maybePrefetchEndless(currentTime, duration);
 });
 
 onRemoteTrackEnd((track) => {
@@ -618,7 +701,6 @@ onRemoteTrackEnd((track) => {
   // declared no duration: the outgoing-progress flush can't hit the end guard.
   if (isPodcastTrack(track)) markPodcastTrackFinished(track);
   markAudiobookTrackFinished(track);
-  if (activeRemoteTarget()?.playsOnServer) return;
   countFinishedPlay(
     track,
     track.duration || activeRemoteTarget()?.getCurrentTime() || 0,
@@ -738,11 +820,11 @@ function isServerTranscodeBackend(): boolean {
 function predictTranscodedStream(track: QueueTrack): boolean {
   if (track.isRadio || isSpokenWordTrack(track)) return false;
   if (!isServerTranscodeBackend()) return false;
-  if (
-    useOffline.getState().getDownloadedTrack(track.id) &&
-    !mustStreamOverOffline(track.id)
-  )
+  const downloaded = useOffline.getState().getDownloadedTrack(track.id);
+  // The rule only ever streams the untouched original.
+  if (downloaded && shouldStreamOverDownload(track.id, downloaded))
     return false;
+  if (downloaded && !mustStreamOverOffline(track.id)) return false;
   // A prefetched copy plays off disk exactly like a download does, so it is
   // natively seekable and no `timeOffset` reload applies.
   if (!mustStreamOverOffline(track.id) && cachedTrackUri(track.id) != null)
@@ -834,42 +916,76 @@ function audioSource(uri: string) {
 function resolveTrackUrl(
   track: QueueTrack,
   timeOffset?: number,
+  // Ignore the stream-over-download rule: the engine already holds the file.
+  opts?: { keepDownload?: boolean },
 ): {
   url: string;
   isOffline: boolean;
   transcoded: boolean;
+  // A playable download exists, but the stream was chosen over it (see
+  // shouldStreamOverDownload).
+  streamedOverDownload: boolean;
 } {
   // Internet radio streams its own absolute URL — there's no Subsonic
   // /stream?id endpoint for it, and it's never an offline download.
   if (track.isRadio && track.url)
-    return { url: track.url, isOffline: false, transcoded: false };
+    return {
+      url: track.url,
+      isOffline: false,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   if (isAudiobookTrack(track)) {
     const resolved = audiobookPlaybackUrl(track);
     return {
       url: resolved?.url ?? "",
       isOffline: resolved?.isOffline ?? false,
       transcoded: false,
+      streamedOverDownload: false,
     };
   }
   const downloaded = useOffline.getState().getDownloadedTrack(track.id);
-  if (
-    downloaded &&
+  const downloadPlayable =
+    downloaded != null &&
     !mustStreamOverOffline(track.id) &&
-    downloadedFileIsReadable(downloaded.path)
-  )
-    return { url: downloaded.path, isOffline: true, transcoded: false };
+    downloadedFileIsReadable(downloaded.path);
+  // A lossy copy of a lossless track gives way to the original on unmetered
+  // Wi-Fi. Skip the prefetch cache too: its copy may have been fetched on
+  // cellular settings.
+  const streamOverDownload =
+    !opts?.keepDownload &&
+    downloaded != null &&
+    downloadPlayable &&
+    shouldStreamOverDownload(track.id, downloaded);
+  if (downloaded && downloadPlayable && !streamOverDownload)
+    return {
+      url: downloaded.path,
+      isOffline: true,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   // Then the prefetch cache (issue #163). Strictly after downloads: a download is
   // user-owned and permanent, a cache entry is speculative and evictable, so the
   // two never compete for the same track.
-  if (!mustStreamOverOffline(track.id)) {
+  if (!streamOverDownload && !mustStreamOverOffline(track.id)) {
     const cached = cachedTrackUri(track.id);
     if (cached) {
       touchCachedTrack(track.id);
-      return { url: cached, isOffline: true, transcoded: false };
+      return {
+        url: cached,
+        isOffline: true,
+        transcoded: false,
+        streamedOverDownload: false,
+      };
     }
   }
   if (track.source === "podcast" && track.url)
-    return { url: track.url, isOffline: false, transcoded: false };
+    return {
+      url: track.url,
+      isOffline: false,
+      transcoded: false,
+      streamedOverDownload: false,
+    };
   return {
     url: streamUrl(track.id, {
       forceTranscode: hasTranscodeRetried(track.id),
@@ -877,13 +993,14 @@ function resolveTrackUrl(
     }),
     isOffline: false,
     transcoded: predictTranscodedStream(track),
+    streamedOverDownload: streamOverDownload,
   };
 }
 
 function isPlayableNow(track: QueueTrack): boolean {
   if (isAudiobookTrack(track)) {
     if (audiobookPlaybackUrl(track)?.isOffline) return true;
-    return getIsOnline() && isAudiobookshelfConnected();
+    return isAudiobookServerReachable(track.audiobookItemId);
   }
   // Both on-disk answers are conditional on the same thing resolveTrackUrl
   // checks: a copy this device already failed to decode is not a copy that can
@@ -959,6 +1076,8 @@ let lockScreenActive = false;
 // because a remote target (jukebox, UPnP renderer) drives the controls while
 // nothing is loaded on the local engine at all.
 let lockScreenTrackId: string | null = null;
+// The upcoming track whose cover warmNextLockScreenArtwork last mirrored.
+let warmedNextTrackId: string | null = null;
 
 // Empty/undefined fields must be passed as undefined, not "": the native
 // expo-audio Metadata record parses `artworkUrl` into a java.net.URL, and a ""
@@ -1079,6 +1198,24 @@ function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
   if (remoteArtwork && !cached) {
     void upgradeLockScreenArtwork(p, track, remoteArtwork, initialArtwork);
   }
+  warmedNextTrackId = null;
+  warmNextLockScreenArtwork();
+}
+
+// A local cover is decoded in the same session update as the title, a remote
+// one only in a later update. Some car launchers read the session once per
+// track and never see that later update (#305), so the upcoming cover is
+// mirrored ahead of the track change, and again whenever a queue edit
+// changes which track is next.
+function warmNextLockScreenArtwork() {
+  const { currentIndex, queue } = useQueue.getState();
+  if (currentIndex == null) return;
+  const nextIndex = findNextPlayableIndex(currentIndex + 1);
+  const next =
+    nextIndex == null || nextIndex === currentIndex ? null : queue[nextIndex];
+  if (!next || next.id === warmedNextTrackId) return;
+  warmedNextTrackId = next.id;
+  void ensureArtworkCached(lockScreenArtworkUrl(next));
 }
 
 function clearLockScreen(p: AudioPlayer) {
@@ -1160,11 +1297,31 @@ function syncMediaButtons() {
   const right = nativeMediaButton(mediaControlsRight, track);
   const key = `${left}|${right}`;
   if (key === pushedMediaButtons) return;
-  pushedMediaButtons = key;
   try {
     player.setMediaButtons(left, right);
+    pushedMediaButtons = key;
   } catch (error) {
     logSwallowed("setMediaButtons", error);
+  }
+}
+
+// The OS session reports these to other apps and accessories instead of the
+// engine's own modes: the engine only ever holds the current track, so a car
+// that set its repeat mode there looped that track forever (issue #232).
+let pushedQueueModes: string | null = null;
+
+function syncQueueModes() {
+  const queue = useQueue.getState();
+  const repeatMode = isLibraryTrack(queue.getCurrent())
+    ? queue.repeatMode
+    : null;
+  const key = `${repeatMode}|${queue.shuffle}`;
+  if (key === pushedQueueModes) return;
+  try {
+    player.setQueueModes(repeatMode, queue.shuffle);
+    pushedQueueModes = key;
+  } catch (error) {
+    logSwallowed("setQueueModes", error);
   }
 }
 
@@ -1199,11 +1356,13 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   positionTrackId = null;
+  clearInterruption();
   if (!track) {
     player.pause();
     clearLockScreen(player);
     loadedTrackId = null;
     loadedTranscode = null;
+    setLoadedSource(null);
     syncSessionStreamOffset(null);
     return;
   }
@@ -1211,6 +1370,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   // Nothing is loaded for this track until the URL below is built, so the resume
   // decision falls back to the prediction rather than an earlier load's record.
   loadedTranscode = null;
+  setLoadedSource(null);
   // A transcoded stream can't be seeked once loaded, so a saved bookmark is
   // baked into the URL as a Subsonic `timeOffset` (the stream starts there) and
   // the seek arming below is skipped. A seekable source keeps the arm-and-seek
@@ -1227,11 +1387,17 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   const transcodeResume =
     resumeAt != null && resumeAt > 0 && isTranscodedStream(track);
   streamStartOffset = transcodeResume ? resumeAt : 0;
-  const { url, isOffline, transcoded } = resolveTrackUrl(
+  const { url, isOffline, transcoded, streamedOverDownload } = resolveTrackUrl(
     track,
     transcodeResume ? resumeAt : undefined,
   );
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+    overDownload: streamedOverDownload,
+  });
   reportBreadcrumb("player", "load", {
     trackId: track.id,
     source: track.source,
@@ -1305,44 +1471,79 @@ const ENDLESS_PREFETCH_LEAD_SECONDS = 20;
 // at which endless playback must extend it to keep going. Shuffle permutes the
 // queue in place rather than traversing it endlessly, so it ends here too.
 function atEndlessQueueTail(): boolean {
+  return endlessTracksAhead() === 0;
+}
+
+function endlessTracksAhead(): number | null {
   const q = useQueue.getState();
-  return (
-    q.repeatMode === "off" &&
-    q.currentIndex != null &&
-    q.currentIndex >= q.queue.length - 1
-  );
+  if (q.repeatMode !== "off" || q.currentIndex == null) return null;
+  return Math.max(0, q.queue.length - 1 - q.currentIndex);
+}
+
+// With the prefetch cache on, endless playback keeps as many tracks queued
+// ahead as the cache holds, so it always has something to fill (issue #324).
+function endlessLookahead(): number {
+  const { trackCacheEnabled, trackCacheCount, trackCacheOnCellular } =
+    useAppBase.getState();
+  if (!trackCacheEnabled || !getIsEffectivelyOnline()) return 0;
+  if (!trackCacheOnCellular && getConnectionType() === "cellular") return 0;
+  if (!getCapabilities(useAuthBase.getState().serverType).offlineDownload) {
+    return 0;
+  }
+  return trackCacheCount;
+}
+
+// Keeps the finished track loaded so the player still shows it. Pausing comes
+// first: the engine keeps playing after a seek on an ended track.
+function stopAtQueueEnd() {
+  try {
+    player.pause();
+    // Go through seekTo (not player.seekTo) so a transcoded stream is
+    // reloaded at offset 0 and its streamStartOffset is cleared; a raw
+    // seek would land at the start of the offset segment, leaving the
+    // position stuck at the last seek point instead of the beginning.
+    seekTo(0);
+  } catch (error) {
+    logSwallowed("stop at queue end", error);
+  }
 }
 
 // Fetch similar tracks for `seed` and append them to the queue. Guarded to a
 // single in-flight fetch. When the tail track finished while a fetch was still
-// running (`endlessResumeWhenReady`), this also advances onto the first appended
-// track and starts playback; otherwise the fresh tracks just sit at the end and
-// the normal end-of-track advance picks them up gaplessly.
+// running (`endlessResume`), this also advances onto the first appended track
+// and starts playback; otherwise the fresh tracks just sit at the end and the
+// normal end-of-track advance picks them up gaplessly.
 function extendEndlessQueue(seed: QueueTrack) {
   if (endlessFetchInFlight) return;
   endlessFetchInFlight = true;
-  endlessPrefetchedSeedId = seed.id;
-  const parkedId = useQueue.getState().getCurrent()?.id ?? null;
+  const tried = {
+    seedId: seed.id,
+    queue: useQueue.getState().queue,
+    index: useQueue.getState().currentIndex,
+    empty: false,
+    failed: false,
+  };
+  endlessTried = tried;
   fetchEndlessExtension(seed)
-    .then((tracks) => {
-      if (tracks.length === 0) {
-        if (endlessResumeWhenReady) {
-          try {
-            player.seekTo(0);
-          } catch (error) {
-            logSwallowed("rewind after empty endless fetch", error);
-          }
-        }
+    .then((fetched) => {
+      const resume = takeEndlessResume();
+      const { queue } = useQueue.getState();
+      // A new queue, or another extension, took over the tail meanwhile.
+      if (queue[queue.length - 1]?.id !== seed.id) {
+        if (resume && !atEndlessQueueTail()) advanceEndlessResume(resume);
+        else resume?.stop();
         return;
       }
-      useQueue.getState().enqueueEnd(tracks);
-      if (endlessResumeWhenReady) {
-        useQueue.getState().next();
-        // The queue subscription loads the new track on the id change; only
-        // load explicitly when the id didn't change (so it never fired).
-        const c = useQueue.getState().getCurrent();
-        if (c && c.id === parkedId) loadAndPlay(c);
+      const queuedIds = new Set(queue.map((t) => t.id));
+      const tracks = fetched.filter((track) => !queuedIds.has(track.id));
+      const extended =
+        tracks.length > 0 && useQueue.getState().enqueueEnd(tracks) > 0;
+      if (!extended) {
+        tried.empty = true;
+        resume?.stop();
+        return;
       }
+      if (resume) advanceEndlessResume(resume);
     })
     .catch((error) => {
       reportError(error, {
@@ -1350,19 +1551,110 @@ function extendEndlessQueue(seed: QueueTrack) {
         endpoint: "endlessRadio",
         extra: { seedId: seed.id, source: seed.source },
       });
-      if (endlessResumeWhenReady) {
-        try {
-          player.seekTo(0);
-        } catch (rewindError) {
-          logSwallowed("rewind after failed endless fetch", rewindError);
-        }
-      }
+      tried.failed = true;
+      takeEndlessResume()?.stop();
     })
     .finally(() => {
       endlessFetchInFlight = false;
-      endlessResumeWhenReady = false;
+      endlessResume = null;
     });
 }
+
+function advanceEndlessResume(resume: NonNullable<typeof endlessResume>) {
+  resume.advance();
+  // The queue subscription loads the new track on the id change; only
+  // load explicitly when the id didn't change (so it never fired).
+  const c = useQueue.getState().getCurrent();
+  if (c && c.id === resume.trackId) resume.reload(c);
+}
+
+// The listener may have moved on while the extension loaded: another track,
+// Play or a seek on the finished one, or another output.
+function takeEndlessResume() {
+  const resume = endlessResume;
+  endlessResume = null;
+  if (!resume) return null;
+  const queue = useQueue.getState();
+  const untouched =
+    queue.currentIndex === resume.index &&
+    queue.getCurrent()?.id === resume.trackId &&
+    activeRemoteTarget() === resume.target;
+  return untouched ? resume : null;
+}
+
+// Ahead of the tail, a seed that came back empty stays tried while it is still
+// the last track, even as `removePlayed` rewrites the queue on every advance.
+function triedEndlessSeed(seed: QueueTrack): boolean {
+  const tried = endlessTried;
+  if (tried?.seedId !== seed.id) return false;
+  const { queue, currentIndex } = useQueue.getState();
+  const sameQueue = tried.queue === queue;
+  if (atEndlessQueueTail() || tried.failed) {
+    return sameQueue && tried.index === currentIndex;
+  }
+  return sameQueue || tried.empty;
+}
+
+// Play while more tracks load cancels the advance. On this device the engine
+// still sits at the end of the finished track, where play alone does nothing.
+function cancelLocalEndlessWait(): boolean {
+  const local = endlessResume != null && endlessResume.target == null;
+  endlessResume = null;
+  return local;
+}
+
+function restartFinishedTrack() {
+  seekTo(0);
+  player.play();
+}
+
+// Extends from the queue's last track, so each batch follows on from the one
+// before it. That is the current track at the tail.
+function maybePrefetchEndless(position: number, duration: number) {
+  if (!useAppBase.getState().endlessPlaybackEnabled || endlessFetchInFlight) {
+    return;
+  }
+  const { queue } = useQueue.getState();
+  const current = useQueue.getState().getCurrent();
+  const seed = queue[queue.length - 1];
+  if (!current || !seed || current.id === trackRadioSeedId) return;
+  if ([current, seed].some((t) => t.isRadio || isSpokenWordTrack(t))) return;
+  const ahead = endlessTracksAhead();
+  if (ahead == null) return;
+  const nearTailEnd =
+    ahead === 0 &&
+    duration > 0 &&
+    duration - position <= ENDLESS_PREFETCH_LEAD_SECONDS;
+  if (!nearTailEnd && ahead >= endlessLookahead()) return;
+  if (!triedEndlessSeed(seed)) extendEndlessQueue(seed);
+}
+
+// A fetch for this tail against this same queue that already came back empty
+// means there is nothing to continue with: a hit would have changed the queue.
+function continueEndlessAtTail(continuation: QueueTailContinuation): boolean {
+  if (!atEndlessQueueTail()) return false;
+  const { currentIndex } = useQueue.getState();
+  const seed = useQueue.getState().getCurrent();
+  if (
+    !seed ||
+    currentIndex == null ||
+    !useAppBase.getState().endlessPlaybackEnabled ||
+    isSpokenWordTrack(seed)
+  ) {
+    return false;
+  }
+  if (triedEndlessSeed(seed) && !endlessFetchInFlight) return false;
+  endlessResume = {
+    ...continuation,
+    trackId: seed.id,
+    index: currentIndex,
+    target: activeRemoteTarget(),
+  };
+  extendEndlessQueue(seed);
+  return true;
+}
+
+onRemoteQueueTail(continueEndlessAtTail);
 
 // A streamed source failed. Tell a genuine bad stream from a transient
 // connectivity drop: if the device is offline the loss is environmental;
@@ -1502,6 +1794,18 @@ function canRetryAfterTokenRefresh(trackId: string): boolean {
 function handlePlaybackStatus(status: AudioStatus) {
   if (!status.error && status.playbackState !== "idle") {
     playingBeforeError = status.playing;
+    if (status.playing) {
+      const playingNow = useQueue.getState().getCurrent();
+      // Not while a failed stream is on record: an engine restarting the dead
+      // source reports about 0, which must not replace where it really stopped.
+      if (
+        playingNow &&
+        loadedTrackId === playingNow.id &&
+        !hasInterruption(playingNow.id)
+      ) {
+        notePosition(playingNow.id, effectivePosition(status.currentTime ?? 0));
+      }
+    }
   }
   // A genuine engine-level playback failure (decode error, dead stream URL,
   // unreadable offline file). expo-audio clears `error` on a fresh load /
@@ -1509,8 +1813,36 @@ function handlePlaybackStatus(status: AudioStatus) {
   if (status.error && status.error !== lastReportedPlaybackError) {
     lastReportedPlaybackError = status.error;
     const current = useQueue.getState().getCurrent();
-    const resolved = current ? resolveTrackUrl(current) : null;
+    const loaded = current ? loadedSourceOf(current) : null;
+    // The rule may have changed its mind since the load (Wi-Fi joined or lost);
+    // what failed is what the engine holds.
+    const resolved = current
+      ? resolveTrackUrl(current, undefined, {
+          keepDownload: loaded?.kind === "disk",
+        })
+      : null;
     const needsNetwork = resolved ? !resolved.isOffline : true;
+    // A streamed track that died mid-play (typically the server went away for
+    // longer than the engine's buffer): remember where it stopped so playback
+    // can be picked up again when the connection returns, or on a manual play.
+    // A generic "Source error" first goes through the transcode retry below,
+    // which reloads the track (and forgets), so this runs again after it.
+    const failure = status.error;
+    const noteDropped = () => {
+      if (
+        current &&
+        needsNetwork &&
+        !current.isRadio &&
+        !isAudiobookTrack(current) &&
+        !isDecodeError(failure) &&
+        !isUnsupportedFormatError(failure)
+      ) {
+        noteInterruption(current.id, playingBeforeError, {
+          offline: !getIsEffectivelyOnline(),
+        });
+      }
+    };
+    noteDropped();
     if (
       current &&
       resolved &&
@@ -1528,6 +1860,7 @@ function handlePlaybackStatus(status: AudioStatus) {
       resolved &&
       !resolved.isOffline &&
       isAudiobookTrack(current) &&
+      !isJellyfinAudiobookId(current.audiobookItemId) &&
       canRetryAfterTokenRefresh(current.id)
     ) {
       void retryAudiobookAfterTokenRefresh(
@@ -1552,6 +1885,18 @@ function handlePlaybackStatus(status: AudioStatus) {
         effectivePosition(player.currentTime ?? 0),
         status,
       );
+      return;
+    }
+    // The stream was only preferred over a download: carry on from the file.
+    if (current && loaded?.overDownload) {
+      noteDownloadFallback(current.id);
+      lastReportedPlaybackError = null;
+      reportBreadcrumb("player", "download-fallback", {
+        trackId: current.id,
+        error: status.error,
+      });
+      reloadAt(current, getCurrentTime());
+      if (playingBeforeError) player.play();
       return;
     }
     // A device that can't decode the source (a codec it advertises but fails to
@@ -1601,6 +1946,7 @@ function handlePlaybackStatus(status: AudioStatus) {
         wasOffline: resolved.isOffline,
       });
       loadTrack(current, true);
+      noteDropped();
       return;
     }
     // Past the transcode fallback above, this track is not going to play.
@@ -1713,6 +2059,28 @@ function handlePlaybackStatus(status: AudioStatus) {
       pendingResumeId = null;
     }
   }
+  // A play from the lock screen, a headset or Android Auto reaches the engine
+  // directly, bypassing play() above: on a stream that died it starts the dead
+  // source over from 0. Put it back where it stopped. Only once audio actually
+  // flows: while buffering, `playing` reports the intent to play, so a fallback
+  // load that is still connecting would read as a restart and loop on a server
+  // that is still down.
+  if (
+    status.playing &&
+    !status.isBuffering &&
+    !status.error &&
+    !activeRemoteTarget()
+  ) {
+    const playingNow = useQueue.getState().getCurrent();
+    if (playingNow && loadedTrackId === playingNow.id) {
+      const at = restartedPosition(
+        playingNow.id,
+        effectivePosition(status.currentTime ?? 0),
+      );
+      if (at != null) resumeInterrupted(playingNow, at);
+      else clearInterruption();
+    }
+  }
   if (status.playing) {
     unsupportedSkippedIds.clear();
     // Advance an in-progress sleep fade off the native tick (works backgrounded).
@@ -1778,6 +2146,19 @@ function handlePlaybackStatus(status: AudioStatus) {
         force: true,
       });
     } else if (
+      isPodcastTrack(paused) &&
+      paused?.id === positionTrackId &&
+      pendingResumeId !== paused.id
+    ) {
+      recordPodcastProgress(
+        paused,
+        effectivePosition(status.currentTime ?? 0),
+        {
+          duration: status.duration,
+          force: true,
+        },
+      );
+    } else if (
       paused &&
       paused.id === positionTrackId &&
       pendingResumeId !== paused.id &&
@@ -1799,26 +2180,8 @@ function handlePlaybackStatus(status: AudioStatus) {
     );
   }
 
-  // Endless playback: while the queue is parked on its last track and it's near
-  // the end, prefetch similar tracks and append them so the end-of-track advance
-  // is seamless. `endlessPrefetchedSeedId` keeps this to one fetch per tail.
-  if (
-    status.playing &&
-    status.duration > 0 &&
-    useAppBase.getState().endlessPlaybackEnabled &&
-    !endlessFetchInFlight
-  ) {
-    const seed = useQueue.getState().getCurrent();
-    const remaining = status.duration - (status.currentTime ?? 0);
-    if (
-      seed &&
-      !isSpokenWordTrack(seed) &&
-      endlessPrefetchedSeedId !== seed.id &&
-      remaining <= ENDLESS_PREFETCH_LEAD_SECONDS &&
-      atEndlessQueueTail()
-    ) {
-      extendEndlessQueue(seed);
-    }
+  if (status.playing) {
+    maybePrefetchEndless(status.currentTime ?? 0, status.duration);
   }
 
   // The local engine is parked while a remote target plays; whatever it says
@@ -1834,7 +2197,7 @@ function handlePlaybackStatus(status: AudioStatus) {
       });
       markAudiobookTrackFinished(previous);
     } else if (previous && isPodcastTrack(previous)) {
-      markPodcastTrackFinished(previous);
+      markPodcastTrackFinished(previous, status.duration);
     } else {
       clearPodcastProgress(previousId);
     }
@@ -1858,39 +2221,18 @@ function handlePlaybackStatus(status: AudioStatus) {
       return;
     }
     // End of queue with no repeat: keep the current track loaded so the
-    // player UI keeps its title/artist/cover, just stop playback. If endless
-    // playback is enabled and the near-end prefetch hasn't already extended the
-    // queue, fall back to fetching now (arming resume so playback restarts once
-    // the tracks land) rather than stopping.
+    // player UI keeps its title/artist/cover, just stop playback, unless
+    // endless playback carries on from it.
     if (atEndlessQueueTail()) {
-      const seed = useQueue.getState().getCurrent();
-      const endless =
-        useAppBase.getState().endlessPlaybackEnabled &&
-        !isSpokenWordTrack(seed);
-      const triedThisTail =
-        !!seed && endlessPrefetchedSeedId === seed.id && !endlessFetchInFlight;
-      if (!endless || !seed || triedThisTail) {
-        // Endless off, nothing to seed from, or a prefetch for this tail already
-        // came back empty (a hit would have extended the queue, so we'd no
-        // longer be at the tail) — genuinely out of content, stop at the end.
-        try {
-          player.pause();
-          // Go through seekTo (not player.seekTo) so a transcoded stream is
-          // reloaded at offset 0 and its streamStartOffset is cleared; a raw
-          // seek would land at the start of the offset segment, leaving the
-          // position stuck at the last seek point instead of the beginning.
-          seekTo(0);
-        } catch (error) {
-          logSwallowed("stop at queue end", error);
-        }
+      const continued = continueEndlessAtTail({
+        advance: () => useQueue.getState().next(),
+        reload: loadAndPlay,
+        stop: stopAtQueueEnd,
+      });
+      if (!continued) {
+        stopAtQueueEnd();
         void maybeRequestReview();
-        return;
       }
-      // The tail finished before the extension landed (prefetch still running,
-      // or it never triggered — e.g. a seek straight to the end). Arm resume so
-      // the extension advances + starts playback when ready.
-      endlessResumeWhenReady = true;
-      extendEndlessQueue(seed);
       return;
     }
     // Default path: advance queue and load on the player.
@@ -1982,6 +2324,16 @@ remoteListeners.push(
     queue.setRepeatMode(nextRepeatMode(queue.repeatMode));
   }),
 );
+remoteListeners.push(
+  player.addListener("remoteSetRepeatMode", (repeatMode) => {
+    useQueue.getState().setRepeatMode(repeatMode);
+  }),
+);
+remoteListeners.push(
+  player.addListener("remoteSetShuffle", (enabled) => {
+    useQueue.getState().setShuffle(enabled);
+  }),
+);
 statusListeners.push(
   player.addListener("playbackStatusUpdate", handlePlaybackStatus),
 );
@@ -2023,8 +2375,11 @@ let hasHydrated = false;
 // subscription firing to load silently.
 let suppressAutoplayOnce = false;
 syncMediaButtons();
+syncQueueModes();
 const queueUnsub = useQueue.subscribe((state) => {
   syncMediaButtons();
+  syncQueueModes();
+  if (lockScreenActive) warmNextLockScreenArtwork();
   const current =
     state.currentIndex != null ? state.queue[state.currentIndex] : null;
   const id = current?.id ?? null;
@@ -2252,9 +2607,96 @@ subscribeRouteSwap(({ fromFailed }) => {
   // Downloaded tracks play from disk and radio/podcast sources are absolute
   // URLs on other hosts — none of them care which route the server is on.
   if (current.isRadio || isSpokenWordTrack(current)) return;
-  if (resolveTrackUrl(current).isOffline) return;
+  const loaded = loadedSourceOf(current);
+  if (loaded ? loaded.kind === "disk" : resolveTrackUrl(current).isOffline)
+    return;
   reloadAt(current, getCurrentTime());
 });
+
+function loadedSourceOf(track: QueueTrack): LoadedSource | null {
+  const loaded = useLoadedSource.getState().loaded;
+  return loaded?.trackId === track.id ? loaded : null;
+}
+
+// Re-applies the stream-over-download rule when the network or its settings
+// change. A stream chosen over a download moves to the file as soon as the rule
+// stops picking it, mid-track included. The other way only for a track that
+// hasn't started: NetInfo says "unknown" right after launch, so a restored
+// track loads its download first.
+// A stream that died mid-track (see noteInterruption) is a dead source: playing
+// it again restarts from 0 and fails the same way. Load a fresh one at the
+// position it stopped at. Returns false when this track did not fail that way.
+function resumeInterrupted(
+  track: QueueTrack,
+  position?: number,
+  sawOutage = interruptionSawOutage(track.id),
+): boolean {
+  const at = position ?? manualResumePosition(track.id);
+  if (at == null) return false;
+  clearInterruption();
+  reportBreadcrumb("player", "outage-resume", { trackId: track.id, at });
+  lastReportedPlaybackError = null;
+  // The failure that stopped this track went through the generic-error
+  // transcode retry, which marks the track as needing a server transcode. When
+  // the connection was seen going down, the outage was the cause: resume the
+  // original, not a lossy copy of it. Without a seen outage the original itself
+  // may be what fails, and clearing the mark would bounce between the two loads
+  // forever, so the transcode carries on from the stop position instead.
+  if (sawOutage) clearTranscodeRetried(track.id);
+  reloadAt(track, at);
+  player.play();
+  return true;
+}
+
+// Connectivity is back: carry on with a track that was playing when the
+// connection dropped, if the outage was short enough to still be wanted.
+function resumeAfterOutage() {
+  if (!getIsEffectivelyOnline()) {
+    noteConnectionLost();
+    return;
+  }
+  if (activeRemoteTarget()) return;
+  const current = useQueue.getState().getCurrent();
+  if (!current || loadedTrackId !== current.id) return;
+  const pending = takeAutoResume(current.id);
+  if (pending) resumeInterrupted(current, pending.position, pending.sawOutage);
+}
+
+export function reevaluateLoadedSource() {
+  if (activeRemoteTarget()) return;
+  const current = useQueue.getState().getCurrent();
+  const loaded = current ? loadedSourceOf(current) : null;
+  if (!current || !loaded) return;
+  if (loaded.overDownload) {
+    if (resolveTrackUrl(current).streamedOverDownload) return;
+    reportBreadcrumb("player", "download-handoff", { trackId: current.id });
+    reloadAt(current, getCurrentTime());
+    return;
+  }
+  if (loaded.kind !== "disk" || playbackInitialized || player.playing) return;
+  if (!resolveTrackUrl(current).streamedOverDownload) return;
+  reloadAt(current, getCurrentTime());
+}
+
+// Wired from index.js, not the React tree: playback outlives the UI.
+export function startLoadedSourceWatch(): () => void {
+  const unsubscribers = [
+    subscribeUnmeteredNetwork(reevaluateLoadedSource),
+    subscribeEffectiveOnline(reevaluateLoadedSource),
+    subscribeEffectiveOnline(resumeAfterOutage),
+    useAppBase.subscribe((state, prev) => {
+      if (
+        state.streamOverLossyDownloads !== prev.streamOverLossyDownloads ||
+        state.streamingFormat !== prev.streamingFormat ||
+        state.maxBitRate !== prev.maxBitRate
+      )
+        reevaluateLoadedSource();
+    }),
+  ];
+  return () => {
+    for (const unsubscribe of unsubscribers) unsubscribe();
+  };
+}
 
 // Called from both the UI root and the car session (which is the only caller in
 // a headless Android Auto boot, where no screen ever mounts), so it has to be
@@ -2327,7 +2769,11 @@ export function refuseHiddenPick(track: QueueTrack | undefined): boolean {
 export function playTracks(
   requested: QueueTrack[],
   requestedStart = 0,
-  options?: { shuffleFromRandom?: boolean; source?: QueueSource },
+  options?: {
+    shuffleFromRandom?: boolean;
+    source?: QueueSource;
+    shuffle?: boolean;
+  },
 ): boolean {
   if (requested.length === 0) return false;
   const { tracks, startIndex } = withoutHiddenFromStart(
@@ -2338,8 +2784,10 @@ export function playTracks(
     usePlaybackNotice.getState().raise("ALL_TRACKS_HIDDEN");
     return false;
   }
+  const source = options?.source ?? null;
+  const shuffle = options?.shuffle ?? resolveSourceShuffle(source);
   const requestedIndex =
-    options?.shuffleFromRandom && useQueue.getState().shuffle
+    options?.shuffleFromRandom && shuffle
       ? Math.floor(Math.random() * tracks.length)
       : startIndex;
   // Offline with nothing playable at or after the requested index, replacing the
@@ -2350,9 +2798,16 @@ export function playTracks(
   const index = resolvePlayableStartIndex(tracks, requestedIndex);
   if (index == null) return false;
   const previousId = lastTrackId;
-  useQueue.getState().playNow(tracks, index, options?.source ?? null);
+  useQueue.getState().playNow(tracks, index, source, shuffle);
   const current = useQueue.getState().getCurrent();
   if (!current) return false;
+  if (
+    source?.type === "playlist" &&
+    source.id &&
+    usePlaylists.persist.hasHydrated()
+  ) {
+    usePlaylists.getState().markPlaylistPlayed(source.id);
+  }
   // Starting a new track normally auto-plays via the queue subscription, which
   // fires on the id change. Two cases need an explicit push instead: the id
   // didn't change (subscription never fired), or the subscription took a silent
@@ -2391,6 +2846,7 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
     return false;
   }
   let extras: QueueTrack[] = [];
+  trackRadioSeedId = seed.id;
   try {
     extras = await fetchEndlessExtension(seed);
   } catch (error) {
@@ -2401,6 +2857,8 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
     });
     // The seed is playing either way — only the extension failed.
     return true;
+  } finally {
+    if (trackRadioSeedId === seed.id) trackRadioSeedId = null;
   }
   if (extras.length === 0) return true;
   // The user may have started another radio while this was in flight; those
@@ -2427,7 +2885,28 @@ export function restoreServerQueue(
     tracks[index]?.id === restored[restoredIndex]?.id
       ? restoredPositionSeconds
       : 0;
-  const target = tracks[index];
+  // Explicit null: the server queue carries no "Playing from …" context.
+  restoreQueueAt(tracks[index], positionSeconds, () =>
+    useQueue.getState().setQueue(tracks, index, null),
+  );
+}
+
+// The server holds the local queue: point it at `index` and restore the
+// position there, keeping its tracks, play-next lane and "Playing from …"
+// context, which the server never had (issue #290).
+export function restoreServerPosition(index: number, positionSeconds: number) {
+  const target = useQueue.getState().queue[index];
+  if (!target) return;
+  restoreQueueAt(target, positionSeconds, () =>
+    useQueue.getState().setCurrentIndex(index),
+  );
+}
+
+function restoreQueueAt(
+  target: QueueTrack | undefined,
+  positionSeconds: number,
+  apply: () => void,
+) {
   const sameTrack = target != null && lastTrackId === target.id;
   // Saved as the track's resume position, so the load below and the reload of
   // the first play both start there, through the same path as a launch resume:
@@ -2435,8 +2914,7 @@ export function restoreServerQueue(
   if (target && positionSeconds > 0) armResumeAt(target, positionSeconds);
   suppressAutoplayOnce = true;
   playbackInitialized = false;
-  // Explicit null: the server queue carries no "Playing from …" context.
-  useQueue.getState().setQueue(tracks, index, null);
+  apply();
   // The subscription only consumes it on a track change.
   suppressAutoplayOnce = false;
   if (positionSeconds <= 0) return;
@@ -2504,6 +2982,7 @@ export function takeOverFromRemote(positionSeconds: number, shouldPlay = true) {
 }
 
 export function togglePlayPause() {
+  const waitedAtTail = cancelLocalEndlessWait();
   const remote = activeRemoteTarget();
   if (remote) {
     remote.togglePlayPause();
@@ -2515,10 +2994,15 @@ export function togglePlayPause() {
   }
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  if (waitedAtTail) {
+    restartFinishedTrack();
+    return;
+  }
   if (loadedTrackId !== current.id || !playbackInitialized) {
     loadAndPlay(current);
     return;
   }
+  if (resumeInterrupted(current)) return;
   player.play();
 }
 
@@ -2545,6 +3029,7 @@ export function pause() {
   // Persist the resume position immediately on pause rather than waiting for
   // the next throttled tick that may never come once playback stops.
   const current = useQueue.getState().getCurrent();
+  if (current) notePauseIntent(current.id);
   if (current) {
     if (isAudiobookTrack(current)) {
       recordAudiobookProgress(current, player.currentTime ?? 0, {
@@ -2613,6 +3098,7 @@ export function play() {
   // Resuming during a sleep fade means "keep listening" — abort the ramp and
   // restore full volume before playing.
   cancelSleepFade();
+  const waitedAtTail = cancelLocalEndlessWait();
   const remote = activeRemoteTarget();
   if (remote) {
     remote.play();
@@ -2620,10 +3106,15 @@ export function play() {
   }
   const current = useQueue.getState().getCurrent();
   if (!current) return;
+  if (waitedAtTail) {
+    restartFinishedTrack();
+    return;
+  }
   if (loadedTrackId !== current.id || !playbackInitialized) {
     loadAndPlay(current);
     return;
   }
+  if (resumeInterrupted(current)) return;
   player.play();
 }
 
@@ -2655,6 +3146,24 @@ export function isPlaying() {
   const remote = activeRemoteTarget();
   if (remote) return remote.isPlaying();
   return player.playing;
+}
+
+// Where the next output picks up. Another remote is released outright rather
+// than handed back here first: the hand-back would still be loading when the
+// next output asks this device where it is, and answer 0:00, paused.
+export async function handOverPlayback(): Promise<{
+  position: number;
+  playing: boolean;
+  fromRemote: boolean;
+}> {
+  const remote = activeRemoteTarget();
+  const position = remote
+    ? remote.readSnapshot().currentTime
+    : getCurrentTime();
+  const playing = isPlaying();
+  if (remote) await remote.release();
+  else pause();
+  return { position, playing, fromRemote: !!remote };
 }
 
 function audiobookChapterEnd(
@@ -2801,11 +3310,17 @@ function reloadAt(track: QueueTrack, seconds: number) {
   const wasPlaying = player.playing;
   const at = Math.max(0, seconds);
   const plain = resolveTrackUrl(track);
-  const { url, transcoded } = plain.transcoded
+  const { url, transcoded, isOffline, streamedOverDownload } = plain.transcoded
     ? resolveTrackUrl(track, at)
     : plain;
   streamStartOffset = transcoded ? at : 0;
   loadedTranscode = { trackId: track.id, active: transcoded };
+  setLoadedSource({
+    trackId: track.id,
+    kind: isOffline ? "disk" : "stream",
+    transcoded,
+    overDownload: streamedOverDownload,
+  });
   syncSessionStreamOffset(transcoded ? at : null);
   player.replace(audioSource(url));
   player.volume = getReplayGainFactor(track);
@@ -2825,12 +3340,15 @@ function reloadAt(track: QueueTrack, seconds: number) {
 }
 
 export function seekTo(seconds: number) {
+  endlessResume = null;
   const remote = activeRemoteTarget();
   if (remote) {
     remote.seekTo(seconds);
     return;
   }
   const current = useQueue.getState().getCurrent();
+  // The user chose a place: a failed stream on record no longer applies.
+  clearInterruption();
   if (current && isTranscodedStream(current)) {
     reloadAt(current, seconds);
     return;

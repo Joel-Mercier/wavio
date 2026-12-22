@@ -1,5 +1,6 @@
 import { AppRegistry, Platform } from "react-native";
 import i18n from "@/config/i18n";
+import { subscribeEnabledFeatures } from "@/services/features";
 import {
   getIsEffectivelyOnline,
   subscribeEffectiveOnline,
@@ -28,9 +29,10 @@ import {
   useAuthBase,
 } from "@/stores/auth";
 import { useCarAutoBase } from "@/stores/carAuto";
+import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useOffline from "@/stores/offline";
 import usePodcasts from "@/stores/podcasts";
-import useQueue from "@/stores/queue";
+import useQueue, { type QueueTrack } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
 import { radioFromCurrentTrack, runItemAction } from "./actions";
 import { startArtworkHeaders } from "./artwork";
@@ -48,7 +50,7 @@ import { encodeMediaId } from "./mediaId";
 import {
   pushAll,
   pushError,
-  queueOffset,
+  pushQueue,
   startPlaybackMirror,
 } from "./nowPlaying";
 import { playMediaId } from "./play";
@@ -163,7 +165,11 @@ function wireBrowse() {
     }
   });
   useCarAutoBase.subscribe(() => resetBrowse());
-  i18n.on("languageChanged", () => resetBrowse());
+  subscribeEnabledFeatures(() => resetBrowse({ purge: true }));
+  i18n.on("languageChanged", () => {
+    resetBrowse();
+    pushQueue();
+  });
   subscribeEffectiveOnline(() => {
     if (getIsEffectivelyOnline()) resetBrowse();
   });
@@ -205,7 +211,16 @@ function wireBrowse() {
       [sectionId("podcasts"), ROOT_ID],
     );
   });
-  // Audiobooks is only offered while an Audiobookshelf server is signed in.
+  // Audiobooks is only offered while Audiobookshelf is signed in or the
+  // Jellyfin server has an audiobooks library.
+  const refreshAudiobooks = () => {
+    const audiobooks = sectionId("audiobooks");
+    const listings = [ROOT_ID, sectionId("library")];
+    refreshParents(
+      (id) => id === audiobooks || listings.includes(id),
+      cachedListing(audiobooks) ? [...listings, audiobooks] : listings,
+    );
+  };
   useAudiobookshelfBase.subscribe((state, prev) => {
     if (
       state.isConnected === prev.isConnected &&
@@ -214,13 +229,32 @@ function wireBrowse() {
     ) {
       return;
     }
-    const audiobooks = sectionId("audiobooks");
-    const listings = [ROOT_ID, sectionId("library")];
-    refreshParents(
-      (id) => id === audiobooks || listings.includes(id),
-      cachedListing(audiobooks) ? [...listings, audiobooks] : listings,
-    );
+    refreshAudiobooks();
   });
+  useJellyfinAudiobooksBase.subscribe((state, prev) => {
+    if (state.libraries.length === prev.libraries.length) return;
+    refreshAudiobooks();
+  });
+}
+
+// The queue can move between the car drawing a row and its tap landing here,
+// so the tapped track wins over the index when the two disagree.
+function tappedQueueIndex(
+  queue: QueueTrack[],
+  index: number,
+  id: string,
+): number | null {
+  if (queue[index]?.id === id) return index;
+  let closest: number | null = null;
+  queue.forEach((track, i) => {
+    if (
+      track.id === id &&
+      (closest == null || Math.abs(i - index) < Math.abs(closest - index))
+    ) {
+      closest = i;
+    }
+  });
+  return closest;
 }
 
 function wirePlayback() {
@@ -291,9 +325,13 @@ function wirePlayback() {
         seekBy(SEEK_STEP_SECONDS);
         break;
       case "seekToIndex": {
-        const index = queueOffset() + Math.round(event.value);
         const queue = useQueue.getState();
-        if (queue.queue[index]) {
+        const index = tappedQueueIndex(
+          queue.queue,
+          Math.round(event.value),
+          event.id,
+        );
+        if (index != null) {
           queue.setCurrentIndex(index);
           play();
         }

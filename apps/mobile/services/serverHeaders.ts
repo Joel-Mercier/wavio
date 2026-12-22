@@ -202,6 +202,7 @@ export type ImageCacheOwner = {
   serverId: string;
   username: string;
   url: string;
+  signedInAt: number | null;
 } | null;
 
 let imageOwner: ImageCacheOwner = null;
@@ -215,7 +216,8 @@ export function setImageCacheOwner(next: ImageCacheOwner): void {
   if (
     imageOwner?.serverId === next?.serverId &&
     imageOwner?.username === next?.username &&
-    imageOwner?.url === next?.url
+    imageOwner?.url === next?.url &&
+    imageOwner?.signedInAt === next?.signedInAt
   )
     return;
   imageOwner = next;
@@ -230,11 +232,11 @@ function imageSession(): ImageCacheSession | null {
     ? useServersBase.getState().servers.find((s) => s.id === owner.serverId)
     : undefined;
   images = owner
-    ? imageCacheSession(getAuthScope(owner.serverId, owner.username), [
-        owner.url,
-        server?.url,
-        server?.fallbackUrl,
-      ])
+    ? imageCacheSession(
+        getAuthScope(owner.serverId, owner.username),
+        [owner.url, server?.url, server?.fallbackUrl],
+        owner.signedInAt ?? undefined,
+      )
     : null;
   return images;
 }

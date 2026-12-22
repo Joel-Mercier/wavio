@@ -1,3 +1,8 @@
+import {
+  noteEpisodeProgress,
+  noteEpisodesPlayed,
+  noteEpisodesUnplayed,
+} from "@/services/gpodderSync/recorder";
 import { parseLocalPodcastEpisodeId } from "@/services/local/keys";
 import { isActiveServerUrl } from "@/services/routeSwap";
 import { currentAuthScope } from "@/stores/auth";
@@ -20,13 +25,17 @@ import type { QueueTrack } from "@/stores/queue";
 // the opposite rule — any stored position resumes whenever the episode is played.
 
 // A brief sample isn't "listening" — below this an episode still starts at 0.
-const MIN_POSITION_SECONDS = 20;
+export const MIN_POSITION_SECONDS = 20;
 // Within this of the end the episode counts as finished. A podcast tail (outros,
 // credits) runs longer than music's, so this exceeds resumePositions' 15s.
-const END_GUARD_SECONDS = 30;
+export const END_GUARD_SECONDS = 30;
 // MMKV writes must not happen at the status listener's 4 Hz.
 const WRITE_THROTTLE_MS = 10_000;
 const MIN_DELTA_SECONDS = 5;
+// A position within this of the last one is the same listening state: a paused
+// episode re-saved on pause, track change or backgrounding keeps the time it
+// was reached, so a newer position from another device (gPodder sync) wins.
+const STILL_SECONDS = 1;
 
 // One track plays at a time, so a single pending slot is enough. It holds the
 // latest position in memory (free) between the throttled persist writes; the
@@ -104,14 +113,21 @@ export function getPodcastResumePosition(
   track: QueueTrack | null,
 ): number | null {
   if (!isPodcastTrack(track) || !track) return null;
-  if (pending?.id === track.id) {
+  const entry = storedEntry(track.id);
+  if (
+    pending?.id === track.id &&
+    (!entry || pending.updatedAt >= entry.updatedAt)
+  ) {
     return pending.position >= MIN_POSITION_SECONDS ? pending.position : null;
   }
-  const entry = usePodcastsBase
-    .getState()
-    .podcastProgress.find((item) => item.id === track.id);
   if (!entry || entry.position < MIN_POSITION_SECONDS) return null;
   return entry.position;
+}
+
+function storedEntry(id: string): PodcastProgressEntry | undefined {
+  return usePodcastsBase
+    .getState()
+    .podcastProgress.find((item) => item.id === id);
 }
 
 export function recordPodcastProgress(
@@ -137,7 +153,7 @@ export function recordPodcastProgress(
   // Finished (or scrubbed into the tail): drop the entry immediately, never
   // throttled, so Resume listening can't reopen an episode at its credits.
   if (dur > 0 && positionSeconds >= dur - END_GUARD_SECONDS) {
-    markPodcastTrackFinished(track);
+    markPodcastTrackFinished(track, dur);
     return;
   }
   // Below the floor, do nothing — and crucially do NOT clear. The first status
@@ -145,7 +161,11 @@ export function recordPodcastProgress(
   // here would erase the entry we are in the middle of resuming from.
   if (positionSeconds < MIN_POSITION_SECONDS) return;
 
-  const entry = buildEntry(track, positionSeconds, dur);
+  const entry =
+    pending?.id === track.id &&
+    Math.abs(pending.position - positionSeconds) < STILL_SECONDS
+      ? pending
+      : buildEntry(track, positionSeconds, dur);
   pending = entry;
 
   const now = Date.now();
@@ -159,16 +179,36 @@ export function recordPodcastProgress(
   ) {
     return;
   }
-  write(entry);
+  write(entry, force);
 }
 
-function write(entry: PodcastProgressEntry): void {
+// `settled`: the position stopped moving (pause, skip, leaving the app), as
+// opposed to a periodic write while the episode plays.
+function write(entry: PodcastProgressEntry, settled: boolean): void {
   lastWriteAt = Date.now();
   lastWrittenId = entry.id;
   lastWrittenPosition = entry.position;
+  const stored = storedEntry(entry.id);
+  // Newer than what is in memory (applied by gPodder sync), or nothing moved.
+  if (
+    stored &&
+    (stored.updatedAt > entry.updatedAt ||
+      Math.abs(stored.position - entry.position) < STILL_SECONDS)
+  ) {
+    return;
+  }
+  const resumedFrom = stored?.position;
   usePodcastsBase.getState().setPodcastProgress(entry);
   // Listening past the floor again puts a played episode back in progress.
-  markPodcastEpisodeUnplayed(entry.id, entry.source);
+  unmarkPlayed(entry.id, entry.source);
+  noteEpisodeProgress(
+    entry.id,
+    entry.position,
+    entry.duration,
+    resumedFrom,
+    settled,
+    entry.updatedAt,
+  );
 }
 
 export function clearPodcastProgress(trackId: string | null): void {
@@ -193,8 +233,14 @@ function playedBucket(source: PodcastSource): string | undefined {
 export function markPodcastEpisodePlayed(
   id: string,
   source: PodcastSource,
+  total?: number,
 ): void {
+  const duration =
+    total ??
+    usePodcastsBase.getState().podcastProgress.find((item) => item.id === id)
+      ?.duration;
   clearPodcastProgress(id);
+  noteEpisodesPlayed([id], duration);
   markedPlayedId = id;
   const bucket = playedBucket(source);
   if (bucket) usePodcastPlayedBase.getState().markPlayed(bucket, id);
@@ -217,15 +263,21 @@ export function markPodcastEpisodesPlayed(
   }
   const bucket = playedBucket(source);
   if (bucket) usePodcastPlayedBase.getState().markAllPlayed(bucket, ids);
+  noteEpisodesPlayed(ids);
+}
+
+function unmarkPlayed(id: string, source: PodcastSource): void {
+  if (markedPlayedId === id) markedPlayedId = null;
+  const bucket = playedBucket(source);
+  if (bucket) usePodcastPlayedBase.getState().markUnplayed(bucket, id);
 }
 
 export function markPodcastEpisodeUnplayed(
   id: string,
   source: PodcastSource,
 ): void {
-  if (markedPlayedId === id) markedPlayedId = null;
-  const bucket = playedBucket(source);
-  if (bucket) usePodcastPlayedBase.getState().markUnplayed(bucket, id);
+  unmarkPlayed(id, source);
+  noteEpisodesUnplayed([id]);
 }
 
 export function markPodcastEpisodesUnplayed(
@@ -235,17 +287,31 @@ export function markPodcastEpisodesUnplayed(
   if (markedPlayedId && ids.includes(markedPlayedId)) markedPlayedId = null;
   const bucket = playedBucket(source);
   if (bucket) usePodcastPlayedBase.getState().markAllUnplayed(bucket, ids);
+  noteEpisodesUnplayed(ids);
 }
 
-export function markPodcastTrackFinished(track: QueueTrack): void {
-  markPodcastEpisodePlayed(track.id, resolvePodcastSource(track));
+// `duration`: the player's, which knows the real length when the feed declared
+// none.
+export function markPodcastTrackFinished(
+  track: QueueTrack,
+  duration?: number | null,
+): void {
+  const total =
+    duration != null && Number.isFinite(duration) && duration > 0
+      ? duration
+      : track.duration;
+  markPodcastEpisodePlayed(
+    track.id,
+    resolvePodcastSource(track),
+    total && total > 0 ? total : undefined,
+  );
 }
 
 // Persist whatever is in memory. Called on pause, on track change and when the
 // app goes to the background, so an ordinary exit doesn't drop a position.
 export function flushPodcastProgress(): void {
   if (!pending) return;
-  write(pending);
+  write(pending, true);
 }
 
 // Drop the in-flight slot when the player is torn down (scope change). The

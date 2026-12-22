@@ -58,7 +58,7 @@ function AudiobookSeriesCard({
           <Heading
             size={vertical ? "md" : "sm"}
             className="text-white"
-            numberOfLines={2}
+            numberOfLines={vertical ? 2 : 1}
           >
             {name}
           </Heading>

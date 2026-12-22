@@ -77,7 +77,11 @@ describe("jellyfin playlist description", () => {
 
   it("offers description editing to jellyfin admins only", () => {
     expect(getCapabilities("jellyfin").playlistDescription).toBe(false);
-    const session = { serverType: "jellyfin", authMethod: "password" } as const;
+    const session = {
+      serverType: "jellyfin",
+      authMethod: "password",
+      hasNavidromeNative: false,
+    } as const;
     expect(
       sessionCapabilities({ ...session, isAdmin: true }).playlistDescription,
     ).toBe(true);
@@ -89,6 +93,7 @@ describe("jellyfin playlist description", () => {
         serverType: "navidrome",
         authMethod: "password",
         isAdmin: false,
+        hasNavidromeNative: true,
       }).playlistDescription,
     ).toBe(true);
   });

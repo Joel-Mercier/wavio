@@ -146,7 +146,11 @@ export default function EditProfileScreen() {
   const serverType = useAuth((store) => store.serverType);
   const isJellyfin = serverType === "jellyfin";
   const navidromeUserId = useAuth((store) => store.userId);
-  const setStoredPassword = useAuth((store) => store.setPassword);
+  const authMethod = useAuth((store) => store.authMethod);
+  const setPassword = useAuth((store) => store.setPassword);
+  const setStoredPassword = (next: string) => {
+    if (authMethod !== "apiKey") setPassword(next);
+  };
   const { data: subsonicData } = useGetUser(
     hasNavidromeNative ? "" : currentUsername,
   );

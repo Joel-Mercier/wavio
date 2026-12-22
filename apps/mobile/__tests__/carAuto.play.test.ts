@@ -5,13 +5,18 @@ const mockRefuseHiddenPick = jest.fn((..._args: unknown[]) => false);
 const mockGetTracks = jest.fn();
 const mockAddRecentPlay = jest.fn();
 const mockRadioStationTrack = jest.fn();
+let mockHiddenFeatures: string[] = [];
 let mockQueueState: { source: unknown; current: unknown } = {
   source: null,
   current: null,
 };
 
-jest.mock("@/services/audiobookshelf/play", () => ({
-  playAudiobook: jest.fn(),
+const mockPlayAudiobook = jest.fn(async (..._args: unknown[]) => true);
+jest.mock("@/services/audiobooks/play", () => ({
+  playAudiobook: (...args: unknown[]) => mockPlayAudiobook(...args),
+}));
+jest.mock("@/stores/app", () => ({
+  useAppBase: { getState: () => ({ hiddenFeatures: mockHiddenFeatures }) },
 }));
 jest.mock("@/services/backend/browsing", () => ({
   getArtistSongs: (...args: unknown[]) => mockGetArtistSongs(...args),
@@ -57,6 +62,7 @@ const source = { type: "artist", id: "ar1", name: "Bicep" };
 beforeEach(() => {
   jest.clearAllMocks();
   mockQueueState = { source: null, current: null };
+  mockHiddenFeatures = [];
 });
 
 describe("playing an artist", () => {
@@ -72,6 +78,20 @@ describe("playing an artist", () => {
     expect(mockGetArtistSongs).not.toHaveBeenCalled();
     expect(mockPlayTracks).toHaveBeenCalledWith([{ id: "top1" }], 0, {
       source,
+      shuffleFromRandom: true,
+    });
+  });
+
+  it("shuffles through the queue rather than pre-shuffling the list", async () => {
+    const tracks = [{ id: "t1" }, { id: "t2" }, { id: "t3" }];
+    mockGetListing.mockResolvedValue({ nodes: [], tracks, source });
+
+    expect(await playMediaId("artist:ar1", { shuffle: true })).toBe(true);
+
+    expect(mockPlayTracks).toHaveBeenCalledWith(tracks, 0, {
+      source,
+      shuffleFromRandom: true,
+      shuffle: true,
     });
   });
 
@@ -87,7 +107,7 @@ describe("playing an artist", () => {
     expect(mockPlayTracks).toHaveBeenCalledWith(
       [{ id: "s1" }, { id: "s2" }],
       0,
-      { source },
+      { source, shuffleFromRandom: true },
     );
   });
 
@@ -181,5 +201,24 @@ describe("recent plays", () => {
     await playMediaId("track|album:al1|t1");
 
     expect(mockAddRecentPlay).not.toHaveBeenCalled();
+  });
+
+  it("plays nothing from a feature that is turned off", async () => {
+    mockHiddenFeatures = ["internetRadio", "audiobooks", "podcasts"];
+    mockRadioStationTrack.mockResolvedValue({ id: "st1", isRadio: true });
+    mockGetTracks.mockResolvedValue({ tracks: [{ id: "e1" }] });
+
+    expect(await playMediaId("radio:st1")).toBe(false);
+    expect(await playMediaId("book:b1")).toBe(false);
+    expect(await playMediaId("episode|podcast:taddy:p1|e1")).toBe(false);
+
+    expect(mockRadioStationTrack).not.toHaveBeenCalled();
+    expect(mockPlayAudiobook).not.toHaveBeenCalled();
+    expect(mockPlayTracks).not.toHaveBeenCalled();
+  });
+
+  it("plays a book while audiobooks are on", async () => {
+    expect(await playMediaId("book:b1")).toBe(true);
+    expect(mockPlayAudiobook).toHaveBeenCalledWith("b1");
   });
 });

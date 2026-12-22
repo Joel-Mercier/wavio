@@ -105,6 +105,40 @@ export class LoginFailedError extends Error {
   }
 }
 
+// A server that takes API keys only: it refused the password itself (`p`),
+// not just token auth, with error 42. Carries the server's `helpUrl` (the
+// spec's pointer to where keys are made) when it sent a usable one.
+export class ApiKeyRequiredError extends LoginFailedError {
+  readonly helpUrl: string | null;
+  constructor(code: number, helpUrl: string | null) {
+    super(
+      `Subsonic login rejected: error code ${code}, password auth not accepted`,
+      i18n.t("auth.login.apiKeyRequired"),
+      code,
+    );
+    this.name = "ApiKeyRequiredError";
+    this.helpUrl = helpUrl;
+  }
+}
+
+// Navidrome's key format. A key typed into the password field fails as a wrong
+// password, because Navidrome never accepts one beside token auth.
+const NAVIDROME_API_KEY = /^nds_[0-9A-Za-z]{22}$/;
+
+export function looksLikeNavidromeApiKey(value: string): boolean {
+  return NAVIDROME_API_KEY.test(value.trim());
+}
+
+function webHelpUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 // The copy a failed login should show. Every other error still says what it
 // says; only `LoginFailedError` keeps its user-facing text out of `message`.
 export function loginFailureMessage(error: unknown): string {
@@ -257,6 +291,10 @@ async function withSslDetection<T>(
 // `forcePasswordAuth` is the user's per-server override (Server.plainPasswordAuth):
 // skip token auth entirely and authenticate with `p=enc:<hex>`. Passed in for the
 // same reason as `headers` — on the login screen the server isn't saved yet.
+//
+// `apiKey` means `password` holds an OpenSubsonic API key rather than a
+// password (Subsonic backends only); the username is then ignored, because the
+// server names the user the key belongs to.
 export async function authenticateRemote(
   type: ServerType,
   url: string,
@@ -265,6 +303,7 @@ export async function authenticateRemote(
   headers?: Record<string, string>,
   forcePasswordAuth?: boolean,
   oidc?: OidcCredentials,
+  apiKey?: boolean,
 ): Promise<RemoteLoginOptions> {
   const trimmedUrl = url.trim();
   const trimmedUsername = username.trim();
@@ -371,6 +410,10 @@ export async function authenticateRemote(
     throw new Error("authenticateRemote does not support on-device libraries");
   }
 
+  if (apiKey) {
+    return authenticateApiKey(type, trimmedUrl, trimmedPassword, headers);
+  }
+
   if (oidc && !trimmedPassword) {
     return authenticateSsoOnly(
       type,
@@ -421,6 +464,7 @@ export async function authenticateRemote(
     throw oidc ? translateSsoHttpFailure(error) : error;
   });
   let subsonicResponse = rsp.data?.["subsonic-response"];
+  let helpUrl = webHelpUrl(subsonicResponse?.error?.helpUrl);
   if (
     useTokenAuth &&
     subsonicResponse?.status !== "ok" &&
@@ -430,6 +474,15 @@ export async function authenticateRemote(
     useTokenAuth = false;
     rsp = await ping({ p: encodePasswordParam(trimmedPassword) });
     subsonicResponse = rsp.data?.["subsonic-response"];
+    helpUrl = webHelpUrl(subsonicResponse?.error?.helpUrl) ?? helpUrl;
+  }
+  if (
+    !useTokenAuth &&
+    !oidc &&
+    subsonicResponse?.status !== "ok" &&
+    subsonicResponse?.error?.code === 42
+  ) {
+    throw new ApiKeyRequiredError(42, helpUrl);
   }
 
   // A wrong URL (e.g. missing the server's base path) reaches something that
@@ -677,6 +730,117 @@ async function authenticateSsoOnly(
   };
 }
 
+export const API_KEY_EXTENSION = "apiKeyAuthentication";
+
+/**
+ * Sign in with an OpenSubsonic API key (the `apiKeyAuthentication` extension;
+ * Navidrome 0.65+).
+ *
+ * The key is sent as `apiKey` and nothing else: the extension forbids `u`
+ * beside it, and Navidrome answers error 43 when `u`, `p`, `t`, `s` or `jwt`
+ * is present at all. The server names the account through `tokenInfo`, which
+ * the extension requires, so the session lands in the same storage scope as a
+ * password sign-in for that user.
+ *
+ * Never a native Navidrome session: `/auth/login` checks the real password
+ * only, and no other native route accepts a key. sessionCapabilityOverrides
+ * hides what that rules out.
+ */
+async function authenticateApiKey(
+  type: ServerType,
+  url: string,
+  key: string,
+  headers?: Record<string, string>,
+): Promise<RemoteLoginOptions> {
+  const client = createBareClient(url, undefined, headers);
+  const params = {
+    v: process.env.EXPO_PUBLIC_OPENSUBSONIC_API_VERSION,
+    c: process.env.EXPO_PUBLIC_CLIENT_NAME,
+    f: "json",
+  };
+  const unsupported = (detail: string, code?: number) =>
+    new LoginFailedError(
+      `API key: ${detail}`,
+      i18n.t("auth.login.apiKeyUnsupported"),
+      code,
+    );
+
+  // Answered without credentials (the spec makes it public), so it can tell
+  // "this server has no API keys" apart from "this key is wrong" before the key
+  // is ever sent. A server that doesn't answer it at all isn't OpenSubsonic;
+  // the ping below then fails with a code that says so.
+  const extensions = (
+    await withSslDetection(url, () =>
+      client.get("/rest/getOpenSubsonicExtensions", {
+        params,
+        validateStatus: () => true,
+      }),
+    )
+  ).data?.["subsonic-response"];
+  if (
+    extensions?.status === "ok" &&
+    Array.isArray(extensions.openSubsonicExtensions) &&
+    !extensions.openSubsonicExtensions.some(
+      (extension: { name?: unknown }) => extension?.name === API_KEY_EXTENSION,
+    )
+  ) {
+    throw unsupported("server does not advertise apiKeyAuthentication");
+  }
+
+  const authenticated = { ...params, apiKey: key };
+  const ping = (await client.get("/rest/ping", { params: authenticated }))
+    .data?.["subsonic-response"];
+  if (ping?.status !== "ok") {
+    const code = ping?.error?.code;
+    // 40 or 44: the server takes keys, just not this one (mistyped, revoked).
+    if (code === 40 || code === 44) {
+      throw new InvalidCredentialsError(
+        openSubsonicErrorCodes[44] ?? i18n.t("auth.login.loginErrorMessage"),
+      );
+    }
+    // 10 (`u` is missing) is how a server that predates the extension reads a
+    // request carrying only `apiKey`; 41/42 are the spec's "not supported".
+    if (code === 10 || code === 41 || code === 42) {
+      throw unsupported(`ping rejected with error ${code}`, code);
+    }
+    throw new LoginFailedError(
+      typeof code === "number"
+        ? `API key login rejected: error code ${code}`
+        : "API key login: response carries no subsonic-response envelope",
+      (typeof code === "number" ? openSubsonicErrorCodes[code] : undefined) ??
+        i18n.t("auth.login.loginErrorMessage"),
+      typeof code === "number" ? code : undefined,
+    );
+  }
+
+  const info = (
+    await client.get("/rest/tokenInfo", {
+      params: authenticated,
+      validateStatus: () => true,
+    })
+  ).data?.["subsonic-response"];
+  const username =
+    info?.status === "ok" && typeof info.tokenInfo?.username === "string"
+      ? info.tokenInfo.username.trim()
+      : "";
+  if (!username) {
+    throw new LoginFailedError(
+      "API key: tokenInfo did not name the user",
+      i18n.t("auth.login.apiKeyUsernameUnknown"),
+    );
+  }
+
+  return {
+    serverType: type,
+    navidrome: null,
+    subsonicSalt: null,
+    subsonicToken: null,
+    useTokenAuth: false,
+    authMethod: "apiKey",
+    username,
+  };
+}
+
 /**
  * A failure where nothing answered: a timeout, DNS failure, refused connection.
  * An axios error carrying a `response` means the far side *did* reply, so the
@@ -718,6 +882,7 @@ export async function authenticateWithFallback(
   headers?: Record<string, string>,
   forcePasswordAuth?: boolean,
   oidc?: OidcCredentials,
+  apiKey?: boolean,
 ): Promise<{ options: RemoteLoginOptions; activeUrl: string }> {
   const trimmedUrl = url.trim();
   const trimmedFallback = fallbackUrl?.trim();
@@ -730,6 +895,7 @@ export async function authenticateWithFallback(
       headers,
       forcePasswordAuth,
       oidc,
+      apiKey,
     );
     return { options, activeUrl: trimmedUrl };
   } catch (primaryError) {
@@ -746,6 +912,7 @@ export async function authenticateWithFallback(
         headers,
         forcePasswordAuth,
         oidc,
+        apiKey,
       );
       return { options, activeUrl: trimmedFallback };
     } catch (fallbackError) {

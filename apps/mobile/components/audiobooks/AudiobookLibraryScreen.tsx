@@ -24,60 +24,76 @@ import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import {
-  useAbsAuthors,
-  useAbsCollections,
-  useAbsFilterData,
-  useAbsLibraryItems,
-  useAbsProgressMap,
-  useAbsSeriesList,
-} from "@/hooks/audiobookshelf/useAudiobookshelf";
+  useAudiobookAuthors,
+  useAudiobookBrowse,
+  useAudiobookCollections,
+  useAudiobookFilterData,
+  useAudiobookSeriesList,
+  useAudiobookSources,
+  useBookProgress,
+} from "@/hooks/audiobooks/useAudiobooks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
-import {
-  type AbsItemsSort,
-  encodeFilter,
-} from "@/services/audiobookshelf/library";
 import type {
-  AbsAuthor,
-  AbsCollection,
-  AbsLibraryItem,
-  AbsSeries,
-} from "@/services/audiobookshelf/types";
-import { absAuthorName, absTitle } from "@/utils/audiobookToTrack";
+  AuthorSummary,
+  BookFilter,
+  BookSort,
+  BookSummary,
+  CollectionSummary,
+  ProgressFilter,
+  SeriesSummary,
+} from "@/services/audiobooks/types";
 import { cn } from "@/utils/tailwind";
 
 type View = "books" | "series" | "authors" | "collections";
 const VIEWS: View[] = ["books", "series", "authors", "collections"];
 
-const SORT_LABELS: Partial<Record<AbsItemsSort, string>> = {
-  "media.metadata.title": "title",
-  "media.metadata.authorName": "author",
-  addedAt: "addedAt",
-  "media.metadata.publishedYear": "publishedYear",
-  "media.duration": "duration",
-  progress: "progress",
-};
-const SORTS = Object.keys(SORT_LABELS) as AbsItemsSort[];
+const SORTS: BookSort[] = [
+  "title",
+  "author",
+  "addedAt",
+  "publishedYear",
+  "duration",
+  "progress",
+];
 
-const PROGRESS_FILTERS = ["not-started", "in-progress", "finished"] as const;
+const PROGRESS_FILTERS: ProgressFilter[] = [
+  "not-started",
+  "in-progress",
+  "finished",
+];
+
+const encodeFilter = (filter: BookFilter) => `${filter.type}:${filter.value}`;
+
+function decodeFilter(value: string): BookFilter | undefined {
+  const separator = value.indexOf(":");
+  if (separator < 0) return undefined;
+  const type = value.slice(0, separator);
+  const rest = value.slice(separator + 1);
+  if (type === "progress") {
+    return { type, value: rest as ProgressFilter };
+  }
+  if (type === "genre" || type === "narrator") return { type, value: rest };
+  return undefined;
+}
 
 function BooksView() {
   const { t } = useTranslation();
   const [gray200] = Uniwind.getCSSVariable(["--color-gray-200"]) as string[];
   const screenBottomPadding = useScreenBottomPadding();
-  const [sort, setSort] = useState<AbsItemsSort>("media.metadata.title");
+  const [sort, setSort] = useState<BookSort>("title");
   const [desc, setDesc] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
   const sortSheetRef = useRef<BottomSheetModal>(null);
   const filterSheetRef = useRef<BottomSheetModal>(null);
-  const { data: filterData } = useAbsFilterData();
-  const progress = useAbsProgressMap();
-  const query = useAbsLibraryItems({
+  const { data: filterData } = useAudiobookFilterData();
+  const progressOf = useBookProgress();
+  const query = useAudiobookBrowse({
     sort,
     desc,
-    filter: filter ?? undefined,
+    filter: filter ? decodeFilter(filter) : undefined,
   });
   const items = useMemo(
-    () => query.data?.pages.flatMap((page) => page.results) ?? [],
+    () => query.data?.pages.flatMap((page) => page.books) ?? [],
     [query.data],
   );
 
@@ -86,15 +102,15 @@ function BooksView() {
       { label: t("app.audiobooks.filters.all"), value: "" },
       ...PROGRESS_FILTERS.map((value) => ({
         label: t(`app.audiobooks.filters.${value}`),
-        value: encodeFilter("progress", value),
+        value: encodeFilter({ type: "progress", value }),
       })),
       ...(filterData?.genres ?? []).map((genre) => ({
         label: t("app.audiobooks.filters.genre", { genre }),
-        value: encodeFilter("genres", genre),
+        value: encodeFilter({ type: "genre", value: genre }),
       })),
       ...(filterData?.narrators ?? []).map((narrator) => ({
         label: t("app.audiobooks.filters.narrator", { narrator }),
-        value: encodeFilter("narrators", narrator),
+        value: encodeFilter({ type: "narrator", value: narrator }),
       })),
     ],
     [filterData, t],
@@ -110,7 +126,7 @@ function BooksView() {
           <HStack className="items-center gap-x-2 rounded-full bg-primary-600 px-3 py-1">
             <ArrowUpDown size={14} color={gray200} />
             <Text className="text-white text-sm">
-              {t(`app.audiobooks.sorts.${SORT_LABELS[sort]}`)}
+              {t(`app.audiobooks.sorts.${sort}`)}
             </Text>
           </HStack>
         </FadeOutScaleDown>
@@ -144,12 +160,12 @@ function BooksView() {
           recycleItems
           data={items}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }: { item: AbsLibraryItem }) => (
+          renderItem={({ item }: { item: BookSummary }) => (
             <AudiobookCard
               itemId={item.id}
-              title={absTitle(item)}
-              subtitle={absAuthorName(item)}
-              progress={progress.get(item.id)}
+              title={item.title}
+              subtitle={item.author}
+              progress={progressOf(item)}
               layout="vertical"
             />
           )}
@@ -169,11 +185,11 @@ function BooksView() {
         sheetRef={sortSheetRef}
         title={t("app.audiobooks.sortTitle")}
         options={SORTS.map((value) => ({
-          label: t(`app.audiobooks.sorts.${SORT_LABELS[value]}`),
+          label: t(`app.audiobooks.sorts.${value}`),
           value,
         }))}
         selectedValues={[sort]}
-        onSelect={(value) => setSort(value as AbsItemsSort)}
+        onSelect={(value) => setSort(value as BookSort)}
       />
       <SelectBottomSheet
         sheetRef={filterSheetRef}
@@ -189,9 +205,9 @@ function BooksView() {
 
 function SeriesView() {
   const screenBottomPadding = useScreenBottomPadding();
-  const query = useAbsSeriesList();
+  const query = useAudiobookSeriesList();
   const series = useMemo(
-    () => query.data?.pages.flatMap((page) => page.results) ?? [],
+    () => query.data?.pages.flatMap((page) => page.series) ?? [],
     [query.data],
   );
   if (query.error) return <ErrorDisplay error={query.error} />;
@@ -201,12 +217,12 @@ function SeriesView() {
       recycleItems
       data={series}
       keyExtractor={(item) => item.id}
-      renderItem={({ item }: { item: AbsSeries }) => (
+      renderItem={({ item }: { item: SeriesSummary }) => (
         <AudiobookSeriesCard
           seriesId={item.id}
           name={item.name}
-          coverItemId={item.books?.[0]?.id}
-          bookCount={item.books?.length}
+          coverItemId={item.coverBookId}
+          bookCount={item.bookCount}
           layout="vertical"
         />
       )}
@@ -223,7 +239,7 @@ function SeriesView() {
 
 function AuthorsView() {
   const screenBottomPadding = useScreenBottomPadding();
-  const { data, error, isLoading } = useAbsAuthors();
+  const { data, error, isLoading } = useAudiobookAuthors();
   if (error) return <ErrorDisplay error={error} />;
   if (isLoading) return <Spinner className="mt-10" />;
   return (
@@ -231,12 +247,12 @@ function AuthorsView() {
       recycleItems
       data={data ?? []}
       keyExtractor={(item) => item.id}
-      renderItem={({ item }: { item: AbsAuthor }) => (
+      renderItem={({ item }: { item: AuthorSummary }) => (
         <AudiobookAuthorCard
           authorId={item.id}
           name={item.name}
-          hasImage={!!item.imagePath}
-          bookCount={item.numBooks}
+          hasImage={item.hasImage}
+          bookCount={item.bookCount}
           layout="vertical"
         />
       )}
@@ -250,7 +266,7 @@ function AuthorsView() {
 function CollectionsView() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
-  const { data, error, isLoading } = useAbsCollections();
+  const { data, error, isLoading } = useAudiobookCollections();
   if (error) return <ErrorDisplay error={error} />;
   if (isLoading) return <Spinner className="mt-10" />;
   return (
@@ -258,7 +274,7 @@ function CollectionsView() {
       recycleItems
       data={data ?? []}
       keyExtractor={(item) => item.id}
-      renderItem={({ item }: { item: AbsCollection }) => (
+      renderItem={({ item }: { item: CollectionSummary }) => (
         <FadeOutScaleDown
           href={{
             pathname: "/audiobooks/collections/[id]",
@@ -271,7 +287,7 @@ function CollectionsView() {
               {item.name}
             </Heading>
             <Text className="text-primary-100 text-sm">
-              {t("app.audiobooks.bookCount", { count: item.books.length })}
+              {t("app.audiobooks.bookCount", { count: item.bookCount })}
             </Text>
           </VStack>
         </FadeOutScaleDown>
@@ -286,8 +302,12 @@ function CollectionsView() {
 export default function AudiobookLibraryScreen() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ view?: string }>();
+  const sources = useAudiobookSources();
+  const views = sources.includes("audiobookshelf")
+    ? VIEWS
+    : VIEWS.filter((v) => v !== "series");
   const [view, setView] = useState<View>(
-    VIEWS.includes(params.view as View) ? (params.view as View) : "books",
+    views.includes(params.view as View) ? (params.view as View) : "books",
   );
   return (
     <Box className="h-full">
@@ -299,7 +319,7 @@ export default function AudiobookLibraryScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="pl-6 pr-4 mb-4 gap-x-2"
         >
-          {VIEWS.map((v) => (
+          {views.map((v) => (
             <FadeOutScaleDown key={v} onPress={() => setView(v)}>
               <Badge
                 className={cn(

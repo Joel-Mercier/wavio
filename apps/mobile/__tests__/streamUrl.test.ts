@@ -89,6 +89,10 @@ describe("streamUrl transcoding params", () => {
     expect(url).toContain("&maxBitRate=128");
   });
 
+  it("names raw on an uncapped raw stream so the server's player transcoding can't apply", () => {
+    expect(streamUrl("1")).toContain("&format=raw");
+  });
+
   it("uses the cellular format on cellular", () => {
     appState.cellularStreamingFormat = "opus";
     netState.isCellular = true;
@@ -98,7 +102,7 @@ describe("streamUrl transcoding params", () => {
   it("keeps the Wi-Fi format on Wi-Fi when a cellular format is set", () => {
     appState.streamingFormat = "raw";
     appState.cellularStreamingFormat = "opus";
-    expect(streamUrl("1")).not.toContain("format=");
+    expect(streamUrl("1")).toContain("&format=raw");
   });
 
   it("falls through to the Wi-Fi format on cellular when set to same", () => {

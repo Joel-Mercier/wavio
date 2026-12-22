@@ -33,12 +33,21 @@ jest.mock("@/stores/offline", () => ({
   __esModule: true,
   default: { persist: { rehydrate: mockRehydrate("offline") } },
 }));
+jest.mock("@/stores/playlists", () => ({
+  __esModule: true,
+  default: { persist: { rehydrate: mockRehydrate("playlists") } },
+}));
 jest.mock("@/stores/carAuto", () => ({
   useCarAutoBase: { persist: { rehydrate: mockRehydrate("carAuto") } },
 }));
 jest.mock("@/stores/audiobookshelf", () => ({
   useAudiobookshelfBase: {
     persist: { rehydrate: mockRehydrate("audiobookshelf") },
+  },
+}));
+jest.mock("@/stores/jellyfinAudiobooks", () => ({
+  useJellyfinAudiobooksBase: {
+    persist: { rehydrate: mockRehydrate("jellyfinAudiobooks") },
   },
 }));
 jest.mock("@/stores/audiobookProgress", () => ({
@@ -144,12 +153,14 @@ describe("hydratePlaybackStores", () => {
       "audiobookshelf",
       "carAuto",
       "hiddenTracks",
+      "jellyfinAudiobooks",
       "lastFm",
       "lastFmScrobblerInit",
       "listenBrainz",
       "offline",
       "offlineMutationReplayInit",
       "offlineMutations",
+      "playlists",
       "queue",
       "recentPlays",
       "scrobblerInit",

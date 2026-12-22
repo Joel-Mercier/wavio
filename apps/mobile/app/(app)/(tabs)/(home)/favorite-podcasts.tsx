@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import HomeTabsNav from "@/components/home/HomeTabsNav";
 import PodcastListItem from "@/components/podcasts/PodcastListItem";
 import PodcastListItemSkeleton from "@/components/podcasts/PodcastListItemSkeleton";
@@ -44,7 +45,7 @@ function favoriteToChannel(fav: FavoritePodcast): PodcastChannel {
   };
 }
 
-export default function FavoritePodcastsScreen() {
+function FavoritePodcastsScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
   const capabilities = useCapabilities();
@@ -235,3 +236,5 @@ export default function FavoritePodcastsScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate("podcasts", FavoritePodcastsScreen);

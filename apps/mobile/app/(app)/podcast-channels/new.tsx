@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Uniwind } from "uniwind";
 import * as z from "zod";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import FieldError, {
   handleFieldBlur,
   showFieldError,
@@ -37,7 +38,7 @@ const newPodcastChannelSchema = z.object({
   url: z.url().trim(),
 });
 
-export default function NewPodcastChannelScreen() {
+function NewPodcastChannelScreen() {
   const [gray300, gray400, primary800] = Uniwind.getCSSVariable([
     "--color-gray-300",
     "--color-gray-400",
@@ -180,3 +181,5 @@ export default function NewPodcastChannelScreen() {
     </LinearGradient>
   );
 }
+
+export default withFeatureGate("podcasts", NewPodcastChannelScreen);

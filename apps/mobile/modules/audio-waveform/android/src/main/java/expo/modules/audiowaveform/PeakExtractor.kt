@@ -9,18 +9,32 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
-import android.os.SystemClock
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicBoolean
 
-private const val DEQUEUE_TIMEOUT_US = 5_000L
-private const val HARD_DEADLINE_MS = 30_000L
+// Below Android 15 every compressed frame is a round trip to the codec process
+// (~6-10x realtime on a budget phone), so the deadline has to scale with length.
+private const val MIN_SPEEDUP = 4L
+private const val MIN_DEADLINE_MS = 30_000L
+
+private const val RAW_READ_BUFFER_BYTES = 256 * 1024
 
 class PeakResult(val peaks: IntArray, val durationMs: Long)
 
 object PeakExtractor {
-  fun extract(context: Context?, uri: String, buckets: Int, maxDurationMs: Long): PeakResult {
+  fun extract(
+    context: Context?,
+    uri: String,
+    buckets: Int,
+    maxDurationMs: Long,
+    cancelled: AtomicBoolean,
+  ): PeakResult {
+    if (cancelled.get()) throw WaveformCancelledException("cancelled before it started")
     var pfd: ParcelFileDescriptor? = null
     val extractor = MediaExtractor()
     try {
@@ -28,7 +42,7 @@ object PeakExtractor {
       val trackIndex = selectAudioTrack(extractor)
       val format = extractor.getTrackFormat(trackIndex)
       extractor.selectTrack(trackIndex)
-      return decode(extractor, format, buckets, maxDurationMs)
+      return decode(extractor, format, buckets, maxDurationMs, cancelled)
     } finally {
       // The extractor holds the fd, so it has to be released before the fd is
       // closed or reads can fail mid-teardown on some ROMs.
@@ -44,7 +58,10 @@ object PeakExtractor {
   ): ParcelFileDescriptor? {
     val parsed = Uri.parse(uri)
     if (parsed.scheme == null || parsed.scheme == "file") {
-      extractor.setDataSource(parsed.path ?: uri)
+      val path = parsed.path ?: uri
+      // Otherwise setDataSource's IOException is reported as a permanent decode failure.
+      if (!File(path).canRead()) throw WaveformSourceException("cannot read $uri")
+      extractor.setDataSource(path)
       return null
     }
     // `content://` (the local library's SAF tree). Open the fd explicitly rather
@@ -105,6 +122,7 @@ object PeakExtractor {
     format: MediaFormat,
     buckets: Int,
     maxDurationMs: Long,
+    cancelled: AtomicBoolean,
   ): PeakResult {
     val mime = format.getString(MediaFormat.KEY_MIME)
       ?: throw WaveformUnsupportedException("track has no mime type")
@@ -126,83 +144,19 @@ object PeakExtractor {
     }
     // Only a seed for the accumulator's initial resolution — a wrong value costs
     // an extra fold, never correctness.
-    val estimatedFrames = declaredDurationUs / 1_000_000.0 * declaredRate
+    val estimatedFrames = (declaredDurationUs / 1_000_000.0 * declaredRate).toLong()
+    val limit = Limit(deadlineMs(declaredDurationUs, maxDurationMs), cancelled)
 
-    // Most decoders honour this and it collapses the output branching; the
-    // per-buffer read below still handles a decoder that ignores it.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-      format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-    }
-
-    val codec = createDecoder(mime)
-    val accumulator = FoldingAccumulator(estimatedFrames.toLong())
-    var outputRate = declaredRate
-    try {
-      codec.configure(format, null, null, 0)
-      codec.start()
-
-      val info = MediaCodec.BufferInfo()
-      var sawInputEOS = false
-      var sawOutputEOS = false
-      val deadline = SystemClock.elapsedRealtime() + HARD_DEADLINE_MS
-
-      while (!sawOutputEOS) {
-        if (SystemClock.elapsedRealtime() > deadline) {
-          throw WaveformTimeoutException("decode exceeded ${HARD_DEADLINE_MS}ms")
-        }
-
-        if (!sawInputEOS) {
-          val inIndex = codec.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-          if (inIndex >= 0) {
-            val buffer = codec.getInputBuffer(inIndex)
-            val size = if (buffer != null) extractor.readSampleData(buffer, 0) else -1
-            if (size < 0) {
-              codec.queueInputBuffer(
-                inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM,
-              )
-              sawInputEOS = true
-            } else {
-              codec.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
-              extractor.advance()
-            }
-          }
-        }
-
-        val outIndex = codec.dequeueOutputBuffer(info, DEQUEUE_TIMEOUT_US)
-        if (outIndex >= 0) {
-          // Codec-config buffers carry decoder setup bytes, not audio; feeding
-          // them to the accumulator puts a fake spike at bucket 0.
-          val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-          if (!isConfig && info.size > 0) {
-            val outFormat = codec.getOutputFormat(outIndex)
-            outputRate = if (outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE))
-              outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            else outputRate
-            val channels = if (outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT))
-              outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            else 1
-            val encoding = if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING))
-              outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
-            else AudioFormat.ENCODING_PCM_16BIT
-            val buffer = codec.getOutputBuffer(outIndex)
-            if (buffer != null) {
-              accumulate(buffer, info, channels, encoding, accumulator)
-            }
-          }
-          codec.releaseOutputBuffer(outIndex, false)
-          if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) sawOutputEOS = true
-        }
-        // INFO_TRY_AGAIN_LATER / INFO_OUTPUT_FORMAT_CHANGED /
-        // INFO_OUTPUT_BUFFERS_CHANGED (deprecated but still returned on older
-        // devices) all just mean "loop again" — the format is read per buffer.
+    val (accumulator, outputRate) = try {
+      if (mime == MediaFormat.MIMETYPE_AUDIO_RAW) {
+        readPcm(extractor, format, estimatedFrames, limit)
+      } else {
+        decodeCompressed(extractor, format, mime, estimatedFrames, limit)
       }
     } catch (e: CodecFailure) {
       throw e
     } catch (e: Exception) {
       throw WaveformDecodeException("${e.javaClass.simpleName}: ${e.message}")
-    } finally {
-      runCatching { codec.stop() }
-      runCatching { codec.release() }
     }
 
     // The decoder's own frame count is exact, unlike a VBR container's header.
@@ -212,18 +166,153 @@ object PeakExtractor {
     return PeakResult(accumulator.toPeaks(buckets), durationMs)
   }
 
-  private fun accumulate(
-    buffer: ByteBuffer,
-    info: MediaCodec.BufferInfo,
+  /** FLAC and WAV extractors already output PCM; the raw "decoder" only adds a round trip per buffer. */
+  private fun readPcm(
+    extractor: MediaExtractor,
+    format: MediaFormat,
+    estimatedFrames: Long,
+    limit: Limit,
+  ): Pair<FoldingAccumulator, Int> {
+    val channels = format.intOr(MediaFormat.KEY_CHANNEL_COUNT, 1)
+    val encoding = format.intOr(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+    val capacity = maxOf(format.intOr(MediaFormat.KEY_MAX_INPUT_SIZE, 0), RAW_READ_BUFFER_BYTES)
+    val buffer = ByteBuffer.allocateDirect(capacity)
+    val accumulator = FoldingAccumulator(estimatedFrames)
+    while (true) {
+      limit.check()
+      buffer.clear()
+      val size = extractor.readSampleData(buffer, 0)
+      if (size < 0) break
+      accumulate(buffer, 0, size, channels, encoding, accumulator)
+      extractor.advance()
+    }
+    return accumulator to format.intOr(MediaFormat.KEY_SAMPLE_RATE, 44_100)
+  }
+
+  /**
+   * The cost is the round trip to the codec process per input buffer, not the
+   * decoding: ~8-10 s per minute of audio one frame at a time on a budget phone,
+   * under 1 s with Android 15's multi-frame buffers. Those need async mode.
+   */
+  private fun decodeCompressed(
+    extractor: MediaExtractor,
+    format: MediaFormat,
+    mime: String,
+    estimatedFrames: Long,
+    limit: Limit,
+  ): Pair<FoldingAccumulator, Int> {
+    // Most decoders honour this and it collapses the output branching; the
+    // per-buffer read below still handles a decoder that ignores it.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+    }
+    val declaredRate = format.intOr(MediaFormat.KEY_SAMPLE_RATE, 44_100)
+    val (name, batching) = pickDecoder(mime)
+    if (batching && Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+      try {
+        val batched = MediaFormat(format).apply {
+          setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, BATCH_INPUT_BYTES)
+          setInteger(MediaFormat.KEY_BUFFER_BATCH_MAX_OUTPUT_SIZE, BATCH_OUTPUT_BYTES)
+          setInteger(MediaFormat.KEY_BUFFER_BATCH_THRESHOLD_OUTPUT_SIZE, BATCH_OUTPUT_BYTES / 2)
+        }
+        return runDecoder(extractor, batched, mime, name, true, estimatedFrames, declaredRate, limit)
+      } catch (e: WaveformTimeoutException) {
+        throw e
+      } catch (e: WaveformCancelledException) {
+        throw e
+      } catch (e: Exception) {
+        // Never cache a batching-only failure as the track's verdict.
+        extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+      }
+    }
+    return runDecoder(extractor, format, mime, name, false, estimatedFrames, declaredRate, limit)
+  }
+
+  private fun runDecoder(
+    extractor: MediaExtractor,
+    format: MediaFormat,
+    mime: String,
+    name: String?,
+    batching: Boolean,
+    estimatedFrames: Long,
+    declaredRate: Int,
+    limit: Limit,
+  ): Pair<FoldingAccumulator, Int> {
+    val codec = createDecoder(mime, name)
+    val accumulator = FoldingAccumulator(estimatedFrames)
+    val session = DecodeSession(extractor, accumulator, if (batching) MAX_FRAMES_PER_INPUT else 1, declaredRate)
+    val thread = HandlerThread("wavio-waveform-codec").apply { start() }
+    try {
+      codec.setCallback(session, Handler(thread.looper))
+      codec.configure(format, null, null, 0)
+      codec.start()
+      session.await(limit)
+      return accumulator to session.outputRate
+    } finally {
+      session.stopAndRelease(codec)
+      // The caller releases the extractor next; no callback may still read it.
+      thread.quitSafely()
+      runCatching { thread.join() }
+    }
+  }
+
+  /**
+   * Prefer a software decoder. Hardware audio decoders are a limited per-device
+   * pool and ExoPlayer already holds one for playback, so grabbing a second
+   * throws on plenty of mid-range devices. Software audio decode still runs at
+   * tens of times realtime, and its PCM output is predictable.
+   */
+  private fun pickDecoder(mime: String): Pair<String?, Boolean> {
+    val info = runCatching {
+      MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
+        !info.isEncoder &&
+          info.supportedTypes.any { it.equals(mime, ignoreCase = true) } &&
+          (
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info.isSoftwareOnly) ||
+              info.name.startsWith("c2.android.") ||
+              info.name.startsWith("OMX.google.")
+            )
+      }
+    }.getOrNull() ?: return null to false
+    val batching = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM &&
+      runCatching {
+        info.getCapabilitiesForType(mime)
+          .isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_MultipleFrames)
+      }.getOrDefault(false)
+    return info.name to batching
+  }
+
+  private fun createDecoder(mime: String, name: String?): MediaCodec =
+    try {
+      if (name != null) MediaCodec.createByCodecName(name)
+      else MediaCodec.createDecoderByType(mime)
+    } catch (e: Exception) {
+      throw WaveformUnsupportedException("no decoder for $mime: ${e.message}")
+    }
+
+  private fun deadlineMs(declaredDurationUs: Long, maxDurationMs: Long): Long {
+    val durationMs = if (declaredDurationUs > 0L) declaredDurationUs / 1_000L else maxDurationMs
+    return maxOf(MIN_DEADLINE_MS, durationMs * 3 / (2 * MIN_SPEEDUP))
+  }
+
+
+  private fun MediaFormat.intOr(key: String, fallback: Int): Int =
+    if (containsKey(key)) getInteger(key) else fallback
+
+  internal fun accumulate(
+    source: ByteBuffer,
+    offset: Int,
+    size: Int,
     channels: Int,
     encoding: Int,
     accumulator: FoldingAccumulator,
   ) {
     // ByteBuffer defaults to big-endian while PCM output is native-endian;
     // getting this wrong yields plausible-looking garbage rather than an error.
-    buffer.order(ByteOrder.nativeOrder())
-    buffer.position(info.offset)
-    buffer.limit(info.offset + info.size)
+    val buffer = source.duplicate().order(ByteOrder.nativeOrder())
+    buffer.clear()
+    buffer.limit(offset + size)
+    buffer.position(offset)
 
     val ch = if (channels > 0) channels else 1
     when (encoding) {

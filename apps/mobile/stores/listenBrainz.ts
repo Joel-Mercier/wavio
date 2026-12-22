@@ -44,14 +44,18 @@ interface ListenBrainzStore {
   baseUrl: string;
   scrobblingEnabled: boolean;
   submitNowPlaying: boolean;
+  submitOnWifiOnly: boolean;
   lastValidatedAt: number | null;
   serverIsScrobbling: ServerScrobbleState;
+  rankTopSongsByPopularity: boolean;
   queue: QueuedListen[];
   setConfig: (config: { token: string; userName: string }) => void;
   setBaseUrl: (baseUrl: string) => void;
   setScrobblingEnabled: (enabled: boolean) => void;
   setSubmitNowPlaying: (enabled: boolean) => void;
+  setSubmitOnWifiOnly: (enabled: boolean) => void;
   setServerIsScrobbling: (state: ServerScrobbleState) => void;
+  setRankTopSongsByPopularity: (enabled: boolean) => void;
   enqueueListen: (listen: Omit<QueuedListen, "id" | "retryCount">) => void;
   removeListens: (ids: string[]) => void;
   bumpRetry: (ids: string[]) => void;
@@ -74,8 +78,10 @@ const initialState = {
   // server is already scrobbling for them (see components/listenBrainz).
   scrobblingEnabled: false,
   submitNowPlaying: true,
+  submitOnWifiOnly: false,
   lastValidatedAt: null,
   serverIsScrobbling: null as ServerScrobbleState,
+  rankTopSongsByPopularity: true,
   queue: [] as QueuedListen[],
 };
 
@@ -100,8 +106,14 @@ const useListenBrainzBase = create<ListenBrainzStore>()(
       setSubmitNowPlaying: (submitNowPlaying) => {
         set({ submitNowPlaying });
       },
+      setSubmitOnWifiOnly: (submitOnWifiOnly) => {
+        set({ submitOnWifiOnly });
+      },
       setServerIsScrobbling: (serverIsScrobbling) => {
         set({ serverIsScrobbling });
+      },
+      setRankTopSongsByPopularity: (rankTopSongsByPopularity) => {
+        set({ rankTopSongsByPopularity });
       },
       enqueueListen: (listen) => {
         set((state) => {
@@ -144,8 +156,13 @@ const useListenBrainzBase = create<ListenBrainzStore>()(
         // Keeps the queue: those plays were already earned, and removing a token
         // is usually a prelude to pasting a fresh one. Nothing can leave the
         // device while disconnected (drainListenQueue checks), and clearQueue is
-        // there for a deliberate discard.
-        set((state) => ({ ...initialState, queue: state.queue }));
+        // there for a deliberate discard. The ranking choice survives for the
+        // same reason.
+        set((state) => ({
+          ...initialState,
+          queue: state.queue,
+          rankTopSongsByPopularity: state.rankTopSongsByPopularity,
+        }));
       },
     }),
     {
@@ -160,8 +177,10 @@ const useListenBrainzBase = create<ListenBrainzStore>()(
         baseUrl: state.baseUrl,
         scrobblingEnabled: state.scrobblingEnabled,
         submitNowPlaying: state.submitNowPlaying,
+        submitOnWifiOnly: state.submitOnWifiOnly,
         lastValidatedAt: state.lastValidatedAt,
         serverIsScrobbling: state.serverIsScrobbling,
+        rankTopSongsByPopularity: state.rankTopSongsByPopularity,
         queue: state.queue,
       }),
     },

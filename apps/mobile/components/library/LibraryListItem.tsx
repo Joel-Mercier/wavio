@@ -23,6 +23,7 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { ART_GRADIENT_END, ART_GRADIENT_START } from "@/config/gradients";
 import {
   useHasDownloadedTracks,
   useHasOfflineAlbumCollections,
@@ -528,6 +529,8 @@ export default function LibraryListItem({
               {type.id === "favorites" ? (
                 <LinearGradient
                   colors={[blue500, emerald500]}
+                  start={ART_GRADIENT_START}
+                  end={ART_GRADIENT_END}
                   style={{
                     width: "100%",
                     height: "100%",

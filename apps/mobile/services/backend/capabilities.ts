@@ -10,21 +10,29 @@ export type BackendCapabilities = {
   // local library) channels are self-hosted on-device in the per-(server,user)
   // SQLite store with feeds parsed on-device. See services/backend/podcasts.ts.
   podcasts: boolean;
+  // Podcast subscriptions and listening progress sync through a gPodder
+  // server (services/gpodderSync). Only the on-device channels are synced: a
+  // Subsonic server's episodes carry no feed or media URL to match on.
+  podcastSync: boolean;
   smartPlaylists: boolean;
   bookmarks: boolean;
   setRating: boolean;
   lyricsSynced: boolean;
   adminUsers: boolean;
+  // getUsers names every account on the server, so saved accounts it doesn't
+  // list can be forgotten. Navidrome's Subsonic getUsers names only the caller;
+  // its full list comes from the native API (admins only).
+  completeUserList: boolean;
   libraryScan: boolean;
   playlistDescription: boolean;
   replayGain: boolean;
   jukebox: boolean;
-  // Tracks resolve to a URL another device on the network can fetch for itself,
-  // which is what casting of any kind needs — Chromecast and UPnP/DLNA both hand
-  // the receiver a URL and step back. True wherever a server serves the audio
-  // over HTTP with the credentials in the URL. False for the local library,
-  // whose tracks are `file://` paths on this phone: nothing off-device can reach
-  // them, so casting is not offered rather than offered and silently failing.
+  // Tracks resolve to a URL another device on the network can fetch for itself:
+  // Chromecast and UPnP/DLNA both hand the receiver a URL and step back. True
+  // wherever a server serves the audio over HTTP with the credentials in the URL.
+  // False for the index-backed libraries, whose tracks are files on this phone
+  // or behind a share's credentials. Not the only casting gate: see
+  // hooks/player/useCanCast.ts.
   remoteStreamableUrl: boolean;
   songLists: boolean;
   // A home carousel + "See all" list of the user's globally most-played tracks.
@@ -41,6 +49,10 @@ export type BackendCapabilities = {
   // static value stays false and stores/serverExtensions upgrades it — see
   // services/topSongs.ts.
   topSongsByArtistId: boolean;
+  // Artist top songs can be ranked by ListenBrainz's worldwide listen counts
+  // (services/topSongsPopularity.ts). Off on Navidrome, whose getTopSongs
+  // already asks its own agents (Last.fm, Deezer, ListenBrainz).
+  topSongsPopularityRanking: boolean;
   // Server-side play queue persistence (Subsonic getPlayQueue/savePlayQueue)
   // used to resume the same queue + position on another device.
   playQueueSync: boolean;
@@ -61,6 +73,10 @@ export type BackendCapabilities = {
   // it onto the universal endpoint's AudioCodec/TranscodingContainer. The local
   // library plays files off disk, so it exposes no client-pickable format.
   streamFormatSelection: boolean;
+  // On unmetered Wi-Fi, a lossy download of a lossless track gives way to the
+  // untouched original (services/playback/streamOverDownload.ts). The rule reads
+  // the Subsonic `format=` / `maxBitRate` semantics, so only that family has it.
+  streamOverLossyDownload: boolean;
   // Correcting the library's tags from MusicBrainz. Only the on-device library
   // owns its files: Navidrome refuses to write to the music folder by design,
   // and Jellyfin's item-update API edits its own database rather than the files,
@@ -112,17 +128,29 @@ export type BackendCapabilities = {
   // the index-backed libraries delete through their file source. Subsonic has
   // no delete endpoint, and Navidrome never writes to the music folder.
   fileDeletion: boolean;
+  // The whole-library track browse can be ordered server-side. Jellyfin has
+  // Items SortBy/SortOrder, the index-backed libraries an ORDER BY, and
+  // Navidrome its native `/api/song?_sort=`; plain OpenSubsonic browses through
+  // an empty-query search3, which takes no sort parameter. See utils/songSort.ts.
+  songListSorting: boolean;
+  // Album lists can be served in either direction. getAlbumList2 takes no sort
+  // order, so on the Subsonic surface each list type is stuck with one; Jellyfin,
+  // the local library and Navidrome's native `/api/album` can reverse it. See
+  // utils/albumSort.ts.
+  albumListOrder: boolean;
 };
 
 const SUBSONIC: BackendCapabilities = {
   sharing: true,
   internetRadio: true,
   podcasts: true,
+  podcastSync: false,
   smartPlaylists: false,
   bookmarks: true,
   setRating: true,
   lyricsSynced: true,
   adminUsers: true,
+  completeUserList: true,
   libraryScan: true,
   playlistDescription: true,
   replayGain: true,
@@ -140,12 +168,14 @@ const SUBSONIC: BackendCapabilities = {
   // Left false for the whole Subsonic family: the `topSongsByArtistId`
   // extension flips it on per-server at runtime (see services/topSongs.ts).
   topSongsByArtistId: false,
+  topSongsPopularityRanking: true,
   playQueueSync: true,
   nowPlaying: true,
   similarSongs: true,
   offlineDownload: true,
   extendedMetadata: true,
   streamFormatSelection: true,
+  streamOverLossyDownload: true,
   tagWriting: false,
   songAlbumArtist: true,
   genreCounts: true,
@@ -158,6 +188,8 @@ const SUBSONIC: BackendCapabilities = {
   musicFolderScoping: true,
   multiMusicFolderSelection: false,
   fileDeletion: false,
+  songListSorting: false,
+  albumListOrder: false,
 };
 
 const NAVIDROME: BackendCapabilities = {
@@ -173,11 +205,16 @@ const NAVIDROME: BackendCapabilities = {
   // Navidrome's native REST API can sort songs by play count even though the
   // Subsonic surface can't — served via services/navidrome/songs.ts.
   mostPlayedTracks: true,
+  topSongsPopularityRanking: false,
   // Navidrome registers every podcast endpoint as 501 Not Implemented, so
   // podcasts are self-hosted on-device instead (same flow as the local library;
   // see services/backend/podcasts.ts).
   podcasts: true,
+  podcastSync: true,
   shareTranscoding: true,
+  songListSorting: true,
+  albumListOrder: true,
+  completeUserList: false,
 };
 
 const JELLYFIN: BackendCapabilities = {
@@ -186,6 +223,7 @@ const JELLYFIN: BackendCapabilities = {
   // Jellyfin has no podcast section, so podcasts are self-hosted on-device
   // instead (same flow as the local library; see services/backend/podcasts.ts).
   podcasts: true,
+  podcastSync: true,
   smartPlaylists: false,
   bookmarks: false,
   // Jellyfin only exposes thumbs-up/down via Likes; there's no 1-5 numeric
@@ -193,6 +231,7 @@ const JELLYFIN: BackendCapabilities = {
   setRating: false,
   lyricsSynced: true,
   adminUsers: true,
+  completeUserList: true,
   libraryScan: true,
   playlistDescription: false,
   // Jellyfin's BaseItemDto does not expose ReplayGain tags, so client-side
@@ -203,6 +242,7 @@ const JELLYFIN: BackendCapabilities = {
   songLists: true,
   mostPlayedTracks: true,
   topSongsByArtistId: true,
+  topSongsPopularityRanking: true,
   // Jellyfin's getPlayQueue/getNowPlaying adapters are inert stubs, so these
   // sync/social surfaces stay hidden until a real adapter exists.
   playQueueSync: false,
@@ -214,6 +254,7 @@ const JELLYFIN: BackendCapabilities = {
   // AudioCodec/TranscodingContainer, so the format picker maps onto it just like
   // Subsonic's `format=` param (see services/jellyfin/streaming.ts).
   streamFormatSelection: true,
+  streamOverLossyDownload: false,
   tagWriting: false,
   // Jellyfin maps a song's `artist` from AlbumArtist, so the two are the same
   // value and an album-artist sort would duplicate the artist one.
@@ -231,6 +272,8 @@ const JELLYFIN: BackendCapabilities = {
   musicFolderScoping: true,
   multiMusicFolderSelection: false,
   fileDeletion: true,
+  songListSorting: true,
+  albumListOrder: true,
 };
 
 // On-device library: no remote server, everything is derived from files the
@@ -247,28 +290,30 @@ const LOCAL: BackendCapabilities = {
   sharing: false,
   internetRadio: true,
   podcasts: true,
+  podcastSync: true,
   smartPlaylists: false,
   bookmarks: false,
   setRating: true,
   lyricsSynced: true,
   adminUsers: false,
+  completeUserList: false,
   // The indexer can re-scan the selected source folders on demand.
   libraryScan: true,
   playlistDescription: false,
   replayGain: true,
   jukebox: false,
-  // Tracks are `file://` paths on this phone. Nothing else on the network can
-  // fetch them, so no form of casting can work without serving them ourselves.
   remoteStreamableUrl: false,
   songLists: true,
   mostPlayedTracks: true,
   topSongsByArtistId: true,
+  topSongsPopularityRanking: true,
   playQueueSync: false,
   nowPlaying: false,
   similarSongs: false,
   offlineDownload: false,
   extendedMetadata: false,
   streamFormatSelection: false,
+  streamOverLossyDownload: false,
   // The only backend that owns its files, so the only one that can be tagged.
   tagWriting: true,
   songAlbumArtist: true,
@@ -282,6 +327,8 @@ const LOCAL: BackendCapabilities = {
   musicFolderScoping: false,
   multiMusicFolderSelection: false,
   fileDeletion: true,
+  songListSorting: true,
+  albumListOrder: true,
 };
 
 // Network file share (WebDAV): the same on-device index as LOCAL — the indexer
@@ -353,29 +400,61 @@ export type CapabilitySession = {
   serverType: ServerType;
   authMethod: AuthMethod;
   isAdmin: boolean;
+  hasNavidromeNative: boolean;
 };
+
+// What Navidrome only offers on its native REST API (`/api/*`), which the
+// Subsonic surface has no equivalent for. Kept in one list because the login
+// form's API-key notice describes exactly these (components/auth/
+// ApiKeyNotice.tsx).
+export const NAVIDROME_NATIVE_ONLY = [
+  "smartPlaylists",
+  "mostPlayedTracks",
+  "songListSorting",
+  "albumListOrder",
+  "shareTranscoding",
+  "serverScrobbleLinkStatus",
+  "serverLastFmLinkStatus",
+] as const satisfies ReadonlyArray<keyof BackendCapabilities>;
+
+export type NavidromeNativeOnlyCapability =
+  (typeof NAVIDROME_NATIVE_ONLY)[number];
+
+const NATIVE_ONLY_OFF: Partial<BackendCapabilities> = Object.fromEntries(
+  NAVIDROME_NATIVE_ONLY.map((capability) => [capability, false]),
+);
 
 /**
  * What the *session*, rather than the server type, rules in or out.
  *
  * A single-sign-on session reaches its server only with the proxy's bearer
  * token in a header, and a Chromecast or UPnP renderer fetches the bare stream
- * URL itself — it would be turned away at the proxy, so casting isn't offered.
- * The jukebox is unaffected: the server plays the audio itself.
+ * URL itself — it would be turned away at the proxy, so it can only cast where
+ * this phone relays the stream (services/castRelay.ts). The jukebox is
+ * unaffected: the server plays the audio itself.
  *
  * Jellyfin keeps a playlist's description in the item's Overview, which only
  * the admin-only item update (POST /Items/{id}) can write: the playlist
  * endpoint ignores it and a non-admin gets 403, even on their own playlist.
+ *
+ * A Navidrome session without the native API keeps only what the Subsonic
+ * surface can do. An API-key session is always one: Navidrome checks keys on
+ * `/rest` only, and its `/auth/login` takes the real password. So is a
+ * password session whose native login was refused.
  */
 export function sessionCapabilityOverrides({
   serverType,
   authMethod,
   isAdmin,
+  hasNavidromeNative,
 }: CapabilitySession): Partial<BackendCapabilities> {
   return {
     ...(authMethod === "oidc" ? { remoteStreamableUrl: false } : {}),
     ...(serverType === "jellyfin" && isAdmin
       ? { playlistDescription: true }
+      : {}),
+    ...(serverType === "navidrome" && !hasNavidromeNative
+      ? NATIVE_ONLY_OFF
       : {}),
   };
 }

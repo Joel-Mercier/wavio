@@ -1,8 +1,10 @@
 import { AppState, type AppStateStatus } from "react-native";
 import { subscribePlaybackState } from "@/hooks/player/playbackSnapshot";
 import {
+  cancelExtraction,
   extractPeaks,
   isAudioWaveformAvailable,
+  isCancelledWaveformError,
   isPermanentWaveformError,
 } from "@/modules/audio-waveform";
 import { reportError } from "@/services/errorReporting";
@@ -67,6 +69,8 @@ let queue: string[] = [];
 let running = false;
 let generation = 0;
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
+let nextRequestId = 0;
+let inFlight: { id: string; requestId: string } | null = null;
 
 function notify(): void {
   for (const l of listeners) l();
@@ -116,8 +120,12 @@ export function requestWaveform(track: QueueTrack): () => void {
   void ensure(track);
   return () => {
     const next = (demand.get(id) ?? 1) - 1;
-    if (next <= 0) demand.delete(id);
-    else demand.set(id, next);
+    if (next > 0) {
+      demand.set(id, next);
+      return;
+    }
+    demand.delete(id);
+    if (inFlight?.id === id) cancelExtraction(inFlight.requestId);
   };
 }
 
@@ -226,11 +234,16 @@ async function decode(id: string, startGeneration: number): Promise<void> {
 
     // The same cap isAnalyzable applies, re-checked against the file's own
     // container: a track whose metadata carried no duration passes that screen.
+    const requestId = String(++nextRequestId);
+    inFlight = { id, requestId };
     const result = await extractPeaks(
       source.uri,
       WAVEFORM_BUCKETS,
       MAX_ANALYZABLE_SECONDS * 1000,
-    );
+      requestId,
+    ).finally(() => {
+      inFlight = null;
+    });
     const peaks = Uint8Array.from(result.peaks);
 
     if (generation !== startGeneration) return;
@@ -250,6 +263,14 @@ async function decode(id: string, startGeneration: number): Promise<void> {
     // Caching it would blackhole a perfectly decodable file for good.
     if (generation !== startGeneration) {
       entries.delete(id);
+      return;
+    }
+    if (isCancelledWaveformError(error)) {
+      entries.delete(id);
+      // Unmounted and remounted while the decode was being cancelled: the new
+      // request found it "loading" and queued nothing.
+      const wanted = demand.has(id) ? findTrack(id) : null;
+      if (wanted) void ensure(wanted);
       return;
     }
     const permanent = isPermanentWaveformError(error);
@@ -283,6 +304,7 @@ function findTrack(id: string): QueueTrack | null {
 export function cancelWaveformWork(): void {
   generation++;
   queue = [];
+  if (inFlight) cancelExtraction(inFlight.requestId);
   if (settleTimer) {
     clearTimeout(settleTimer);
     settleTimer = null;

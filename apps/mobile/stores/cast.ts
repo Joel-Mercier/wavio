@@ -8,6 +8,8 @@ type State = {
   active: boolean;
   sessionId: string | null;
   deviceName: string | null;
+  /** The Cast SDK's id for the receiver, stable across sessions. */
+  deviceId: string | null;
   /** The receiver's own volume, 0..1. */
   volume: number;
   /**
@@ -25,6 +27,7 @@ type State = {
 type Actions = {
   setSession: (sessionId: string | null, deviceName: string | null) => void;
   setDeviceName: (deviceName: string | null) => void;
+  setDeviceId: (deviceId: string | null) => void;
   setVolume: (volume: number) => void;
   setSuspended: (suspended: boolean) => void;
   setAvailable: (available: boolean) => void;
@@ -35,6 +38,7 @@ const initialState: State = {
   active: false,
   sessionId: null,
   deviceName: null,
+  deviceId: null,
   volume: 0.3,
   suspended: false,
   available: null,
@@ -43,8 +47,15 @@ const initialState: State = {
 const useCastBase = create<State & Actions>()((set) => ({
   ...initialState,
   setSession: (sessionId, deviceName) =>
-    set({ active: sessionId != null, sessionId, deviceName, suspended: false }),
+    set({
+      active: sessionId != null,
+      sessionId,
+      deviceName,
+      deviceId: null,
+      suspended: false,
+    }),
   setDeviceName: (deviceName) => set({ deviceName }),
+  setDeviceId: (deviceId) => set({ deviceId }),
   setVolume: (volume) => set({ volume: Math.max(0, Math.min(1, volume)) }),
   setSuspended: (suspended) => set({ suspended }),
   setAvailable: (available) => set({ available }),

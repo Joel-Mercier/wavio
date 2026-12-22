@@ -305,6 +305,15 @@ def probe_stream(uri, renderer=None):
             return
 
 
+def reachable(uri):
+    request = urllib.request.Request(uri, headers={"Range": "bytes=0-0", "User-Agent": "MockRenderer/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=5, context=ssl._create_unverified_context()):
+            return True
+    except Exception:
+        return False
+
+
 # ── SOAP ──────────────────────────────────────────────────────────────────────
 
 
@@ -412,6 +421,9 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
             if args.refuse_uri_while_playing and r.state != "STOPPED":
                 log("REFUSE", f"\033[33m--refuse-uri-while-playing: {r.state}, send Stop first\033[0m")
                 return 500, fault(705, "Transition not available")
+            if args.refuse_unreachable and not reachable(uri):
+                log("REFUSE", "\033[33m--refuse-unreachable: can't open it, 716\033[0m")
+                return 500, fault(716, "Resource not found")
             if args.ignore_uri_while_playing and r.state == "PLAYING":
                 # The lie that costs the most: accepted, and nothing happens. A
                 # Play that follows replays whatever was already loaded.
@@ -1155,6 +1167,8 @@ def main():
                    help="705 on SetAVTransportURI unless STOPPED")
     q.add_argument("--ignore-uri-while-playing", action="store_true",
                    help="accept SetAVTransportURI while PLAYING but keep the old track")
+    q.add_argument("--refuse-unreachable", action="store_true",
+                   help="fetch the URI inside SetAVTransportURI and answer 716 when it can't be opened")
     q.add_argument("--no-pause", action="store_true",
                    help="refuse Pause (only Stop), and restart from 0 on Play after Stop")
     q.add_argument("--slow-soap", type=int, default=0, metavar="MS", help="delay every SOAP answer")
@@ -1174,7 +1188,7 @@ def main():
         n
         for n in (
             "autoplay", "reject_didl", "flaky_discovery", "duplicate_names", "no_track_uri",
-            "async_transition", "refuse_uri_while_playing", "ignore_uri_while_playing",
+            "async_transition", "refuse_uri_while_playing", "refuse_unreachable", "ignore_uri_while_playing",
             "no_pause", "error_status", "notify_only",
         )
         if getattr(args, n)

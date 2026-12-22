@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useEnabledFeatures } from "@/services/features";
 import { hasLastFmCredentials } from "@/services/lastFm/config";
 import useLastFm from "@/stores/lastFm";
 import useListenBrainz from "@/stores/listenBrainz";
@@ -26,8 +27,10 @@ export function useHomeSectionAvailability(): HomeSectionAvailability {
   const lastFm =
     !!lastFmUserName && lastFmSessionKey.length > 0 && hasLastFmCredentials();
 
+  const features = useEnabledFeatures();
+
   return useMemo(
-    () => ({ capabilities, integrations: { listenBrainz, lastFm } }),
-    [capabilities, listenBrainz, lastFm],
+    () => ({ capabilities, integrations: { listenBrainz, lastFm }, features }),
+    [capabilities, listenBrainz, lastFm, features],
   );
 }

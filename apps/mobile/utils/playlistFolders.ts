@@ -150,6 +150,18 @@ function resolvePlaylistFolder(
   return null;
 }
 
+export function playlistTitleInFolder(
+  playlist: GroupablePlaylist,
+  options: PlaylistFolderOptions,
+): string {
+  const resolved = resolvePlaylistFolder(
+    playlist,
+    options,
+    renamedFolderKeys(options.folders),
+  );
+  return resolved?.title ?? playlist.name;
+}
+
 export function groupPlaylistsIntoFolders<T extends GroupablePlaylist>(
   playlists: T[],
   options: PlaylistFolderOptions,
@@ -185,6 +197,21 @@ export function groupPlaylistsIntoFolders<T extends GroupablePlaylist>(
     group.members.push({ playlist, title: resolved.title });
   }
   return { rootPlaylists, folders: [...groups.values()] };
+}
+
+export type PlaylistFolderPlacement = { folder: string; title: string };
+
+export function playlistFolderPlacements<T extends GroupablePlaylist>(
+  playlists: T[],
+  options: PlaylistFolderOptions,
+): Map<string, PlaylistFolderPlacement> {
+  const placements = new Map<string, PlaylistFolderPlacement>();
+  for (const group of groupPlaylistsIntoFolders(playlists, options).folders) {
+    for (const { playlist, title } of group.members) {
+      placements.set(playlist.id, { folder: group.name, title });
+    }
+  }
+  return placements;
 }
 
 // Undefined when no member reports the field (an offline download carries no

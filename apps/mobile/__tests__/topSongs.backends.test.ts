@@ -111,6 +111,26 @@ describe("jellyfin getTopSongs", () => {
     expect(params()).not.toHaveProperty("SearchTerm");
   });
 
+  it("breaks play-count ties in album and track order", async () => {
+    await jellyfinGetTopSongs("", { count: 10, id: "ar-1" });
+
+    // One order per key: Jellyfin hands any unlisted key the first order.
+    const sortBy = params()?.SortBy.split(",");
+    const sortOrder = params()?.SortOrder.split(",");
+    expect(sortBy).toEqual([
+      "PlayCount",
+      "Album",
+      "ParentIndexNumber",
+      "IndexNumber",
+    ]);
+    expect(sortOrder).toEqual([
+      "Descending",
+      "Ascending",
+      "Ascending",
+      "Ascending",
+    ]);
+  });
+
   it("falls back to a SearchTerm when there is no id", async () => {
     await jellyfinGetTopSongs("Nirvana", { count: 10 });
 

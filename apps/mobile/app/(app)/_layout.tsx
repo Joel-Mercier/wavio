@@ -32,8 +32,10 @@ import { restorePersistedQueries } from "@/config/queryPersister";
 import { withScopedWritesSuspended } from "@/config/storage";
 import useMusicFolderSelection from "@/hooks/useMusicFolderSelection";
 import { initAudiobookSync } from "@/services/audiobookPlayback";
-import { initAudiobookDownloads } from "@/services/audiobookshelf/downloads";
+import { initAudiobookDownloads } from "@/services/audiobooks/downloads";
+import { refreshJellyfinAudiobookLibraries } from "@/services/audiobooks/jellyfin";
 import { isIndexBackedType } from "@/services/backend/serverTraits";
+import { initGpodderSync, stopGpodderSync } from "@/services/gpodderSync/sync";
 import { initJukeboxOnLaunch } from "@/services/jukebox";
 import {
   initLastFmScrobbler,
@@ -85,7 +87,9 @@ import useAuth, { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useBookmarks from "@/stores/bookmarks";
 import useCapabilityOverrides from "@/stores/capabilityOverrides";
 import useCarAuto from "@/stores/carAuto";
+import useGpodderSync from "@/stores/gpodderSync";
 import useHiddenTracks from "@/stores/hiddenTracks";
+import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useLastFm from "@/stores/lastFm";
 import useLibrarySync from "@/stores/librarySync";
 import useLidarr from "@/stores/lidarr";
@@ -227,12 +231,15 @@ export default function AppLayout() {
         useAudiobookshelf.getState().__reset();
         useAudiobookProgressBase.getState().__reset();
         useAudiobookDownloadsBase.getState().__reset();
+        useJellyfinAudiobooksBase.getState().__reset();
         // Stop the drain loop before wiping the queue, so an in-flight batch
         // can't remove listens from the incoming scope's freshly hydrated queue.
         resetListenBrainzScrobbler();
         useListenBrainz.getState().__reset();
         resetLastFmScrobbler();
         useLastFm.getState().__reset();
+        stopGpodderSync();
+        useGpodderSync.getState().__reset();
         // The cache files live under the *outgoing* scope's directory and are
         // re-derivable, so the index is simply dropped rather than migrated.
         // Any download still writing carries the old scope's ids, hence the
@@ -279,6 +286,7 @@ export default function AppLayout() {
     useAudiobookshelf.persist.rehydrate();
     useAudiobookProgressBase.persist.rehydrate();
     useAudiobookDownloadsBase.persist.rehydrate();
+    useJellyfinAudiobooksBase.persist.rehydrate();
     // Ahead of the queue too: a server queue restore filters against it.
     useHiddenTracks.persist.rehydrate();
     useQueue.persist.rehydrate();
@@ -319,6 +327,7 @@ export default function AppLayout() {
     useAudioMuse.persist.rehydrate();
     initAudiobookSync();
     initAudiobookDownloads();
+    void refreshJellyfinAudiobookLibraries().catch(() => {});
     useListenBrainz.persist.onFinishHydration(() => {
       initListenBrainzScrobbler();
     });
@@ -327,6 +336,10 @@ export default function AppLayout() {
       initLastFmScrobbler();
     });
     useLastFm.persist.rehydrate();
+    useGpodderSync.persist.onFinishHydration(() => {
+      initGpodderSync();
+    });
+    useGpodderSync.persist.rehydrate();
     useOfflineMutations.persist.onFinishHydration(() => {
       initOfflineMutationReplay();
     });
@@ -387,6 +400,7 @@ export default function AppLayout() {
     stopOfflineMutationReplay();
     stopListenBrainzScrobbler();
     stopLastFmScrobbler();
+    stopGpodderSync();
   }, [isAuthenticated]);
 
   if (!isAuthenticated) {

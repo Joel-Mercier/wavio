@@ -134,11 +134,17 @@ openSubsonicApiInstance.interceptors.response.use(
     // servers hand it out for much more than that (see the doc block in
     // services/auth/credentialFailure.ts), so it doesn't end the session on its
     // own: it schedules a check that asks the server again before signing out.
+    // Code 44 is an API key the server no longer knows (revoked from its web
+    // UI), and goes through the same check.
     // Network errors never reach here at all — offline mode depends on the user
     // staying signed in. Note the Jellyfin client still logs out on any HTTP 401
     // (services/jellyfin/index.ts); its 401 is far less overloaded than this.
-    if (envelope?.status === "failed" && envelope?.error?.code === 40) {
-      noteSubsonicAuthFailure(response.config?.url);
+    const errorCode = envelope?.error?.code;
+    if (
+      envelope?.status === "failed" &&
+      (errorCode === 40 || errorCode === 44)
+    ) {
+      noteSubsonicAuthFailure(response.config?.url, errorCode);
     }
     return response;
   },

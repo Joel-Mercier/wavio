@@ -12,10 +12,22 @@ import { type AlbumSortType, DEFAULT_ALBUM_SORT } from "@/utils/albumSort";
 import { type ArtistSortType, DEFAULT_ARTIST_SORT } from "@/utils/artistSort";
 import createSelectors from "@/utils/createSelectors";
 import { DEFAULT_LIBRARY_SORT, type LibrarySort } from "@/utils/librarySort";
+import {
+  DEFAULT_LYRIC_LAYER_SIZES,
+  LYRIC_LAYER_KINDS,
+  type LyricLayerKind,
+  type LyricLeadLayer,
+  type LyricsTextSize,
+  normalizeLayerOrder,
+} from "@/utils/lyrics";
 import { DEFAULT_PLAYLIST_FOLDER_SEPARATOR } from "@/utils/playlistFolders";
 import { DEFAULT_SONG_SORT, type SongSortType } from "@/utils/songSort";
 import type { SortType } from "@/utils/sort";
 import type { OfflineTrackSortType, TrackSortType } from "@/utils/trackSort";
+import {
+  DEFAULT_YOUR_PLAYLISTS_SORT,
+  type YourPlaylistsSort,
+} from "@/utils/yourPlaylistsSort";
 
 // Width (dp) at or above which the app switches to its "wide" layout: left
 // sidebar nav, docked player, two-column player, larger grids.
@@ -47,6 +59,13 @@ export const AUTO_BACKUP_KEEP_DEFAULT = 7;
 
 export type TrackCacheCount = (typeof TRACK_CACHE_COUNTS)[number];
 
+export const APP_FEATURES = [
+  "podcasts",
+  "internetRadio",
+  "audiobooks",
+] as const;
+export type AppFeature = (typeof APP_FEATURES)[number];
+
 export const TRACK_CACHE_BUDGETS_MB = [250, 500, 1000, 2000] as const;
 export type TrackCacheBudgetMb = (typeof TRACK_CACHE_BUDGETS_MB)[number];
 
@@ -61,6 +80,31 @@ export const MEDIA_CONTROL_BUTTONS = [
 ] as const;
 export type MediaControlButton = (typeof MEDIA_CONTROL_BUTTONS)[number];
 export type MediaControlSide = "left" | "right";
+
+export const FLOATING_PLAYER_ACTIONS = [
+  "cast",
+  "favorite",
+  "shuffle",
+  "repeat",
+  "skipPrevious",
+  "skipNext",
+  "seekBackward",
+  "seekForward",
+] as const;
+export type FloatingPlayerAction = (typeof FLOATING_PLAYER_ACTIONS)[number];
+export type FloatingPlayerSlot = 1 | 2;
+
+// A button can't fill both slots: picking the other slot's swaps them.
+function pickSlot<T>(
+  [first, second]: [T | null, T | null],
+  slot: "first" | "second",
+  value: T | null,
+): [T | null, T | null] {
+  const next: [T | null, T | null] =
+    slot === "first" ? [value, second] : [first, value];
+  if (value === null || next[0] !== next[1]) return next;
+  return [second, first];
+}
 
 // The single-setting layouts persisted before v3.
 const LEGACY_MEDIA_CONTROLS_LAYOUTS: Record<
@@ -153,8 +197,14 @@ interface AppStore {
   // order (sections shipped after it was saved) keep their built position.
   homeSectionOrder: string[];
   setHomeSectionOrder: (homeSectionOrder: string[]) => void;
+  // Hiding never touches the feature's own stores, so turning it back on
+  // restores it as it was.
+  hiddenFeatures: AppFeature[];
+  setFeatureEnabled: (feature: AppFeature, enabled: boolean) => void;
   pinFavoritesShortcut: boolean;
   setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => void;
+  showShuffleLibraryShortcut: boolean;
+  setShowShuffleLibraryShortcut: (showShuffleLibraryShortcut: boolean) => void;
   homeShortcutsCount: number;
   setHomeShortcutsCount: (homeShortcutsCount: number) => void;
   // "off" hides lyrics entirely; "server" uses only server-embedded lyrics;
@@ -167,8 +217,18 @@ interface AppStore {
   setKaraokeWordFill: (karaokeWordFill: boolean) => void;
   lyricsTranslationLang: string | null;
   setLyricsTranslationLang: (lyricsTranslationLang: string | null) => void;
+  lyricsShowTranslation: boolean;
+  setLyricsShowTranslation: (lyricsShowTranslation: boolean) => void;
   lyricsShowPronunciation: boolean;
   setLyricsShowPronunciation: (lyricsShowPronunciation: boolean) => void;
+  lyricsShowOriginal: boolean;
+  setLyricsShowOriginal: (lyricsShowOriginal: boolean) => void;
+  lyricsLayerOrder: LyricLayerKind[];
+  setLyricsLayerOrder: (lyricsLayerOrder: LyricLayerKind[]) => void;
+  lyricsLayerSizes: Record<LyricLayerKind, LyricsTextSize>;
+  setLyricsLayerSize: (kind: LyricLayerKind, size: LyricsTextSize) => void;
+  lyricsLead: LyricLeadLayer;
+  setLyricsLead: (lyricsLead: LyricLeadLayer) => void;
   lyricsKeepScreenOn: boolean;
   setLyricsKeepScreenOn: (lyricsKeepScreenOn: boolean) => void;
   // Player screen: show the lyrics in place of the cover art.
@@ -180,6 +240,8 @@ interface AppStore {
   setLibrarySort: (librarySort: LibrarySort) => void;
   libraryFilter: LibraryFilter[];
   setLibraryFilter: (libraryFilter: LibraryFilter[]) => void;
+  yourPlaylistsSort: YourPlaylistsSort;
+  setYourPlaylistsSort: (yourPlaylistsSort: YourPlaylistsSort) => void;
   // Group playlists named "<folder><separator><title>" into folders (issue
   // #224). Off by default so existing libraries don't suddenly regroup.
   playlistFolderDetection: boolean;
@@ -215,6 +277,8 @@ interface AppStore {
   ) => void;
   downloadsWifiOnly: boolean;
   setDownloadsWifiOnly: (downloadsWifiOnly: boolean) => void;
+  streamOverLossyDownloads: boolean;
+  setStreamOverLossyDownloads: (streamOverLossyDownloads: boolean) => void;
   // Format offline downloads are stored in, independent of the streaming
   // settings. "raw" downloads the original file; any other value asks the
   // server to transcode, with downloadMaxBitRate as the encode target.
@@ -333,6 +397,12 @@ interface AppStore {
     side: MediaControlSide,
     button: MediaControlButton | null,
   ) => void;
+  floatingPlayerAction1: FloatingPlayerAction | null;
+  floatingPlayerAction2: FloatingPlayerAction | null;
+  setFloatingPlayerAction: (
+    slot: FloatingPlayerSlot,
+    action: FloatingPlayerAction | null,
+  ) => void;
   // See services/playQueueSync.ts.
   queueSyncPriority: "server" | "local" | "off";
   setQueueSyncPriority: (priority: "server" | "local" | "off") => void;
@@ -358,6 +428,11 @@ interface AppStore {
   setLastDismissedUpdateVersion: (version: string | null) => void;
   lastUpdateCheckAt: number | null;
   setLastUpdateCheckAt: (timestamp: number | null) => void;
+  releaseNotificationsEnabled: boolean;
+  setReleaseNotificationsEnabled: (enabled: boolean) => void;
+  // Set once the Android 13+ permission explanation was answered, either way.
+  releaseNotificationsPromptHandled: boolean;
+  setReleaseNotificationsPromptHandled: (handled: boolean) => void;
   // Live device orientation + window width, kept in sync by
   // services/orientation.ts. Transient device state (not persisted) — exposed
   // here so any screen can branch its layout on `isWideLayout` without each one
@@ -398,9 +473,24 @@ export const useAppBase = create<AppStore>()(
       setHomeSectionOrder: (homeSectionOrder: string[]) => {
         set({ homeSectionOrder });
       },
+      hiddenFeatures: [],
+      setFeatureEnabled: (feature: AppFeature, enabled: boolean) => {
+        set((state) => {
+          if (state.hiddenFeatures.includes(feature) !== enabled) return state;
+          return {
+            hiddenFeatures: enabled
+              ? state.hiddenFeatures.filter((f) => f !== feature)
+              : [...state.hiddenFeatures, feature],
+          };
+        });
+      },
       pinFavoritesShortcut: true,
       setPinFavoritesShortcut: (pinFavoritesShortcut: boolean) => {
         set({ pinFavoritesShortcut });
+      },
+      showShuffleLibraryShortcut: true,
+      setShowShuffleLibraryShortcut: (showShuffleLibraryShortcut: boolean) => {
+        set({ showShuffleLibraryShortcut });
       },
       homeShortcutsCount: DEFAULT_HOME_SHORTCUTS,
       setHomeShortcutsCount: (homeShortcutsCount: number) => {
@@ -424,9 +514,31 @@ export const useAppBase = create<AppStore>()(
       setLyricsTranslationLang: (lyricsTranslationLang: string | null) => {
         set({ lyricsTranslationLang });
       },
+      lyricsShowTranslation: false,
+      setLyricsShowTranslation: (lyricsShowTranslation: boolean) => {
+        set({ lyricsShowTranslation });
+      },
       lyricsShowPronunciation: false,
       setLyricsShowPronunciation: (lyricsShowPronunciation: boolean) => {
         set({ lyricsShowPronunciation });
+      },
+      lyricsShowOriginal: true,
+      setLyricsShowOriginal: (lyricsShowOriginal: boolean) => {
+        set({ lyricsShowOriginal });
+      },
+      lyricsLayerOrder: LYRIC_LAYER_KINDS,
+      setLyricsLayerOrder: (lyricsLayerOrder: LyricLayerKind[]) => {
+        set({ lyricsLayerOrder: normalizeLayerOrder(lyricsLayerOrder) });
+      },
+      lyricsLayerSizes: DEFAULT_LYRIC_LAYER_SIZES,
+      setLyricsLayerSize: (kind: LyricLayerKind, size: LyricsTextSize) => {
+        set((state) => ({
+          lyricsLayerSizes: { ...state.lyricsLayerSizes, [kind]: size },
+        }));
+      },
+      lyricsLead: "original",
+      setLyricsLead: (lyricsLead: LyricLeadLayer) => {
+        set({ lyricsLead });
       },
       lyricsKeepScreenOn: false,
       setLyricsKeepScreenOn: (lyricsKeepScreenOn: boolean) => {
@@ -449,6 +561,10 @@ export const useAppBase = create<AppStore>()(
       libraryFilter: [],
       setLibraryFilter: (libraryFilter: LibraryFilter[]) => {
         set({ libraryFilter });
+      },
+      yourPlaylistsSort: DEFAULT_YOUR_PLAYLISTS_SORT,
+      setYourPlaylistsSort: (yourPlaylistsSort: YourPlaylistsSort) => {
+        set({ yourPlaylistsSort });
       },
       playlistFolderDetection: false,
       setPlaylistFolderDetection: (playlistFolderDetection: boolean) => {
@@ -519,6 +635,10 @@ export const useAppBase = create<AppStore>()(
       downloadsWifiOnly: false,
       setDownloadsWifiOnly: (downloadsWifiOnly: boolean) => {
         set({ downloadsWifiOnly });
+      },
+      streamOverLossyDownloads: true,
+      setStreamOverLossyDownloads: (streamOverLossyDownloads: boolean) => {
+        set({ streamOverLossyDownloads });
       },
       downloadFormat: "raw",
       setDownloadFormat: (downloadFormat: StreamFormat) => {
@@ -641,18 +761,26 @@ export const useAppBase = create<AppStore>()(
       },
       mediaControlsLeft: "seekBackward",
       mediaControlsRight: "seekForward",
-      // A button can't sit on both sides: picking the other side's swaps them.
       setMediaControlButton: (side, button) => {
         set((state) => {
-          const left = side === "left" ? button : state.mediaControlsLeft;
-          const right = side === "right" ? button : state.mediaControlsRight;
-          if (button === null || left !== right) {
-            return { mediaControlsLeft: left, mediaControlsRight: right };
-          }
-          return {
-            mediaControlsLeft: state.mediaControlsRight,
-            mediaControlsRight: state.mediaControlsLeft,
-          };
+          const [mediaControlsLeft, mediaControlsRight] = pickSlot(
+            [state.mediaControlsLeft, state.mediaControlsRight],
+            side === "left" ? "first" : "second",
+            button,
+          );
+          return { mediaControlsLeft, mediaControlsRight };
+        });
+      },
+      floatingPlayerAction1: "cast",
+      floatingPlayerAction2: "favorite",
+      setFloatingPlayerAction: (slot, action) => {
+        set((state) => {
+          const [floatingPlayerAction1, floatingPlayerAction2] = pickSlot(
+            [state.floatingPlayerAction1, state.floatingPlayerAction2],
+            slot === 1 ? "first" : "second",
+            action,
+          );
+          return { floatingPlayerAction1, floatingPlayerAction2 };
         });
       },
       queueSyncPriority: "off",
@@ -695,6 +823,18 @@ export const useAppBase = create<AppStore>()(
       setLastUpdateCheckAt: (lastUpdateCheckAt: number | null) => {
         set({ lastUpdateCheckAt });
       },
+      releaseNotificationsEnabled: true,
+      setReleaseNotificationsEnabled: (
+        releaseNotificationsEnabled: boolean,
+      ) => {
+        set({ releaseNotificationsEnabled });
+      },
+      releaseNotificationsPromptHandled: false,
+      setReleaseNotificationsPromptHandled: (
+        releaseNotificationsPromptHandled: boolean,
+      ) => {
+        set({ releaseNotificationsPromptHandled });
+      },
       orientation: Orientation.PORTRAIT_UP,
       windowWidth: Dimensions.get("window").width,
       isWideLayout: isWideLayout(Dimensions.get("window").width),
@@ -710,7 +850,7 @@ export const useAppBase = create<AppStore>()(
     }),
     {
       name: "app",
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => zustandStorage),
       // v0 persisted libraryFilter as a single string (or null); it is now a
       // multi-select array. Wrap an existing selection into a one-element array.
@@ -741,6 +881,11 @@ export const useAppBase = create<AppStore>()(
             ] ?? LEGACY_MEDIA_CONTROLS_LAYOUTS.seek;
           [state.mediaControlsLeft, state.mediaControlsRight] = layout;
           delete state.mediaControlsLayout;
+        }
+        // v3 turned translations off by clearing the language; showing them is
+        // now its own setting, so hiding them keeps the language.
+        if (version < 4) {
+          state.lyricsShowTranslation = state.lyricsTranslationLang != null;
         }
         return state as AppStore;
       },

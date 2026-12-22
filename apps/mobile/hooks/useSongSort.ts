@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import useApp from "@/stores/app";
-import { useAuthBase } from "@/stores/auth";
 import {
   DEFAULT_SONG_SORT,
   type SongSortField,
@@ -23,12 +22,10 @@ export function useSongSort(): {
   sortParam: SongSortType | undefined;
 } {
   const capabilities = useCapabilities();
-  const serverType = useAuthBase((store) => store.serverType);
-  const hasNavidromeNative = useAuthBase((store) => store.hasNavidromeNative);
   const sort = useApp((store) => store.allTracksSort);
   const sortFields = useMemo(
-    () => songSortFields(serverType, capabilities, hasNavidromeNative),
-    [serverType, capabilities, hasNavidromeNative],
+    () => songSortFields(capabilities),
+    [capabilities],
   );
   const activeSort = effectiveSort(sort, sortFields, DEFAULT_SONG_SORT);
   return { sortFields, activeSort, sortParam: songSortParam(activeSort) };

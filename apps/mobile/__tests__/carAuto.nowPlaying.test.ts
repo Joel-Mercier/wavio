@@ -1,5 +1,7 @@
 const mockSetQueue = jest.fn();
-const mockSetQueueIndex = jest.fn();
+const mockT = jest.fn((key: string, options?: object) =>
+  options ? `${key} ${JSON.stringify(options)}` : key,
+);
 const mockSetPlaybackState = jest.fn();
 const mockSetError = jest.fn();
 const mockSetPlayerButtons = jest.fn();
@@ -9,6 +11,8 @@ let mockCarConnected = false;
 let mockOnline = true;
 let mockCarListener: ((connected: boolean) => void) | undefined;
 let mockQueueListener: ((state: object, prev: object) => void) | undefined;
+let mockOfflineListener: ((state: object, prev: object) => void) | undefined;
+let mockDownloaded: Record<string, true> = {};
 let mockQueueState: {
   queue: { id: string }[];
   currentIndex: number | null;
@@ -22,7 +26,6 @@ jest.mock("@/services/carAuto/bridge", () => ({
   CarAutoBridge: {
     available: true,
     setQueue: (payload: unknown) => mockSetQueue(payload),
-    setQueueIndex: (index: number) => mockSetQueueIndex(index),
     setPlaybackState: (state: unknown) => mockSetPlaybackState(state),
     setNowPlaying: jest.fn(),
     setPlayerButtons: (buttons: unknown) => mockSetPlayerButtons(buttons),
@@ -65,9 +68,13 @@ jest.mock("@/stores/offline", () => ({
   __esModule: true,
   default: {
     getState: () => ({
-      isTrackDownloaded: () => false,
-      getDownloadedTracksCount: () => 0,
+      downloadedTracks: mockDownloaded,
+      isTrackDownloaded: (id: string) => id in mockDownloaded,
+      getDownloadedTracksCount: () => Object.keys(mockDownloaded).length,
     }),
+    subscribe: (listener: (state: object, prev: object) => void) => {
+      mockOfflineListener = listener;
+    },
   },
 }));
 jest.mock("@/stores/queue", () => ({
@@ -80,7 +87,7 @@ jest.mock("@/stores/queue", () => ({
   },
 }));
 jest.mock("@/services/carAuto/nodes", () => ({
-  t: (key: string) => key,
+  t: (key: string, options?: object) => mockT(key, options),
 }));
 
 type NowPlayingModule = typeof import("@/services/carAuto/nowPlaying");
@@ -100,7 +107,6 @@ const setQueue = (length: number, currentIndex: number) => {
 beforeEach(() => {
   jest.resetModules();
   mockSetQueue.mockReset();
-  mockSetQueueIndex.mockReset();
   mockSetPlaybackState.mockReset();
   mockSetError.mockReset();
   mockSetPlayerButtons.mockReset();
@@ -110,50 +116,108 @@ beforeEach(() => {
   mockOnline = true;
   mockCarListener = undefined;
   mockQueueListener = undefined;
+  mockOfflineListener = undefined;
+  mockDownloaded = {};
   mockSnapshot = { playing: true, buffering: false, currentTime: 0 };
   nowPlaying = require("@/services/carAuto/nowPlaying");
 });
 
 describe("queue window", () => {
-  it("sends at most 50 tracks either side of the current one", () => {
+  it("keeps one played track above the current one and 50 after it", () => {
     setQueue(500, 200);
     nowPlaying.pushQueue();
 
     const payload = mockSetQueue.mock.calls[0][0];
-    expect(payload.offset).toBe(150);
-    expect(payload.currentIndex).toBe(50);
-    expect(payload.tracks).toHaveLength(101);
-    expect(nowPlaying.queueOffset()).toBe(150);
+    expect(payload.offset).toBe(199);
+    expect(payload.currentIndex).toBe(1);
+    expect(payload.tracks).toHaveLength(52);
+    expect(payload.tracks[1].id).toBe("t200");
   });
 
-  it("moves the cursor without re-sending tracks inside the window", () => {
+  it("moves the window with every track change", () => {
     setQueue(500, 200);
     nowPlaying.pushQueue();
-    setQueue(500, 205);
-    nowPlaying.pushQueue();
-
-    expect(mockSetQueue).toHaveBeenCalledTimes(1);
-    expect(mockSetQueueIndex).toHaveBeenCalledWith(55);
-  });
-
-  it("re-centres once the cursor nears the window's edge", () => {
-    setQueue(500, 200);
-    nowPlaying.pushQueue();
-    setQueue(500, 245);
+    setQueue(500, 201);
     nowPlaying.pushQueue();
 
     expect(mockSetQueue).toHaveBeenCalledTimes(2);
-    expect(mockSetQueue.mock.calls[1][0].offset).toBe(195);
+    expect(mockSetQueue.mock.calls[1][0]).toMatchObject({
+      offset: 200,
+      currentIndex: 1,
+    });
   });
 
-  it("keeps the window when the queue starts or ends inside it", () => {
+  it("starts at the first track when nothing has played", () => {
     setQueue(20, 0);
     nowPlaying.pushQueue();
-    setQueue(20, 18);
+
+    const payload = mockSetQueue.mock.calls[0][0];
+    expect(payload.offset).toBe(0);
+    expect(payload.currentIndex).toBe(0);
+    expect(payload.tracks).toHaveLength(20);
+  });
+
+  it("titles the queue with the current position", () => {
+    setQueue(240, 36);
     nowPlaying.pushQueue();
 
+    expect(mockSetQueue.mock.calls[0][0].title).toBe(
+      'queueTitle {"position":37,"total":240}',
+    );
+  });
+
+  it("leaves the queue untitled while no track is current", () => {
+    setQueue(30, 0);
+    mockQueueState.currentIndex = null;
+    nowPlaying.pushQueue();
+
+    expect(mockSetQueue.mock.calls[0][0].title).toBeUndefined();
+  });
+
+  it("leaves a single-track queue untitled", () => {
+    setQueue(1, 0);
+    nowPlaying.pushQueue();
+
+    expect(mockSetQueue.mock.calls[0][0].title).toBeUndefined();
+  });
+
+  it("re-sends when the queue grows past the window", () => {
+    setQueue(500, 200);
+    nowPlaying.pushQueue();
+    nowPlaying.pushQueue();
     expect(mockSetQueue).toHaveBeenCalledTimes(1);
-    expect(mockSetQueueIndex).toHaveBeenCalledWith(18);
+
+    setQueue(501, 200);
+    nowPlaying.pushQueue();
+
+    expect(mockSetQueue).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("downloads", () => {
+  it("re-sends the queue when a track in the window finishes downloading", () => {
+    setQueue(500, 200);
+    nowPlaying.startPlaybackMirror();
+    mockSetQueue.mockClear();
+    const before = { downloadedTracks: mockDownloaded };
+
+    mockDownloaded = { t201: true };
+    mockOfflineListener?.({ downloadedTracks: mockDownloaded }, before);
+
+    expect(mockSetQueue).toHaveBeenCalledTimes(1);
+    expect(mockSetQueue.mock.calls[0][0].tracks[2].downloaded).toBe(true);
+  });
+
+  it("leaves the queue alone when the download is outside the window", () => {
+    setQueue(500, 200);
+    nowPlaying.startPlaybackMirror();
+    mockSetQueue.mockClear();
+    const before = { downloadedTracks: mockDownloaded };
+
+    mockDownloaded = { t400: true };
+    mockOfflineListener?.({ downloadedTracks: mockDownloaded }, before);
+
+    expect(mockSetQueue).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,7 @@
 // screens were unreachable on exactly the libraries no server scrobbles for.
 
 const mockAuth = { serverType: "navidrome" };
+let mockFeatures = { podcasts: true, internetRadio: true, audiobooks: true };
 
 jest.mock("@/config/storage", () => ({
   storage: { set: () => {}, getString: () => null, remove: () => {} },
@@ -21,6 +22,9 @@ jest.mock("react-i18next", () => ({
 jest.mock("@/stores/auth", () => ({
   useAuthBase: (selector: (state: typeof mockAuth) => unknown) =>
     selector(mockAuth),
+}));
+jest.mock("@/services/features", () => ({
+  useEnabledFeatures: () => mockFeatures,
 }));
 jest.mock("@/hooks/useCapabilities", () => ({
   useCapabilities: () =>
@@ -73,5 +77,26 @@ describe("settings menu", () => {
   test.each(serverTypeSchema.options)("offers Integrations on %s", (type) => {
     mockAuth.serverType = type;
     expect(menuHrefs()).toContain("/settings/integrations");
+  });
+});
+
+describe("settings menu features", () => {
+  beforeEach(() => {
+    mockAuth.serverType = "navidrome";
+    mockFeatures = { podcasts: true, internetRadio: true, audiobooks: true };
+  });
+
+  test("offers Podcasts and Radio while they are on", () => {
+    expect(menuHrefs()).toEqual(
+      expect.arrayContaining(["/settings/podcasts", "/settings/radio"]),
+    );
+  });
+
+  test("hides the settings of a feature that is turned off", () => {
+    mockFeatures = { podcasts: false, internetRadio: false, audiobooks: true };
+    const hrefs = menuHrefs();
+    expect(hrefs).not.toContain("/settings/podcasts");
+    expect(hrefs).not.toContain("/settings/radio");
+    expect(hrefs).toContain("/settings/appearance");
   });
 });

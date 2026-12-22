@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/toast";
 import { useUsers } from "@/hooks/backend/useUsers";
 import { useUsers as useNavidromeUsers } from "@/hooks/navidrome/useUsers";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsDeviceOnline } from "@/hooks/useIsOnline";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { hostnameFromUrl, isSslTrustAvailable } from "@/modules/ssl-trust";
@@ -92,9 +93,14 @@ export default function ServersDetail() {
   const isAuthenticated = useAuth((store) => store.isAuthenticated);
   const hasNavidromeNative = useAuth((store) => store.hasNavidromeNative);
   const isAdmin = useAuth((store) => store.isAdmin);
+  const { completeUserList } = useCapabilities();
   const currentServer = servers.find((s) => s.current);
   const { data: subsonicUsers } = useUsers({
-    enabled: !hasNavidromeNative && isAuthenticated && !!currentServer,
+    enabled:
+      completeUserList &&
+      !hasNavidromeNative &&
+      isAuthenticated &&
+      !!currentServer,
   });
   const { data: navidromeUsers } = useNavidromeUsers({
     enabled:
@@ -109,7 +115,7 @@ export default function ServersDetail() {
         navidromeUsers.map((u) => u.userName),
       );
     } else {
-      if (!subsonicUsers?.users?.user) return;
+      if (!completeUserList || !subsonicUsers?.users?.user) return;
       syncServerUsers(
         currentServer.id,
         subsonicUsers.users.user.map((u) => u.username),
@@ -118,6 +124,7 @@ export default function ServersDetail() {
   }, [
     currentServer,
     hasNavidromeNative,
+    completeUserList,
     subsonicUsers,
     navidromeUsers,
     syncServerUsers,

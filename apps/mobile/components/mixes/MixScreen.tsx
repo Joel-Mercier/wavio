@@ -15,6 +15,7 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { useWithoutUnrecommended } from "@/hooks/useHiddenTracks";
 import { type MixKind, useMix } from "@/hooks/useMix";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
@@ -54,7 +55,11 @@ export default function MixScreen() {
     musicBrainzId: params.mbid,
     seed,
   });
-  const tracks = data?.tracks ?? NO_TRACKS;
+  const tracks =
+    useWithoutUnrecommended(
+      data?.tracks,
+      kind === "artist" ? { exceptArtistId: params.id } : { exceptGenre: name },
+    ) ?? NO_TRACKS;
 
   const source = useMemo<QueueSource>(
     () => ({ type: "mix", name: title }),

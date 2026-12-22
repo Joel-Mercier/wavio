@@ -27,6 +27,8 @@ object CarPlaybackMirror {
   @Volatile private var nowPlaying: JsProxyPlayer.NowPlaying? = null
   @Volatile private var queue: List<JsProxyPlayer.NowPlaying> = emptyList()
   @Volatile private var queueIndex: Int = 0
+  @Volatile private var queueOffset: Int = 0
+  @Volatile private var queueTitle: String? = null
   @Volatile private var playback: JsProxyPlayer.PlaybackState? = null
   @Volatile var error: PlaybackException? = null
     private set
@@ -48,17 +50,12 @@ object CarPlaybackMirror {
     if (np == null) playback = playback?.copy(playing = false, positionMs = 0L)
   }
 
-  fun setQueue(items: List<JsProxyPlayer.NowPlaying>, index: Int) {
+  fun setQueue(items: List<JsProxyPlayer.NowPlaying>, index: Int, offset: Int, title: String?) {
     queue = items
+    queueOffset = offset
+    queueTitle = title
     queueIndex = index.coerceIn(0, (items.size - 1).coerceAtLeast(0))
     items.getOrNull(queueIndex)?.let { nowPlaying = it }
-  }
-
-  fun setQueueIndex(index: Int) {
-    val q = queue
-    if (q.isEmpty()) return
-    queueIndex = index.coerceIn(0, q.size - 1)
-    q.getOrNull(queueIndex)?.let { nowPlaying = it }
   }
 
   fun setPlaybackState(state: JsProxyPlayer.PlaybackState) {
@@ -76,7 +73,7 @@ object CarPlaybackMirror {
   fun seed(player: JsProxyPlayer) {
     if (hasContent) {
       val q = queue
-      if (q.isNotEmpty()) player.applyQueue(q, queueIndex)
+      if (q.isNotEmpty()) player.applyQueue(q, queueIndex, queueOffset, queueTitle)
       nowPlaying?.let { player.applyNowPlaying(it) }
       playback?.let { player.applyPlaybackState(it) }
     }

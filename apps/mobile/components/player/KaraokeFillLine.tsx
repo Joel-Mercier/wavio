@@ -11,31 +11,30 @@ import { Text } from "@/components/ui/text";
 import type { CueLine } from "@/services/openSubsonic/types";
 import {
   buildFillWords,
+  type FillSegment,
   type FillWord,
   LYRIC_FLEX_ALIGN,
   type LyricAlign,
   wordFillProgress,
 } from "@/utils/lyrics";
 
-// The filled copy is revealed by sliding its clipping window and counter-
+// A segment's filled copy is revealed by sliding its clipping window and counter-
 // sliding the text inside it: transforms only, so a frame never relayouts.
-function FillWordView({
-  word,
+function FillSegmentView({
+  segment,
   position,
   textClassName,
   fillColor,
-  spaced,
 }: {
-  word: FillWord;
+  segment: FillSegment;
   position: SharedValue<number>;
   textClassName?: string;
   fillColor: string;
-  spaced: boolean;
 }) {
   const width = useSharedValue(0);
   const unfilled = useDerivedValue(
     () =>
-      (1 - wordFillProgress(position.value, word.start, word.end)) *
+      (1 - wordFillProgress(position.value, segment.start, segment.end)) *
       width.value,
   );
   const clipStyle = useAnimatedStyle(() => ({
@@ -46,33 +45,58 @@ function FillWordView({
   }));
 
   return (
-    <View style={styles.word}>
-      <View
-        onLayout={(e) => {
-          width.value = e.nativeEvent.layout.width;
-        }}
+    <View
+      onLayout={(e) => {
+        width.value = e.nativeEvent.layout.width;
+      }}
+    >
+      <Text className={textClassName} numberOfLines={1}>
+        {segment.text}
+      </Text>
+      <Animated.View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={[styles.clip, clipStyle]}
       >
-        <Text className={textClassName} numberOfLines={1}>
-          {word.text}
-        </Text>
-        <Animated.View
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={[styles.clip, clipStyle]}
-        >
-          <Animated.View style={textStyle}>
-            <Text
-              className={textClassName}
-              numberOfLines={1}
-              style={{ color: fillColor }}
-            >
-              {word.text}
-            </Text>
-          </Animated.View>
+        <Animated.View style={textStyle}>
+          <Text
+            className={textClassName}
+            numberOfLines={1}
+            style={{ color: fillColor }}
+          >
+            {segment.text}
+          </Text>
         </Animated.View>
-      </View>
-      {spaced && <Text className={textClassName}> </Text>}
+      </Animated.View>
+    </View>
+  );
+}
+
+function FillWordView({
+  word,
+  position,
+  textClassName,
+  fillColor,
+}: {
+  word: FillWord;
+  position: SharedValue<number>;
+  textClassName?: string;
+  fillColor: string;
+}) {
+  return (
+    <View style={styles.word}>
+      {word.segments.map((segment, index) => (
+        <FillSegmentView
+          // biome-ignore lint/suspicious/noArrayIndexKey: segments are a stable ordered list
+          key={index}
+          segment={segment}
+          position={position}
+          textClassName={textClassName}
+          fillColor={fillColor}
+        />
+      ))}
+      {word.spaceAfter && <Text className={textClassName}> </Text>}
     </View>
   );
 }
@@ -107,7 +131,6 @@ export default function KaraokeFillLine({
           position={position}
           textClassName={textClassName}
           fillColor={emerald500}
-          spaced={index < words.length - 1}
         />
       ))}
     </View>

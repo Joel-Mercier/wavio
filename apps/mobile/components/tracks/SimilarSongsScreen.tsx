@@ -27,11 +27,13 @@ import { VStack } from "@/components/ui/vstack";
 import { useSimilarTracks } from "@/hooks/backend/useBrowsing";
 import { useHasPlayableTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
+import { useWithoutUnrecommended } from "@/hooks/useHiddenTracks";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import type { Child } from "@/services/openSubsonic/types";
 import { playTracks, togglePlayPause } from "@/services/player";
-import useQueue, { type QueueSource } from "@/stores/queue";
+import type { QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 import { loadingData } from "@/utils/loadingData";
 
@@ -57,10 +59,11 @@ export default function SimilarSongsScreen() {
   // the artist name, and the sheet that opened this screen already had it.
   const seed = useMemo(() => ({ title, artist }), [title, artist]);
   const {
-    data: songs,
+    data: similar,
     isLoading,
     error,
   } = useSimilarTracks(id, { count: 50 }, seed);
+  const songs = useWithoutUnrecommended(similar);
   const heading = t("app.tracks.similarSongsTitle", { title: title ?? "" });
   const similarSource = useMemo<QueueSource>(
     () => ({ type: "similar", name: title ?? "" }),
@@ -72,8 +75,8 @@ export default function SimilarSongsScreen() {
   const trackIdSet = useMemo(() => new Set(songs?.map((t) => t.id)), [songs]);
   const isPlayingFromList = !!(playingTrack && trackIdSet.has(playingTrack.id));
   const hasPlayableTracks = useHasPlayableTracks(songs);
-  const shuffle = useQueue((store) => store.shuffle);
-  const setShuffle = useQueue((store) => store.setShuffle);
+  const { active: shuffle, toggle: handleShufflePress } =
+    useSourceShuffle(similarSource);
 
   const handlePlayPress = () => {
     if (isPlayingFromList) {
@@ -85,10 +88,6 @@ export default function SimilarSongsScreen() {
       shuffleFromRandom: true,
       source: similarSource,
     });
-  };
-
-  const handleShufflePress = () => {
-    setShuffle(!shuffle);
   };
 
   return (

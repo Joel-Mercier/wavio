@@ -1,8 +1,16 @@
 // expo-image keys its disk cache on the full URL by default. A Subsonic image
-// URL carries the session's credentials (`u` plus `t`/`s` or `p`) and the
-// client's `v`/`c`, none of which change the image, so every re-auth and route
-// swap used to orphan the whole cache.
-const SUBSONIC_SESSION_PARAMS = new Set(["u", "t", "s", "p", "v", "c"]);
+// URL carries the session's credentials (`u` plus `t`/`s` or `p`, or `apiKey`)
+// and the client's `v`/`c`, none of which change the image, so every re-auth
+// and route swap used to orphan the whole cache.
+const SUBSONIC_SESSION_PARAMS = new Set([
+  "u",
+  "t",
+  "s",
+  "p",
+  "apiKey",
+  "v",
+  "c",
+]);
 
 // Navidrome ids carry an updated-at token (`al-<id>_68e67692`), so a replaced
 // cover is already a new URL. Artists always carry `_0`, and other servers
@@ -12,11 +20,20 @@ const SUBSONIC_SESSION_PARAMS = new Set(["u", "t", "s", "p", "v", "c"]);
 const VERSIONED_COVER_ID = /^(?:al|ar|mf|pl)-[^_]+_(?!0$).+$/;
 
 /** The signed-in session an image key is scoped to: one (server, user). */
-export type ImageCacheSession = { scope: string; bases: string[] };
+export type ImageCacheSession = {
+  scope: string;
+  bases: string[];
+  signedInAt?: number;
+};
 
+// A session that sends no salt — an API key, `p` password auth, a password-less
+// single-sign-on session — has nothing in the URL that changes per sign-in, so
+// an unversioned cover would otherwise be cached forever. Its sign-in time
+// stands in for the salt.
 export function imageCacheSession(
   scope: string,
   urls: readonly (string | undefined)[],
+  signedInAt?: number,
 ): ImageCacheSession {
   const bases = new Set<string>();
   for (const url of urls) {
@@ -26,6 +43,7 @@ export function imageCacheSession(
   return {
     scope,
     bases: [...bases].sort((a, b) => b.length - a.length),
+    ...(signedInAt !== undefined ? { signedInAt } : {}),
   };
 }
 
@@ -66,6 +84,13 @@ export function imageCacheKey(
       if (keepSalt && name === "s") return true;
       return !SUBSONIC_SESSION_PARAMS.has(name);
     });
+    if (
+      keepSalt &&
+      session.signedInAt !== undefined &&
+      !all.some((param) => param.startsWith("s="))
+    ) {
+      params.push(`signedInAt=${session.signedInAt}`);
+    }
   }
   const query = params.sort().join("&");
   return `${session.scope}${path}${query ? `?${query}` : ""}`;

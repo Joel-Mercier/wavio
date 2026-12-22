@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { getColors, type ImageColorsResult } from "react-native-image-colors";
+import {
+  cache,
+  getColors,
+  type ImageColorsResult,
+} from "react-native-image-colors";
 import {
   imageCacheKeyForUrl,
   requestHeadersForUrl,
 } from "@/services/serverHeaders";
+
+const colorsKey = (url: string) => imageCacheKeyForUrl(url) ?? url;
+
+const cachedColors = (url?: string) =>
+  (url && cache.getItem(colorsKey(url))) || null;
 
 const extract = (url: string, key: string) =>
   getColors(url, {
@@ -20,7 +29,7 @@ const extract = (url: string, key: string) =>
 // it an HTML body. RN's fetch (OkHttp) does follow it, so resolve the final
 // address and retry there. Only after a failure: working images pay nothing.
 export async function loadImageColors(url: string): Promise<ImageColorsResult> {
-  const key = imageCacheKeyForUrl(url) ?? url;
+  const key = colorsKey(url);
   try {
     return await extract(url, key);
   } catch (error) {
@@ -35,8 +44,24 @@ export async function loadImageColors(url: string): Promise<ImageColorsResult> {
   }
 }
 
+// Extract ahead of need (the next track's cover), so the colour is cached by the
+// time that cover shows and the tint can change with it rather than after it.
+export function usePrefetchImageColors(url?: string) {
+  useEffect(() => {
+    if (url && !cachedColors(url)) loadImageColors(url).catch(() => {});
+  }, [url]);
+}
+
+// An already-extracted image answers on the first render, so a remounted screen
+// doesn't flash the fallback tint.
 const useImageColors = (url?: string) => {
-  const [colors, setColors] = useState<ImageColorsResult | null>(null);
+  const [colors, setColors] = useState(() => cachedColors(url));
+  const [colorsUrl, setColorsUrl] = useState(url);
+  if (colorsUrl !== url) {
+    setColorsUrl(url);
+    const cached = cachedColors(url);
+    if (cached) setColors(cached);
+  }
 
   useEffect(() => {
     if (!url) {

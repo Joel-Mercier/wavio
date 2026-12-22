@@ -14,8 +14,18 @@ jest.mock("@/services/topSongs", () => ({
   fetchTopSongs: (...args: unknown[]) => mockFetchTopSongs(...args),
 }));
 
+let mockOutsideSelection = new Set<string>();
+jest.mock("@/services/selectedLibraries", () => ({
+  selectedMusicFolderIds: () => ["lib-music"],
+  withinSelectedLibraries: async (songs: { id: string }[]) =>
+    songs.filter((song) => !mockOutsideSelection.has(song.id)),
+}));
+
+let mockUnrecommended = new Set<string>();
 jest.mock("@/stores/hiddenTracks", () => ({
   withoutHidden: <T>(tracks: T[]) => tracks,
+  withoutUnrecommended: <T extends { id: string }>(tracks: T[]) =>
+    tracks.filter((track) => !mockUnrecommended.has(track.id)),
 }));
 jest.mock("@/stores/queue", () => ({
   __esModule: true,
@@ -43,6 +53,8 @@ beforeEach(() => {
   mockFetchSimilarSongs.mockReset().mockResolvedValue([]);
   mockFetchTopSongs.mockReset().mockResolvedValue([]);
   mockQueue = [];
+  mockOutsideSelection = new Set();
+  mockUnrecommended = new Set();
 });
 
 describe("fetchEndlessExtension", () => {
@@ -101,6 +113,39 @@ describe("fetchEndlessExtension", () => {
       [],
     );
     expect(mockFetchTopSongs).not.toHaveBeenCalled();
+  });
+
+  it("leaves out what the listener asked not to have recommended", async () => {
+    mockUnrecommended = new Set(["s2"]);
+    mockFetchSimilarSongs.mockResolvedValue([{ id: "s1" }, { id: "s2" }]);
+
+    await expect(fetchEndlessExtension(seed({}))).resolves.toEqual([
+      { id: "s1", autoQueued: true },
+    ]);
+  });
+
+  it("falls back to top songs when every similar song is filtered out", async () => {
+    mockUnrecommended = new Set(["s1", "s2"]);
+    mockQueue = [{ id: "s3" }];
+    mockFetchSimilarSongs.mockResolvedValue([
+      { id: "s1" },
+      { id: "s2" },
+      { id: "s3" },
+    ]);
+    mockFetchTopSongs.mockResolvedValue([{ id: "hit" }]);
+
+    await expect(
+      fetchEndlessExtension(seed({ artistId: "ar-1" })),
+    ).resolves.toEqual([{ id: "hit", autoQueued: true }]);
+  });
+
+  it("keeps the top-songs fallback inside the selected libraries", async () => {
+    mockOutsideSelection = new Set(["xmas"]);
+    mockFetchTopSongs.mockResolvedValue([{ id: "hit" }, { id: "xmas" }]);
+
+    await expect(
+      fetchEndlessExtension(seed({ artistId: "ar-1" })),
+    ).resolves.toEqual([{ id: "hit", autoQueued: true }]);
   });
 });
 

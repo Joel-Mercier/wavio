@@ -8,6 +8,7 @@ import {
   type SectionKey,
 } from "@/services/carAuto/mediaId";
 import type { ItemAction } from "@/services/carAuto/types";
+import type { AppFeature } from "@/stores/app";
 import { currentAuthScope } from "@/stores/auth";
 import createSelectors from "@/utils/createSelectors";
 
@@ -17,6 +18,12 @@ export type CarPlayerButton = "favorite" | "shuffle" | "repeat" | "radio";
 export type CarCollectionTap = "open" | "play";
 
 export const TAB_SECTIONS: SectionKey[] = [...SECTION_KEYS];
+
+export const SECTION_FEATURES: Partial<Record<SectionKey, AppFeature>> = {
+  radio: "internetRadio",
+  podcasts: "podcasts",
+  audiobooks: "audiobooks",
+};
 
 export const DEFAULT_TABS: SectionKey[] = [
   "home",

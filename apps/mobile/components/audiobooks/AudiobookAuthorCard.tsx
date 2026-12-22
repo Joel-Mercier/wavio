@@ -9,8 +9,7 @@ import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { authorImageUrl } from "@/services/audiobookshelf/keys";
-import useAudiobookshelf from "@/stores/audiobookshelf";
+import { useAudiobookAuthorImageUri } from "@/hooks/audiobooks/useAudiobooks";
 import { cn } from "@/utils/tailwind";
 
 export function audiobookAuthorHref(authorId: string, name?: string): Href {
@@ -30,10 +29,8 @@ export function AuthorAvatar({
   size: "sm" | "lg";
 }) {
   const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
-  const serverUrl = useAudiobookshelf((s) => s.serverUrl);
   const dimension = size === "sm" ? "w-16 h-16" : "w-32 h-32";
-  const uri =
-    hasImage && serverUrl ? authorImageUrl(serverUrl, authorId) : undefined;
+  const uri = useAudiobookAuthorImageUri(authorId, hasImage);
   return (
     <ImageWithFallback
       source={uri ? { uri } : undefined}
@@ -89,7 +86,7 @@ function AudiobookAuthorCard({
           <Heading
             size={vertical ? "md" : "sm"}
             className={cn("text-white", !vertical && "text-center")}
-            numberOfLines={2}
+            numberOfLines={vertical ? 2 : 1}
           >
             {name}
           </Heading>

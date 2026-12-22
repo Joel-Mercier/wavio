@@ -1,4 +1,4 @@
-import { getCapabilities } from "@/services/backend/capabilities";
+import { sessionCapabilities } from "@/services/backend/capabilities";
 import { getListenBrainzSubmitEnabled } from "@/services/jellyfin/listenBrainz";
 import { getListenBrainzLinkStatus } from "@/services/navidrome/listenBrainz";
 import { getIsEffectivelyOnline } from "@/services/network";
@@ -23,7 +23,7 @@ import {
  */
 export async function refreshServerScrobbleState(): Promise<ServerScrobbleState> {
   const { serverType } = useAuthBase.getState();
-  if (!getCapabilities(serverType).serverScrobbleLinkStatus) {
+  if (!sessionCapabilities(useAuthBase.getState()).serverScrobbleLinkStatus) {
     useListenBrainzBase.getState().setServerIsScrobbling(null);
     return null;
   }

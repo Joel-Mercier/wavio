@@ -10,6 +10,8 @@ import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
 import LayoutGrid from "lucide-react-native/icons/layout-grid";
 import List from "lucide-react-native/icons/list";
 import Tag from "lucide-react-native/icons/tag";
+import ThumbsDown from "lucide-react-native/icons/thumbs-down";
+import ThumbsUp from "lucide-react-native/icons/thumbs-up";
 import { useCallback, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
@@ -41,8 +43,15 @@ import { VStack } from "@/components/ui/vstack";
 import { useInfiniteAlbumList2 } from "@/hooks/backend/useLists";
 import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useIsGenreUnrecommended } from "@/hooks/useHiddenTracks";
+import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import {
+  recommendGenre,
+  restoreToQueue,
+  unrecommendGenre,
+} from "@/services/hiddenTracks";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import { COVER_GRID, gridColumnCount } from "@/utils/grid";
@@ -69,6 +78,8 @@ export default function GenreScreen() {
     };
   });
   const { id } = useLocalSearchParams<{ id: string }>();
+  const isGenreUnrecommended = useIsGenreUnrecommended(id);
+  const showHiddenToast = useHiddenTracksToast();
   const { width } = useWindowDimensions();
   const { layout, toggle } = useAlbumScreenLayout("genre-albums");
   const gridColumns =
@@ -101,13 +112,34 @@ export default function GenreScreen() {
       params: { kind: "genre", id },
     });
   };
-  const optionsButton = capabilities.songLists ? (
-    <FadeOutScaleDown onPress={handlePresentModalPress}>
+  const handleUnrecommendGenrePress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    const removed = unrecommendGenre(id);
+    showHiddenToast(
+      t("app.hiddenTracks.genreUnrecommendedMessage", { name: id }),
+      () => {
+        recommendGenre(id);
+        restoreToQueue(removed);
+      },
+    );
+  };
+  const handleRecommendGenrePress = () => {
+    bottomSheetModalRef.current?.dismiss();
+    recommendGenre(id);
+    showHiddenToast(
+      t("app.hiddenTracks.genreRecommendedMessage", { name: id }),
+    );
+  };
+  const optionsButton = (
+    <FadeOutScaleDown
+      testID="genre-options-button"
+      onPress={handlePresentModalPress}
+    >
       <Box className="w-10 h-10 rounded-full bg-black/40 items-center justify-center">
         <EllipsisVertical size={20} color={white} />
       </Box>
     </FadeOutScaleDown>
-  ) : null;
+  );
   return (
     <Box className="h-full">
       <DetailStickyHeader
@@ -248,17 +280,44 @@ export default function GenreScreen() {
               </VStack>
             </HStack>
             <VStack className="mt-6 gap-y-8">
-              <FadeOutScaleDown
-                onPress={handleCreateMixPress}
-                disabled={!isOnline}
-              >
-                <HStack className="items-center">
-                  <Disc3 size={24} color={gray200} />
-                  <Text className="ml-4 text-lg text-gray-200">
-                    {t("app.mixes.createGenreMix")}
-                  </Text>
-                </HStack>
-              </FadeOutScaleDown>
+              {capabilities.songLists && (
+                <FadeOutScaleDown
+                  onPress={handleCreateMixPress}
+                  disabled={!isOnline}
+                >
+                  <HStack className="items-center">
+                    <Disc3 size={24} color={gray200} />
+                    <Text className="ml-4 text-lg text-gray-200">
+                      {t("app.mixes.createGenreMix")}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              )}
+              {isGenreUnrecommended ? (
+                <FadeOutScaleDown
+                  testID="genre-recommend-button"
+                  onPress={handleRecommendGenrePress}
+                >
+                  <HStack className="items-center">
+                    <ThumbsUp size={24} color={gray200} />
+                    <Text className="ml-4 text-lg text-gray-200">
+                      {t("app.hiddenTracks.recommendGenre")}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              ) : (
+                <FadeOutScaleDown
+                  testID="genre-unrecommend-button"
+                  onPress={handleUnrecommendGenrePress}
+                >
+                  <HStack className="items-center">
+                    <ThumbsDown size={24} color={gray200} />
+                    <Text className="ml-4 text-lg text-gray-200">
+                      {t("app.hiddenTracks.unrecommendGenre")}
+                    </Text>
+                  </HStack>
+                </FadeOutScaleDown>
+              )}
             </VStack>
           </Box>
         </BottomSheetScrollView>

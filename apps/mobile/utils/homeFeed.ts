@@ -2,6 +2,7 @@ import type { Href } from "expo-router";
 import type { BackendCapabilities } from "@/services/backend/capabilities";
 import type { AlbumListType } from "@/services/backend/lists";
 import type { AlbumID3, Genre } from "@/services/openSubsonic/types";
+import type { AppFeature } from "@/stores/app";
 import { mulberry32, shuffle } from "@/utils/shuffle";
 
 export type HomeSectionDescriptor =
@@ -42,6 +43,7 @@ export type HomeSectionDescriptor =
   | { id: string; kind: "randomArtists" }
   | { id: string; kind: "playlists" }
   | { id: string; kind: "starred" }
+  | { id: string; kind: "starredSongs" }
   | { id: string; kind: "podcasts" }
   | { id: string; kind: "internetRadio" }
   | { id: string; kind: "listenBrainzCreatedForYou" }
@@ -107,7 +109,7 @@ const HOME_SECTION_CATALOG_ENTRIES = [
     capability: "songLists",
   },
   { key: "playlists", labelKey: "app.home.yourPlaylists" },
-  { key: "starred", labelKey: "app.home.starred" },
+  { key: "starred", labelKey: "app.home.starredAlbums" },
   {
     key: "nowPlaying",
     labelKey: "app.home.sections.nowPlaying",
@@ -120,17 +122,25 @@ const HOME_SECTION_CATALOG_ENTRIES = [
   },
   { key: "albumList:random", labelKey: "app.home.random" },
   { key: "leastPlayedAlbums", labelKey: "app.home.leastPlayed" },
-  { key: "podcasts", labelKey: "app.home.podcasts", capability: "podcasts" },
+  { key: "starredSongs", labelKey: "app.home.starredSongs" },
+  {
+    key: "podcasts",
+    labelKey: "app.home.podcasts",
+    capability: "podcasts",
+    feature: "podcasts",
+  },
   {
     key: "internetRadio",
     labelKey: "app.home.internetRadioStations",
     capability: "internetRadio",
+    feature: "internetRadio",
   },
 ] as const satisfies readonly {
   key: string;
   labelKey: string;
   capability?: keyof BackendCapabilities;
   integration?: HomeSectionIntegration;
+  feature?: AppFeature;
 }[];
 
 export type HomeSectionSettingKey =
@@ -141,6 +151,7 @@ export interface HomeSectionCatalogEntry {
   labelKey: string;
   capability?: keyof BackendCapabilities;
   integration?: HomeSectionIntegration;
+  feature?: AppFeature;
 }
 
 export const HOME_SECTION_CATALOG: readonly HomeSectionCatalogEntry[] =
@@ -149,6 +160,7 @@ export const HOME_SECTION_CATALOG: readonly HomeSectionCatalogEntry[] =
 export type HomeSectionAvailability = {
   capabilities: BackendCapabilities;
   integrations: Record<HomeSectionIntegration, boolean>;
+  features: Record<AppFeature, boolean>;
 };
 
 /**
@@ -159,11 +171,15 @@ export type HomeSectionAvailability = {
  * previously carried two verbatim copies of the capability half of this.
  */
 export function isHomeSectionAvailable(
-  entry: Pick<HomeSectionCatalogEntry, "capability" | "integration">,
-  { capabilities, integrations }: HomeSectionAvailability,
+  entry: Pick<
+    HomeSectionCatalogEntry,
+    "capability" | "integration" | "feature"
+  >,
+  { capabilities, integrations, features }: HomeSectionAvailability,
 ): boolean {
   if (entry.capability && !capabilities[entry.capability]) return false;
   if (entry.integration && !integrations[entry.integration]) return false;
+  if (entry.feature && !features[entry.feature]) return false;
   return true;
 }
 
@@ -535,6 +551,8 @@ export function buildHomeFeed({
   });
 
   sections.push({ id: "leastPlayedAlbums", kind: "leastPlayedAlbums" });
+
+  sections.push({ id: "starredSongs", kind: "starredSongs" });
 
   if (capabilities.podcasts) {
     sections.push({ id: "podcasts", kind: "podcasts" });

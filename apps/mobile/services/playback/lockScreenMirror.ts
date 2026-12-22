@@ -41,7 +41,8 @@ const RECLAIM_DELAYS_MS = [1500, 4000];
  */
 export function startLockScreenMirror() {
   let pulse: BackgroundTimer | null = null;
-  let remoteActive = false;
+  let remoteId: string | null = null;
+  let playsOnServer = false;
   let lastTrackId: string | null = null;
   let reclaims: BackgroundTimer[] = [];
 
@@ -51,7 +52,7 @@ export function startLockScreenMirror() {
   };
 
   const pushState = () => {
-    if (!remoteActive) return;
+    if (remoteId === null) return;
     // Read the target directly rather than the cached snapshot: nothing refreshes
     // that cache while the app is backgrounded (its ticker only runs for mounted
     // progress subscribers), so the pulse would republish a stale position with a
@@ -83,7 +84,7 @@ export function startLockScreenMirror() {
     lastTrackId = current?.id ?? null;
     try {
       pushLockScreenMetadata(current);
-      if (current) getActivePlayer().setRemotePlayback(true);
+      if (current) getActivePlayer().setRemotePlayback(true, playsOnServer);
     } catch {
       // Same as above.
     }
@@ -91,9 +92,9 @@ export function startLockScreenMirror() {
     if (!current) return;
     reclaims = RECLAIM_DELAYS_MS.map((delay) =>
       setBackgroundTimeout(() => {
-        if (!remoteActive || lastTrackId !== current.id) return;
+        if (remoteId === null || lastTrackId !== current.id) return;
         try {
-          getActivePlayer().setRemotePlayback(true);
+          getActivePlayer().setRemotePlayback(true, playsOnServer);
         } catch {
           // Same as above.
         }
@@ -102,10 +103,21 @@ export function startLockScreenMirror() {
   };
 
   const syncTarget = () => {
-    const active = !!activeRemoteTarget();
-    if (active === remoteActive) return;
-    remoteActive = active;
-    if (active) {
+    const target = activeRemoteTarget();
+    const id = target?.id ?? null;
+    if (id === remoteId) return;
+    const handover = remoteId !== null && target !== null;
+    remoteId = id;
+    playsOnServer = !!target?.playsOnServer;
+    if (handover) {
+      try {
+        getActivePlayer().setRemotePlayback(true, playsOnServer);
+      } catch {
+        // Same as above.
+      }
+      return;
+    }
+    if (target) {
       assertRemote();
       pushState();
       if (!pulse) pulse = setBackgroundInterval(pushState, PUSH_INTERVAL_MS);
@@ -113,7 +125,7 @@ export function startLockScreenMirror() {
     }
     cancelReclaims();
     try {
-      getActivePlayer().setRemotePlayback(false);
+      getActivePlayer().setRemotePlayback(false, false);
     } catch {
       // Same as above.
     }
@@ -134,7 +146,7 @@ export function startLockScreenMirror() {
   subscribePlaybackState(pushState);
 
   useQueue.subscribe(() => {
-    if (!remoteActive) return;
+    if (remoteId === null) return;
     const id = useQueue.getState().getCurrent()?.id ?? null;
     if (id === lastTrackId) return;
     assertRemote();

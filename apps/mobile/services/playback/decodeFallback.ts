@@ -24,8 +24,25 @@ const transcodeRetriedIds = new Set<string>();
 // so offline it fails again.
 const streamOverOfflineIds = new Set<string>();
 
+// Tracks whose stream failed; the rule answers false for them (no bouncing).
+const downloadFallbackIds = new Set<string>();
+
+export function noteDownloadFallback(trackId: string): void {
+  downloadFallbackIds.add(trackId);
+}
+
+/** Whether a failed stream already sent this track back to its download. */
+export function hasDownloadFallback(trackId: string): boolean {
+  return downloadFallbackIds.has(trackId);
+}
+
 export function noteTranscodeRetried(trackId: string): void {
   transcodeRetriedIds.add(trackId);
+}
+
+/** Forget a transcode retry, so the next load asks for the original again. */
+export function clearTranscodeRetried(trackId: string): void {
+  transcodeRetriedIds.delete(trackId);
 }
 
 export function hasTranscodeRetried(trackId: string): boolean {
@@ -45,4 +62,5 @@ export function mustStreamOverOffline(trackId: string): boolean {
 export function __resetDecodeFallbacks(): void {
   transcodeRetriedIds.clear();
   streamOverOfflineIds.clear();
+  downloadFallbackIds.clear();
 }

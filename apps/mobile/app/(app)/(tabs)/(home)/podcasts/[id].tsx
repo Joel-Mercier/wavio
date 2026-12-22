@@ -30,6 +30,7 @@ import Share from "react-native-share";
 import { Uniwind } from "uniwind";
 import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import PlayPauseButton from "@/components/PlayPauseButton";
 import SleepTimerActionRow from "@/components/player/SleepTimerActionRow";
 import {
@@ -68,7 +69,7 @@ import { TOAST_DURATION } from "@/utils/toastDuration";
 const AnimatedBox = Animated.createAnimatedComponent(Box);
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 
-export default function PodcastScreen() {
+function PodcastScreen() {
   const [white, gray200, black] = Uniwind.getCSSVariable([
     "--color-white",
     "--color-gray-200",
@@ -505,3 +506,5 @@ export default function PodcastScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate("podcasts", PodcastScreen);

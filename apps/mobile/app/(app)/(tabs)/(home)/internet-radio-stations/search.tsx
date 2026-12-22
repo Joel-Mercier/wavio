@@ -19,6 +19,7 @@ import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import ErrorDisplay from "@/components/ErrorDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { withFeatureGate } from "@/components/FeatureGate";
 import InternetRadioStationListItem, {
   radioBrowserToItem,
 } from "@/components/internetRadioStations/InternetRadioStationListItem";
@@ -47,7 +48,7 @@ import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
 import { cn } from "@/utils/tailwind";
 
-export default function InternetRadioStationsSearchScreen() {
+function InternetRadioStationsSearchScreen() {
   const [primary50, white, emerald500] = Uniwind.getCSSVariable([
     "--color-primary-50",
     "--color-white",
@@ -368,3 +369,8 @@ export default function InternetRadioStationsSearchScreen() {
     </Box>
   );
 }
+
+export default withFeatureGate(
+  "internetRadio",
+  InternetRadioStationsSearchScreen,
+);

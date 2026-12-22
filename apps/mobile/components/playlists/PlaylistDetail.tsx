@@ -82,11 +82,7 @@ import {
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
 import { forgetPlaylistQueries } from "@/hooks/backend/forgetPlaylistQueries";
-import {
-  useDeletePlaylist,
-  usePlaylist,
-  useUpdatePlaylist,
-} from "@/hooks/backend/usePlaylists";
+import { useDeletePlaylist, usePlaylist } from "@/hooks/backend/usePlaylists";
 import { useCreateShare } from "@/hooks/backend/useSharing";
 import { useCanTranscodeShares } from "@/hooks/navidrome/useShares";
 import { useSmartPlaylist } from "@/hooks/navidrome/useSmartPlaylists";
@@ -101,7 +97,9 @@ import { useCapabilities } from "@/hooks/useCapabilities";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useRefreshRecentPlay } from "@/hooks/useRefreshRecentPlay";
+import { useRemoveFromPlaylist } from "@/hooks/useRemoveFromPlaylist";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
 import { useTrackSort } from "@/hooks/useTrackSort";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
@@ -111,7 +109,6 @@ import type { Child } from "@/services/openSubsonic/types";
 import { playTracks, togglePlayPause } from "@/services/player";
 import { refreshSnapshot } from "@/services/playlistSnapshot";
 import useApp from "@/stores/app";
-import useAuth from "@/stores/auth";
 import usePlaylists, { type PlaylistSortType } from "@/stores/playlists";
 import useQueue, { type QueueSource } from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
@@ -122,6 +119,7 @@ import { formatDuration } from "@/utils/date";
 import { loadingData } from "@/utils/loadingData";
 import { logError } from "@/utils/log";
 import { goBackOrHome } from "@/utils/navigation";
+import { playlistEditing } from "@/utils/playlistEditing";
 import { playlistTracks } from "@/utils/playlistOrder";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 import type { TrackSortField } from "@/utils/trackSort";
@@ -198,7 +196,6 @@ export default function PlaylistDetail() {
       : undefined,
   );
   const owner = playlistData?.playlist?.owner;
-  const hasNavidromeNative = useAuth((s) => s.hasNavidromeNative);
   const isPlaylistDeleted = usePlaylists(
     (store) => !!store.deletedPlaylists[id],
   );
@@ -209,15 +206,18 @@ export default function PlaylistDetail() {
   const clearSmartPlaylistSnapshot = usePlaylists(
     (store) => store.clearSmartPlaylistSnapshot,
   );
+  const capabilities = useCapabilities();
   const { data: ndPlaylist } = useSmartPlaylist(
-    hasNavidromeNative && !isPlaylistDeleted ? id : null,
+    capabilities.smartPlaylists && !isPlaylistDeleted ? id : null,
   );
-  const isSmartPlaylist = !!ndPlaylist?.rules;
+  const {
+    smart: isSmartPlaylist,
+    editRules: canEditRules,
+    editTracks: tracksEditable,
+  } = playlistEditing(playlistData?.playlist, !!ndPlaylist?.rules);
   const doDeletePlaylist = useDeletePlaylist();
-  const doUpdatePlaylist = useUpdatePlaylist();
   const doShare = useCreateShare();
   const canTranscodeShares = useCanTranscodeShares();
-  const capabilities = useCapabilities();
   const isOnline = useIsOnline();
   // A saved sort whose field isn't offerable right now (e.g. genre, on a
   // playlist rebuilt from downloads) renders as the playlist's own order without
@@ -625,58 +625,13 @@ export default function PlaylistDetail() {
   }, [playlistData, activeSort, id, getPlaylistTrackOrder]);
   const hasPlayableTracks = useHasPlayableTracks(data);
 
+  const removeFromPlaylist = useRemoveFromPlaylist(
+    id,
+    playlistData?.playlist?.entry,
+  );
   const handleDeleteFromPlaylistPress = useCallback(
-    (displayIndex: string) => {
-      const entries = playlistData?.playlist?.entry ?? [];
-      const item = data?.[Number(displayIndex)];
-      const serverIndex = item ? entries.indexOf(item) : -1;
-      if (serverIndex < 0) return;
-      doUpdatePlaylist.mutate(
-        { id, songIndexToRemove: [String(serverIndex)] },
-        {
-          onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["playlist", id] });
-            queryClient.invalidateQueries({ queryKey: ["playlists"] });
-            toast.show({
-              placement: "top",
-              duration: TOAST_DURATION.default,
-              render: () => (
-                <Toast action="success">
-                  <ToastTitle>{t("app.shared.toastSuccessTitle")}</ToastTitle>
-                  <ToastDescription>
-                    {t("app.playlists.removeTrackSuccessMessage")}
-                  </ToastDescription>
-                </Toast>
-              ),
-            });
-          },
-          onError: (error) => {
-            logError(error);
-            toast.show({
-              placement: "top",
-              duration: TOAST_DURATION.default,
-              render: () => (
-                <Toast action="error">
-                  <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
-                  <ToastDescription>
-                    {t("app.playlists.removeTrackErrorMessage")}
-                  </ToastDescription>
-                </Toast>
-              ),
-            });
-          },
-        },
-      );
-    },
-    [
-      data,
-      playlistData?.playlist?.entry,
-      doUpdatePlaylist.mutate,
-      id,
-      queryClient,
-      toast,
-      t,
-    ],
+    (displayIndex: string) => removeFromPlaylist(data?.[Number(displayIndex)]),
+    [data, removeFromPlaylist],
   );
 
   const queueSource = useQueue((store) => store.source);
@@ -824,7 +779,9 @@ export default function PlaylistDetail() {
           track={item}
           index={index}
           onPress={handleTrackPress}
-          handleRemoveFromPlaylist={handleDeleteFromPlaylistPress}
+          handleRemoveFromPlaylist={
+            tracksEditable ? handleDeleteFromPlaylistPress : undefined
+          }
           onPlayCallback={handleTrackPressCallback}
           className="px-6"
         />
@@ -833,6 +790,7 @@ export default function PlaylistDetail() {
       isLoadingRows,
       handleTrackPress,
       handleDeleteFromPlaylistPress,
+      tracksEditable,
       handleTrackPressCallback,
     ],
   );
@@ -856,11 +814,9 @@ export default function PlaylistDetail() {
     }
   };
 
-  const shuffle = useQueue((store) => store.shuffle);
-  const setShuffle = useQueue((store) => store.setShuffle);
-  const handleShufflePress = () => {
-    setShuffle(!shuffle);
-  };
+  const { active: shuffle, toggle: handleShufflePress } = useSourceShuffle(
+    playlistSource ?? { type: "playlist", name: "", id },
+  );
 
   return (
     <Box className="h-full">
@@ -1167,7 +1123,7 @@ export default function PlaylistDetail() {
               </VStack>
             </HStack>
             <VStack className="mt-6 gap-y-8">
-              {!isSmartPlaylist && (
+              {tracksEditable && (
                 <FadeOutScaleDown onPress={handlePlaylistReorderPress}>
                   <HStack className="items-center">
                     <ListOrdered size={24} color={gray200} />
@@ -1177,7 +1133,7 @@ export default function PlaylistDetail() {
                   </HStack>
                 </FadeOutScaleDown>
               )}
-              {isSmartPlaylist && (
+              {canEditRules && (
                 <FadeOutScaleDown
                   onPress={handleEditRulesPress}
                   disabled={!isOnline}

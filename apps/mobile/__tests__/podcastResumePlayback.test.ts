@@ -209,6 +209,15 @@ describe("podcast progress recording", () => {
     expect(progressFor("ep-1")?.position).toBe(300);
   });
 
+  test("a pause from any control persists the position at once", () => {
+    playTracks([episode("ep-1")]);
+    emitStatus({ playing: true, currentTime: 300, duration: 3600 });
+    emitStatus({ playing: true, currentTime: 308, duration: 3600 });
+    expect(progressFor("ep-1")?.position).toBe(300);
+    emitStatus({ playing: false, currentTime: 308, duration: 3600 });
+    expect(progressFor("ep-1")?.position).toBe(308);
+  });
+
   test("finishing an episode clears its entry", () => {
     setProgress("ep-1", 900, 3600);
     playTracks([episode("ep-1")]);

@@ -1,6 +1,8 @@
 const mockFetch = jest.fn();
 const mockAddEventListener = jest.fn();
 const mockPing = jest.fn();
+// The per-route budget each probe was given (undefined = probeUrl's default).
+const mockProbeTimeouts: (number | undefined)[] = [];
 const mockLogout = jest.fn();
 // Controls the auto-sign-out setting read by disconnectUnreachable. Mutable so
 // tests can opt in to the logout path; reset to the default (off) in beforeEach.
@@ -24,7 +26,8 @@ jest.mock("@react-native-community/netinfo", () => ({
 // rejecting (it doesn't). probeUrl itself never throws — it reports a boolean —
 // so the adapter translates a rejection into `false`.
 jest.mock("@/services/backend/probe", () => ({
-  probeUrl: async (url: string) => {
+  probeUrl: async (url: string, timeoutMs?: number) => {
+    mockProbeTimeouts.push(timeoutMs);
     try {
       await mockPing(url);
       return true;
@@ -98,6 +101,7 @@ import {
   getEffectiveStreamingFormat,
   getIsEffectivelyOnline,
   getIsOnline,
+  getIsUnmeteredNetwork,
   getServerReachable,
   initConnectionType,
   probeServer,
@@ -106,6 +110,7 @@ import {
   setRecoveryPollEnabled,
   subscribeConnectionType,
   subscribeRouteSwap,
+  subscribeUnmeteredNetwork,
 } from "@/services/network";
 
 // Mirror of RECOVERY_POLL_MS in services/network.ts.
@@ -143,6 +148,7 @@ beforeEach(() => {
   mockFetch.mockReset();
   mockAddEventListener.mockReset();
   mockPing.mockReset();
+  mockProbeTimeouts.length = 0;
   mockLogout.mockReset();
   mockAutoSignOut = false;
   mockAuthState.isAuthenticated = true;
@@ -240,6 +246,72 @@ describe("getEffectiveStreamingFormat", () => {
   });
 });
 
+describe("getIsUnmeteredNetwork", () => {
+  const unmeteredAfter = async (state: Record<string, unknown>) => {
+    const { listener } = await setCurrentType("cellular");
+    listener?.({ isConnected: true, ...state } as unknown as { type: string });
+    return getIsUnmeteredNetwork();
+  };
+
+  it("is true only for wifi or ethernet reported as not expensive", async () => {
+    expect(
+      await unmeteredAfter({
+        type: "wifi",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(true);
+    expect(
+      await unmeteredAfter({
+        type: "ethernet",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(true);
+  });
+
+  it("is false on metered wifi, cellular and links that do not say", async () => {
+    expect(
+      await unmeteredAfter({
+        type: "wifi",
+        details: { isConnectionExpensive: true },
+      }),
+    ).toBe(false);
+    expect(
+      await unmeteredAfter({
+        type: "cellular",
+        details: { isConnectionExpensive: false },
+      }),
+    ).toBe(false);
+    expect(await unmeteredAfter({ type: "wifi", details: {} })).toBe(false);
+    expect(await unmeteredAfter({ type: "wifi" })).toBe(false);
+  });
+
+  it("notifies when the verdict flips, including on the same transport", async () => {
+    const { listener } = await setCurrentType("cellular");
+    const cb = jest.fn();
+    const unsubscribe = subscribeUnmeteredNetwork(cb);
+    const emit = (type: string, expensive?: boolean) =>
+      listener?.({
+        isConnected: true,
+        type,
+        details: { isConnectionExpensive: expensive },
+      } as unknown as { type: string });
+
+    emit("wifi", false);
+    expect(cb).toHaveBeenCalledTimes(1);
+    emit("wifi", false);
+    expect(cb).toHaveBeenCalledTimes(1);
+    emit("wifi", true);
+    expect(cb).toHaveBeenCalledTimes(2);
+    emit("cellular", true);
+    expect(cb).toHaveBeenCalledTimes(2);
+    emit("ethernet", false);
+    expect(cb).toHaveBeenCalledTimes(3);
+    unsubscribe();
+    emit("cellular", true);
+    expect(cb).toHaveBeenCalledTimes(3);
+  });
+});
+
 describe("connection type subscription", () => {
   it("getConnectionType reflects updates from NetInfo events", async () => {
     const { listener } = await setCurrentType("wifi");
@@ -276,6 +348,32 @@ describe("server reachability probe", () => {
     // Second consecutive failure confirms the server is unreachable.
     expect(getServerReachable()).toBe(false);
     expect(getIsEffectivelyOnline()).toBe(false);
+  });
+
+  it("gives a slow route the longer budget before calling it unreachable (issue #344)", async () => {
+    await setDeviceOnline(true);
+    mockPing.mockRejectedValueOnce(new Error("timeout"));
+    await probeServer();
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(getServerReachable()).toBe(true);
+    // First round on the short default, the confirming one on the long budget,
+    // and a successful round goes back to the short default.
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(mockProbeTimeouts).toEqual([undefined, 10000, undefined]);
+  });
+
+  it("probes on the longer budget while recovering", async () => {
+    await setDeviceOnline(true);
+    mockPing.mockRejectedValue(new Error("timeout"));
+    await probeServer();
+    await probeServer();
+    expect(getServerReachable()).toBe(false);
+    mockPing.mockResolvedValueOnce({});
+    await probeServer();
+    expect(getServerReachable()).toBe(true);
+    expect(mockProbeTimeouts).toEqual([undefined, 10000, 10000]);
   });
 
   it("marks the server reachable again on a later successful probe", async () => {

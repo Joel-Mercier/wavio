@@ -31,6 +31,46 @@ describe("imageCacheKey", () => {
     ).toBe(first);
   });
 
+  // A key can be revoked and replaced, and the session moves between key and
+  // password sign-in; the cover is the same image either way.
+  it("ignores an API key like any other session credential", () => {
+    expect(
+      imageCacheKey(
+        cover("https://music.example.com", "apiKey=nds_abc"),
+        session,
+      ),
+    ).toBe(
+      imageCacheKey(
+        cover("https://music.example.com", "u=joel&t=aaa&s=bbb"),
+        session,
+      ),
+    );
+  });
+
+  // Without a salt in the URL nothing would ever change the key of a cover
+  // whose id carries no version, so the sign-in time takes the salt's place.
+  it("busts an unversioned cover per sign-in when the URL has no salt", () => {
+    const base = "https://music.example.com";
+    const at = (signedInAt: number) =>
+      imageCacheKey(
+        cover(base, "apiKey=nds_abc", "", "ar-7_0"),
+        imageCacheSession("nd_joel", [base], signedInAt),
+      );
+    expect(at(1)).toBe("nd_joel/rest/getCoverArt?id=ar-7_0&signedInAt=1");
+    expect(at(2)).not.toBe(at(1));
+  });
+
+  it("leaves versioned covers and salted URLs alone", () => {
+    const base = "https://music.example.com";
+    const signedIn = imageCacheSession("nd_joel", [base], 1);
+    expect(imageCacheKey(cover(base, "apiKey=nds_abc"), signedIn)).toBe(
+      "nd_joel/rest/getCoverArt?id=al-1_68e6",
+    );
+    expect(
+      imageCacheKey(cover(base, "u=joel&t=aaa&s=bbb", "", "ar-7_0"), signedIn),
+    ).toBe("nd_joel/rest/getCoverArt?id=ar-7_0&s=bbb");
+  });
+
   it("keeps the sign-in salt for a cover id that carries no version", () => {
     const base = "http://192.168.1.10:4533";
     for (const id of ["al-12", "ar-7_0", "ar-7%5F0", "42"]) {

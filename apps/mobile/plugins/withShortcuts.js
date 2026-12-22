@@ -19,6 +19,7 @@ const LOCALE_QUALIFIERS = {
 // Reuses the labels already shown on the tab bar and in the drawer, so the
 // launcher menu reads exactly like the app it opens.
 const LABEL_KEYS = {
+  shuffle: ["app", "home", "shuffleLibrary"],
   search: ["app", "search", "title"],
   library: ["app", "library", "title"],
   queue: ["app", "shared", "sidebar", "queue"],
@@ -28,6 +29,7 @@ const LABEL_KEYS = {
 // routes. Keeping the indirection means a route move is a TS edit, not a
 // prebuild.
 const SHORTCUTS = [
+  { id: "shuffle", uri: "wavio://shortcuts/shuffle" },
   { id: "search", uri: "wavio://shortcuts/search" },
   { id: "library", uri: "wavio://shortcuts/library" },
   { id: "queue", uri: "wavio://shortcuts/queue" },
@@ -38,7 +40,30 @@ const SHORTCUTS = [
 // Lucide paths (search, library, list-music), scaled into the adaptive-icon safe
 // zone: 24 * 2.2 = 52.8 centred in the 108 viewport, comfortably inside the 66
 // safe circle. Circles become arcs since vector drawables have no circle tag.
+// An object entry is drawn in its own nested group: shuffle is the in-app
+// play-with-shuffle-badge icon, a filled play with a small shuffle on a disc
+// in the bottom-right corner.
 const GLYPHS = {
+  shuffle: [
+    {
+      d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+      scale: 0.8,
+      translate: 0.5,
+      fill: true,
+    },
+    {
+      d: "M24.5,18 A6.5,6.5 0 1,1 11.5,18 A6.5,6.5 0 1,1 24.5,18",
+      fill: "#000000",
+      stroke: false,
+    },
+    ...[
+      "m18 14 4 4-4 4",
+      "m18 2 4 4-4 4",
+      "M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22",
+      "M2 6h1.972a4 4 0 0 1 3.6 2.2",
+      "M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45",
+    ].map((d) => ({ d, scale: 0.42, translate: 13, strokeWidth: 4 })),
+  ],
   search: ["m21 21-4.34-4.34", "M19,11 A8,8 0 1,1 3,11 A8,8 0 1,1 19,11"],
   library: ["m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16"],
   queue: [
@@ -48,6 +73,29 @@ const GLYPHS = {
     "M21 16V5",
     "M21,16 A3,3 0 1,1 15,16 A3,3 0 1,1 21,16",
   ],
+};
+
+const GLYPH_COLOR = "#10B981";
+
+const pathXml = ({ d, fill = false, stroke = true, strokeWidth = 2 }) =>
+  `<path
+            android:fillColor="${fill === true ? GLYPH_COLOR : fill || "#00000000"}"
+            android:strokeColor="${stroke ? GLYPH_COLOR : "#00000000"}"
+            android:strokeWidth="${strokeWidth}"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="${d}" />`;
+
+const glyphPath = (glyph) => {
+  if (typeof glyph === "string") return `        ${pathXml({ d: glyph })}`;
+  if (glyph.scale == null) return `        ${pathXml(glyph)}`;
+  return `        <group
+            android:scaleX="${glyph.scale}"
+            android:scaleY="${glyph.scale}"
+            android:translateX="${glyph.translate}"
+            android:translateY="${glyph.translate}">
+            ${pathXml(glyph)}
+        </group>`;
 };
 
 const glyphDrawable = (paths) => `<?xml version="1.0" encoding="utf-8"?>
@@ -61,17 +109,7 @@ const glyphDrawable = (paths) => `<?xml version="1.0" encoding="utf-8"?>
         android:scaleY="2.2"
         android:translateX="27.6"
         android:translateY="27.6">
-${paths
-  .map(
-    (d) => `        <path
-            android:fillColor="#00000000"
-            android:strokeColor="#10B981"
-            android:strokeWidth="2"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:pathData="${d}" />`,
-  )
-  .join("\n")}
+${paths.map(glyphPath).join("\n")}
     </group>
 </vector>
 `;

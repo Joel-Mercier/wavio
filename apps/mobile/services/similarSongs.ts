@@ -7,7 +7,39 @@ import {
   type LastFmSeed,
 } from "@/services/lastFm/recommendations";
 import type { Child } from "@/services/openSubsonic/types";
+import {
+  selectedMusicFolderIds,
+  songsInSelectedLibraries,
+} from "@/services/selectedLibraries";
 import { useServerExtensionsBase } from "@/stores/serverExtensions";
+
+const SELECTION_OVERFETCH = 2;
+
+async function sonicSimilarSongs(id: string, count?: number) {
+  try {
+    const rsp = await getSonicSimilarTracks(id, { count });
+    return (
+      rsp.sonicSimilarTracks?.sonicMatch
+        ?.map((match) => match.entry)
+        .filter((entry): entry is Child => !!entry) ?? []
+    );
+  } catch {
+    return [];
+  }
+}
+
+async function serverSimilarSongs(id: string, count?: number) {
+  try {
+    const rsp = await getSimilarSongs2(id, { count });
+    return rsp.similarSongs2?.song ?? [];
+  } catch {
+    // Best-effort feature: the plugin backing getSimilarSongs2 (AudioMuse-AI on
+    // Navidrome) can time out or be unavailable. Fall through rather than
+    // failing — genuine failures are still reported at the service chokepoint
+    // (subsonicEnvelope).
+    return [];
+  }
+}
 
 // Resolve similar songs for a track, preferring the OpenSubsonic
 // `sonicSimilarity` extension (audio-based similarity via a plugin such as
@@ -23,39 +55,31 @@ import { useServerExtensionsBase } from "@/stores/serverExtensions";
 // those backends have no similarity of their own, so their getSimilarSongs2
 // returns an empty list and endless radio falls back to the seed artist's own
 // top songs, which is a much narrower thing than "music like this".
+//
+// A failed library-selection check throws rather than resolving empty, so it is
+// never cached as "nothing similar".
 export async function fetchSimilarSongs(
   id: string,
   count?: number,
   seed?: LastFmSeed,
 ): Promise<Child[]> {
-  const hasSonicSimilarity = useServerExtensionsBase
-    .getState()
-    .hasExtension("sonicSimilarity");
+  const musicFolderIds = selectedMusicFolderIds();
+  const requested =
+    musicFolderIds && count ? count * SELECTION_OVERFETCH : count;
+  const inSelection = async (songs: Child[]) => {
+    const kept = await songsInSelectedLibraries(songs, musicFolderIds);
+    return count ? kept.slice(0, count) : kept;
+  };
 
-  if (hasSonicSimilarity) {
-    try {
-      const rsp = await getSonicSimilarTracks(id, { count });
-      const songs =
-        rsp.sonicSimilarTracks?.sonicMatch
-          ?.map((match) => match.entry)
-          .filter((entry): entry is Child => !!entry) ?? [];
-      if (songs.length > 0) return songs;
-    } catch {
-      // Fall through to getSimilarSongs2 below.
-    }
-  }
-
-  try {
-    const rsp = await getSimilarSongs2(id, { count });
-    const songs = rsp.similarSongs2?.song ?? [];
+  if (useServerExtensionsBase.getState().hasExtension("sonicSimilarity")) {
+    const songs = await inSelection(await sonicSimilarSongs(id, requested));
     if (songs.length > 0) return songs;
-  } catch {
-    // Best-effort feature: the plugin backing getSimilarSongs2 (AudioMuse-AI on
-    // Navidrome) can time out or be unavailable. Fall through rather than
-    // failing — genuine failures are still reported at the service chokepoint
-    // (subsonicEnvelope).
   }
 
+  const songs = await inSelection(await serverSimilarSongs(id, requested));
+  if (songs.length > 0) return songs;
+
+  // Last.fm's names are resolved by a search that already takes the selection.
   try {
     return await fetchLastFmSimilarSongs(seed, { count });
   } catch {

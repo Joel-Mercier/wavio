@@ -417,6 +417,18 @@ export const getSong = async (id: string) => {
   return fakeEnvelope({ song });
 };
 
+// A recursive ParentId becomes TopParentIds server-side, even alongside Ids.
+export const songIdsInMusicFolders = async (
+  ids: string[],
+  musicFolderIds: string[],
+): Promise<string[]> => {
+  const items = await fetchItems({
+    Ids: ids.join(","),
+    ParentId: musicFolderIds[0],
+  });
+  return (items.Items ?? []).map((item) => item.Id);
+};
+
 // One call hydrates the whole set. /Items?Ids= answers in its own order, so
 // re-key by id to give the caller its ranking back; ids Jellyfin no longer knows
 // simply drop out.
@@ -471,8 +483,11 @@ export const getTopSongs = async (
     {
       IncludeItemTypes: "Audio",
       ...(id ? { ArtistIds: id } : { SearchTerm: artist }),
-      SortBy: "PlayCount,SortName",
-      SortOrder: "Descending",
+      // An audio item's SortName is "disc - track - title", so ties (every
+      // unplayed song) need their own keys, each with its own order: Jellyfin
+      // gives any key past the last listed order the first one, Descending.
+      SortBy: "PlayCount,Album,ParentIndexNumber,IndexNumber",
+      SortOrder: "Descending,Ascending,Ascending,Ascending",
       Limit: count ?? 50,
     },
     // Only the id form is an id-scoped browse, so only it treats a stale artist

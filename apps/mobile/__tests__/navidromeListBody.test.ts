@@ -65,7 +65,7 @@ beforeEach(() => {
   mockGet.mockReset();
   // The song/album readers early-return an empty list on any other server type,
   // so they'd never reach the request under test.
-  useAuthBase.setState({ serverType: "navidrome" });
+  useAuthBase.setState({ serverType: "navidrome", hasNavidromeNative: true });
 });
 
 describe("asList", () => {

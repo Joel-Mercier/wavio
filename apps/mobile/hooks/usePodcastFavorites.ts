@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useGetPodcasts } from "@/hooks/backend/usePodcasts";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useSyncServerFavorites } from "@/hooks/useServerFavoritesSync";
+import { useFeatureEnabled } from "@/services/features";
 import type { PodcastChannel } from "@/services/openSubsonic/types";
 import { useCurrentAuthScope } from "@/stores/auth";
 import usePodcasts, {
@@ -28,13 +29,14 @@ const favoriteUuid = (fav: FavoritePodcast) => fav.uuid;
 // favorites whose channel was deleted on the server.
 export function useSyncServerPodcastFavorites() {
   const capabilities = useCapabilities();
+  const enabled = useFeatureEnabled("podcasts") && capabilities.podcasts;
   const favorites = usePodcasts((s) => s.favoritePodcasts);
   const removeFavoritePodcast = usePodcasts((s) => s.removeFavoritePodcast);
   const updateFavoriteServerPodcast = usePodcasts(
     (s) => s.updateFavoriteServerPodcast,
   );
   const { data, isLoading, isError } = useGetPodcasts({
-    enabled: capabilities.podcasts,
+    enabled,
   });
 
   const reconcile = useCallback(
@@ -62,7 +64,7 @@ export function useSyncServerPodcastFavorites() {
   );
 
   useSyncServerFavorites({
-    enabled: capabilities.podcasts,
+    enabled,
     isLoading,
     isError,
     live: data?.podcasts?.channel ?? [],

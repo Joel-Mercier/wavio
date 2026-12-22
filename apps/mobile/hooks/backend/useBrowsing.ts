@@ -24,6 +24,7 @@ import type { LastFmSeed } from "@/services/lastFm/recommendations";
 import { isNotFoundError } from "@/services/notFound";
 import { fetchSimilarSongs } from "@/services/similarSongs";
 import { fetchTopSongs } from "@/services/topSongs";
+import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import { useServerExtensionsBase } from "@/stores/serverExtensions";
 
 export const useMusicFolders = () => {
@@ -252,8 +253,15 @@ export const useSimilarTracks = (
   const hasSonicSimilarity = useServerExtensionsBase((s) =>
     s.hasExtension("sonicSimilarity"),
   );
+  const musicFolderIds = useCurrentMusicFolderIds();
   return useQuery({
-    queryKey: ["similarTracks", id, params, hasSonicSimilarity],
+    queryKey: [
+      "similarTracks",
+      id,
+      params,
+      hasSonicSimilarity,
+      musicFolderIds ?? null,
+    ],
     queryFn: () => fetchSimilarSongs(id, params.count, seed),
     enabled: !!id,
   });

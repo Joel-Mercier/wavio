@@ -1,4 +1,4 @@
-import { getCapabilities } from "@/services/backend/capabilities";
+import { sessionCapabilities } from "@/services/backend/capabilities";
 import { getLastFmSubmitEnabled } from "@/services/jellyfin/lastFm";
 import { getLastFmLinkStatus } from "@/services/navidrome/lastFm";
 import { getIsEffectivelyOnline } from "@/services/network";
@@ -20,7 +20,7 @@ import { type ServerScrobbleState, useLastFmBase } from "@/stores/lastFm";
  */
 export async function refreshLastFmServerState(): Promise<ServerScrobbleState> {
   const { serverType } = useAuthBase.getState();
-  if (!getCapabilities(serverType).serverLastFmLinkStatus) {
+  if (!sessionCapabilities(useAuthBase.getState()).serverLastFmLinkStatus) {
     useLastFmBase.getState().setServerIsScrobbling(null);
     return null;
   }
