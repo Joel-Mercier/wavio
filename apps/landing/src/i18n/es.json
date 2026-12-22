@@ -198,57 +198,133 @@
 		"readTime": "6 minutos de lectura",
 		"summaryLabel": "En una frase",
 		"summary": "Wavio se ejecuta íntegramente en tu dispositivo y solo se comunica con el servidor de música y los servicios de terceros que configures. No recopilamos, vendemos ni compartimos tus datos, porque no los tenemos.",
-		"sections": [
-			{
-				"num": "01",
+		"sections": {
+			"about": {
 				"title": "Quiénes somos",
-				"body": "<p>Wavio es una aplicación gratuita y de código abierto para Android, cuyo mantenimiento corre a cargo de colaboradores independientes. El código fuente se publica bajo la licencia MIT y está disponible para que cualquiera pueda consultarlo en <a href=\"https://github.com/Joel-Mercier/wavio\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">GitHub</a>.</p>"
+				"body": "Wavio es una aplicación gratuita y de código abierto para Android, cuyo mantenimiento corre a cargo de colaboradores independientes. El código fuente se publica bajo la licencia MIT y está disponible para que cualquiera pueda consultarlo en {githubRepo}."
 			},
-			{
-				"num": "02",
+			"collection": {
 				"title": "Qué datos recopila Wavio sobre ti",
-				"body": "<p><strong>No es nada personal.</strong> Wavio no tiene cuentas, ni perfiles, ni SDK publicitarios, ni análisis de comportamiento, ni rastreadores sociales. No gestionamos ningún servidor que almacene información sobre quién eres o qué escuchas.</p>\n\t\t\t\t\t\t<p>Los únicos datos que salen de tu teléfono son los necesarios para reproducir música o para ayudarnos a diagnosticar fallos, tal y como se describe en las dos secciones siguientes.</p>"
+				"nothingPersonal": {
+					"label": "No es nada personal.",
+					"text": "Wavio no tiene cuentas, ni perfiles, ni SDK publicitarios, ni análisis de comportamiento, ni rastreadores sociales. No gestionamos ningún servidor que almacene información sobre quién eres o qué escuchas."
+				},
+				"outbound": "Los únicos datos que salen de tu teléfono son los necesarios para reproducir música o para ayudarnos a diagnosticar fallos, tal y como se describe en las dos secciones siguientes."
 			},
-			{
-				"num": "03",
+			"device": {
 				"title": "Lo que se queda en tu dispositivo",
-				"body": "<p>Para funcionar como reproductor de música, Wavio almacena los siguientes datos de forma local, únicamente en tu móvil:</p>\n\t\t\t\t\t<ul>\n\t\t\t\t\t\t<li>Los datos de conexión al servidor (URL, nombre de usuario y una contraseña o token cifrado) de cada servidor que añadas.</li>\n\t\t\t\t\t\t<li>Tu cola de reproducción, los elementos reproducidos y buscados recientemente, la configuración del temporizador de apagado automático y del ecualizador, y otras preferencias de la aplicación.</li>\n\t\t\t\t\t\t<li>Las canciones que elijas descargar para escucharlas sin conexión, además de las carátulas y los metadatos almacenados en caché y obtenidos de tu servidor.</li>\n\t\t\t\t\t\t\t<li>Las credenciales de la API de podcasts (Taddy) si activas los podcasts.</li>\n\t\t\t\t\t</ul>\n\t\t\t\t\t<p>Esta información se almacena en el almacenamiento privado de la aplicación, y al desinstalar Wavio se elimina por completo. La única excepción son las canciones que guardes explícitamente en tu dispositivo: ese archivo se guarda en la carpeta «Música» compartida de tu teléfono, por lo que permanecerá allí una vez desinstalada la aplicación, hasta que lo elimines tú mismo.</p>"
+				"intro": "Para funcionar como reproductor de música, Wavio almacena los siguientes datos de forma local, únicamente en tu móvil:",
+				"items": {
+					"servers": "Los datos de conexión al servidor (URL, nombre de usuario y una contraseña o token cifrado) de cada servidor que añadas.",
+					"playback": "Tu cola de reproducción, los elementos reproducidos y buscados recientemente, la configuración del temporizador de apagado automático y del ecualizador, y otras preferencias de la aplicación.",
+					"downloads": "Las canciones que elijas descargar para escucharlas sin conexión, además de las carátulas y los metadatos almacenados en caché y obtenidos de tu servidor.",
+					"podcasts": "Las credenciales de la API de podcasts (Taddy) si activas los podcasts."
+				},
+				"removal": "Esta información se almacena en el almacenamiento privado de la aplicación, y al desinstalar Wavio se elimina por completo. La única excepción son las canciones que guardes explícitamente en tu dispositivo: ese archivo se guarda en la carpeta «Música» compartida de tu teléfono, por lo que permanecerá allí una vez desinstalada la aplicación, hasta que lo elimines tú mismo."
 			},
-			{
-				"num": "04",
+			"musicServer": {
 				"title": "Lo que ve tu servidor de música",
-				"body": "<p>Cuando conectas Wavio a una instancia de Navidrome, Jellyfin u OpenSubsonic, la aplicación se comunica directamente con ese servidor utilizando las credenciales que le facilites. El servidor suele registrar tu dirección IP, las solicitudes que realizas y tu actividad de reproducción, igual que lo haría cualquier otro cliente.</p>\n\t\t\t\t\t<p>Wavio también puede reproducir música sin necesidad de ningún servidor de este tipo. La biblioteca local se lee directamente desde el propio almacenamiento de tu teléfono, y nada de ella sale del dispositivo. Se establece contacto directamente con un recurso compartido de red SMB o WebDAV, dentro de tu red, con las credenciales que introduzcas, y cualquier información que registre ese equipo queda entre tú y él.</p>\n\t\t\t\t\t<p>Los colaboradores de Wavio no gestionan ninguno de estos servidores ni recursos compartidos y no tienen acceso a lo que estos registran. Consulta la política de privacidad de cualquier servicio al que te conectes.</p>"
+				"direct": "Cuando conectas Wavio a una instancia de Navidrome, Jellyfin u OpenSubsonic, la aplicación se comunica directamente con ese servidor utilizando las credenciales que le facilites. El servidor suele registrar tu dirección IP, las solicitudes que realizas y tu actividad de reproducción, igual que lo haría cualquier otro cliente.",
+				"withoutServer": "Wavio también puede reproducir música sin necesidad de ningún servidor de este tipo. La biblioteca local se lee directamente desde el propio almacenamiento de tu teléfono, y nada de ella sale del dispositivo. Se establece contacto directamente con un recurso compartido de red SMB o WebDAV, dentro de tu red, con las credenciales que introduzcas, y cualquier información que registre ese equipo queda entre tú y él.",
+				"noAccess": "Los colaboradores de Wavio no gestionan ninguno de estos servidores ni recursos compartidos y no tienen acceso a lo que estos registran. Consulta la política de privacidad de cualquier servicio al que te conectes."
 			},
-			{
-				"num": "05",
+			"crashReports": {
 				"title": "Notificación de fallos y errores",
-				"body": "<p>Las versiones de producción de Wavio utilizan <a href=\"https://sentry.io/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Sentry</a> para notificar fallos y errores inesperados, de modo que podamos solucionarlos. Cada informe incluye información técnica, como un seguimiento de la pila, la versión de la aplicación, el modelo del dispositivo, la versión de Android y la dirección IP desde la que se envió el informe.</p>\n\t\t\t\t\t\t<p>Los informes llevan un identificador: un hash unidireccional de tu nombre de usuario y el identificador interno de Wavio para ese servidor, de modo que se puedan agrupar los informes relacionados y distinguir entre dos de tus servidores. No se puede revertir, nunca incluye la dirección del servidor y no hay ningún otro identificador: ni nombre, ni correo electrónico, ni publicidad, ni identificador del dispositivo. No hacemos un seguimiento de las pantallas que visitas, no registramos lo que escuchas y no creamos un perfil tuyo. Los informes se utilizan únicamente para diagnosticar errores y se conservan de acuerdo con <a href=\"https://sentry.io/privacy/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">la política de retención de datos de Sentry</a>.</p>"
+				"sentry": "Las versiones de producción de Wavio utilizan {sentry} para notificar fallos y errores inesperados, de modo que podamos solucionarlos. Cada informe incluye información técnica, como un seguimiento de la pila, la versión de la aplicación, el modelo del dispositivo, la versión de Android y la dirección IP desde la que se envió el informe.",
+				"identifier": "Los informes llevan un identificador: un hash unidireccional de tu nombre de usuario y el identificador interno de Wavio para ese servidor, de modo que se puedan agrupar los informes relacionados y distinguir entre dos de tus servidores. No se puede revertir, nunca incluye la dirección del servidor y no hay ningún otro identificador: ni nombre, ni correo electrónico, ni publicidad, ni identificador del dispositivo.",
+				"usage": "No hacemos un seguimiento de las pantallas que visitas, no registramos lo que escuchas y no creamos un perfil tuyo. Los informes se utilizan únicamente para diagnosticar errores y se conservan de acuerdo con {sentryRetention}."
 			},
-			{
-				"num": "06",
+			"permissions": {
 				"title": "Permisos de Android",
-				"body": "<p>Wavio solo solicita los permisos que necesita para reproducir música:</p>\n\t\t\t\t\t<ul>\n\t\t\t\t\t\t<li><strong>Internet, estado de red y Wi-Fi</strong> para acceder a su servidor de música y a los servicios de terceros listados a continuación, y decirle \"usted está desconectado\" aparte de \"su servidor no está reactivado\".</li>\n\t\t\t\t\t\t<li><strong>Servicio de primer plano y reproducción de medios</strong> para mantener la reproducción de audio cuando la pantalla está apagada.</li>\n\t\t\t\t\t\t<li><strong>Sincronización de datos del servicio de primer plano</strong> para seguir escaneando una biblioteca local o de red mientras hace otra cosa.</li>\n\t\t\t\t\t\t<li><strong>Notificaciones</strong> para mostrar los controles de reproducción en la pantalla de bloqueo y en el sombreado de las notificaciones, y para mostrar el progreso del escaneo.</li>\n\t\t\t\t\t\t<li><strong>Modificar la configuración de audio</strong> para aplicar el ecualizador del sistema.</li>\n\t\t\t\t\t\t<li><strong>Leer el audio multimedia y el almacenamiento</strong> para guardar y leer pistas descargadas para la reproducción sin conexión, y para indexar una biblioteca almacenada en el dispositivo.</li>\n\t\t\t\t\t\t<li><strong>Micrófono</strong>, sólo mientras grabas un clip con Búsqueda grabando, para que tu servidor de AudioMuse-AI pueda identificar la canción que se reproduce a tu alrededor. Nada se registra en ningún otro momento, y el clip se borra de su teléfono tan pronto como la búsqueda termine.</li>\n\t\t\t\t\t\t<li><strong>Wake lock</strong> para que el sistema no suspenda la reproducción ni la descarga a través de un medio camino.</li>\n\t\t\t\t\t\t<li><strong>Vibración</strong> para un sutil feedback háptico sobre ciertos controles.</li>\n\t\t\t\t\t\t<li><strong>Instalar paquetes</strong>en la versión distribuida sólo en GitHub, por lo que el actualizador in-app puede entregar una versión descargada al propio instalador de Android. La versión de Google Play no solicita esto y se actualiza a través de Play en su lugar.</li>\n\t\t\t\t\t</ul>\n\t\t\t\t\t<p>Wavio no solicita acceso a sus contactos, tu ubicación, la cámara, o cualquier otro dato sensible.</p>"
+				"intro": "Wavio solo solicita los permisos que necesita para reproducir música:",
+				"items": {
+					"network": {
+						"label": "Internet, estado de red y Wi-Fi",
+						"text": "para acceder a su servidor de música y a los servicios de terceros listados a continuación, y decirle \"usted está desconectado\" aparte de \"su servidor no está reactivado\"."
+					},
+					"playback": {
+						"label": "Servicio de primer plano y reproducción de medios",
+						"text": "para mantener la reproducción de audio cuando la pantalla está apagada."
+					},
+					"dataSync": {
+						"label": "Sincronización de datos del servicio de primer plano",
+						"text": "para seguir escaneando una biblioteca local o de red mientras hace otra cosa."
+					},
+					"notifications": {
+						"label": "Notificaciones",
+						"text": "para mostrar los controles de reproducción en la pantalla de bloqueo y en el sombreado de las notificaciones, y para mostrar el progreso del escaneo."
+					},
+					"audioSettings": {
+						"label": "Modificar la configuración de audio",
+						"text": "para aplicar el ecualizador del sistema."
+					},
+					"storage": {
+						"label": "Leer el audio multimedia y el almacenamiento",
+						"text": "para guardar y leer pistas descargadas para la reproducción sin conexión, y para indexar una biblioteca almacenada en el dispositivo."
+					},
+					"microphone": {
+						"label": "Micrófono",
+						"text": ", sólo mientras grabas un clip con Búsqueda grabando, para que tu servidor de AudioMuse-AI pueda identificar la canción que se reproduce a tu alrededor. Nada se registra en ningún otro momento, y el clip se borra de su teléfono tan pronto como la búsqueda termine."
+					},
+					"wakeLock": {
+						"label": "Wake lock",
+						"text": "para que el sistema no suspenda la reproducción ni la descarga a través de un medio camino."
+					},
+					"vibration": {
+						"label": "Vibración",
+						"text": "para un sutil feedback háptico sobre ciertos controles."
+					},
+					"installPackages": {
+						"label": "Instalar paquetes",
+						"text": "en la versión distribuida sólo en GitHub, por lo que el actualizador in-app puede entregar una versión descargada al propio instalador de Android. La versión de Google Play no solicita esto y se actualiza a través de Play en su lugar."
+					}
+				},
+				"notRequested": "Wavio no solicita acceso a sus contactos, tu ubicación, la cámara, o cualquier otro dato sensible."
 			},
-			{
-				"num": "07",
+			"thirdParty": {
 				"title": "Servicios de terceros",
-				"body": "<p>Beyond your music server and Sentry, Wavio talks to a number of external services. Each is contacted only when you use the feature that needs it, and those requiring an account are contacted only once you have connected one yourself.</p>\n\t\t\t\t\t<ul>\n\t\t\t\t\t\t<li><strong><a href=\"https://lrclib.net/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">LRCLib</a></strong> is queried for synchronised lyrics when you open the lyrics view for a track.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://taddy.org/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Taddy</a></strong> powers podcast search and metadata, and is only contacted if you provide your own Taddy API key and user ID in the settings.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://www.radio-browser.info/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Radio Browser</a></strong> provides the internet radio station directory, and is queried when you browse or search for radio stations.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://musicbrainz.org/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">MusicBrainz</a></strong> and <strong><a href=\"https://coverartarchive.org/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Cover Art Archive</a></strong> are queried when you use tag correction on a local album, to look up release metadata and cover art.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://listenbrainz.org/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">ListenBrainz</a></strong> receives what you listen to, if you connect an account and switch scrobbling on. This is listening history leaving your device by design: it is off until you enable it, and it goes to the ListenBrainz server you choose. Artwork on the resulting statistics screens is fetched from the <a href=\"https://archive.org/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Internet Archive</a>.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://www.last.fm/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Last.fm</a></strong> also receives what you listen to, if you connect an account and switch scrobbling on. Connecting opens Last.fm in your browser to approve Wavio, and you can withdraw that approval at any time from your Last.fm account settings. Loving a track is sent as well when loved-track sync is on, and the statistics, similar-artist recommendations and cover art you see in the app are read back from Last.fm.</li>\n\t\t\t\t\t\t<li><strong>Podcast feeds</strong> are fetched straight from whichever host publishes them when you follow a show on a local library, which exposes your IP address to that host.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://gpodder.net/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">gpodder.net</a></strong> receives your podcast subscriptions and listening progress if you connect podcast sync without entering a server address of your own. With a self-hosted gPodder server or Nextcloud, that data goes only to the address you enter.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://github.com/Joel-Mercier/wavio\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">GitHub</a></strong> is asked for the latest release when the in-app updater checks for one, and serves the APK if you install it. This applies to the build distributed on GitHub, not the one from Google Play.</li>\n\t\t\t\t\t\t<li><strong><a href=\"https://firebase.google.com/products/cloud-messaging\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Firebase Cloud Messaging</a></strong>, a Google service, delivers the notification that tells you a new version is out, on the build distributed on GitHub. To receive it, your phone registers with Google under a random identifier and subscribes to Wavio's release announcements, so Google sees that identifier and your IP address; it carries nothing about you or what you listen to, and Wavio keeps no list of devices. Turning off “Notify me about new versions” in Settings → Updates deletes the registration. On a phone without Google Play services, Wavio asks GitHub once a day instead.</li>\n\t\t\t\t\t\t<li><strong>Google Cast</strong> is used when you cast playback to a Chromecast-compatible device. Google's terms then apply to that session.</li>\n\t\t\t\t\t\t<li><strong>Cloudflare, Apple, Google and Yandex</strong> each publish a small “are you online” endpoint. When your server stops answering, Wavio pings them to work out whether the internet is down or only your server is; whichever replies first sees your IP address and nothing else.</li>\n\t\t\t\t\t</ul>\n\t\t\t\t\t<p>Some features connect to software you run yourself: <strong><a href=\"https://lidarr.audio/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Lidarr</a></strong>, <strong><a href=\"https://ssync.net/\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">SoulSync</a></strong> and <strong><a href=\"https://github.com/cstaelen/tidarr\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">Tidarr</a></strong> for downloads, and <strong><a href=\"https://github.com/NeptuneHub/AudioMuse-AI\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">AudioMuse-AI</a></strong> for recommendations. Wavio only ever contacts the address you enter, with the credentials you enter, exactly as it does with your music server. A clip you record with Search by recording is sent only to your own AudioMuse-AI server. Browsing the Tidal catalogue through Tidarr additionally loads cover art from Tidal's own image servers.</p>\n\t\t\t\t\t<p>Casting to a DLNA or UPnP device hands the stream address to that device on your local network, so it can fetch the audio itself.</p>\n\t\t\t\t\t<p>No advertising network, no analytics provider, and no social tracker is integrated into Wavio.</p>"
+				"intro": "Además de tu servidor de música y Sentry, Wavio se comunica con varios servicios externos. Cada uno se contacta solo cuando usas la función que lo necesita, y los que requieren una cuenta solo después de que hayas conectado una tú mismo.",
+				"items": {
+					"lrclib": "{lrclib} se consulta para obtener letras sincronizadas cuando abres la vista de letras de una canción.",
+					"taddy": "{taddy} se encarga de la búsqueda y los metadatos de pódcasts, y solo se contacta si introduces tu propia clave de API y tu ID de usuario de Taddy en los ajustes.",
+					"radioBrowser": "{radioBrowser} proporciona el directorio de emisoras de radio por internet y se consulta cuando exploras o buscas emisoras.",
+					"musicBrainz": "{musicBrainz} y {coverArtArchive} se consultan cuando usas la corrección de etiquetas en un álbum local, para buscar los metadatos de la edición y la portada.",
+					"listenBrainz": "{listenBrainz} recibe lo que escuchas si conectas una cuenta y activas el scrobbling. En este caso tu historial de escucha sale de tu dispositivo a propósito: está desactivado hasta que lo actives y se envía al servidor de ListenBrainz que elijas. Las imágenes de las pantallas de estadísticas se obtienen del {internetArchive}.",
+					"lastFm": "{lastFm} también recibe lo que escuchas si conectas una cuenta y activas el scrobbling. Al conectarla se abre Last.fm en tu navegador para autorizar a Wavio, y puedes retirar esa autorización en cualquier momento desde los ajustes de tu cuenta de Last.fm. Si la sincronización de canciones favoritas está activada, también se envía cuando marcas una canción como favorita, y las estadísticas, las recomendaciones de artistas similares y las portadas que ves en la aplicación se obtienen de Last.fm.",
+					"podcastFeeds": {
+						"label": "Los feeds de pódcasts",
+						"text": "se descargan directamente del servidor que los publica cuando sigues un programa en una biblioteca local, lo que expone tu dirección IP a ese servidor."
+					},
+					"gpodder": "{gpodder} recibe tus suscripciones a pódcasts y tu progreso de escucha si conectas la sincronización de pódcasts sin indicar una dirección de servidor propia. Con un servidor gPodder autoalojado o Nextcloud, esos datos solo van a la dirección que introduces.",
+					"github": "{github} recibe la consulta de la última versión cuando el actualizador integrado busca actualizaciones, y sirve el APK si decides instalarlo. Esto se aplica a la versión distribuida en GitHub, no a la de Google Play.",
+					"fcm": "{fcm}, un servicio de Google, entrega la notificación que te avisa de que hay una nueva versión, en la versión distribuida en GitHub. Para recibirla, tu teléfono se registra en Google con un identificador aleatorio y se suscribe a los anuncios de versiones de Wavio, por lo que Google ve ese identificador y tu dirección IP; no contiene nada sobre ti ni sobre lo que escuchas, y Wavio no guarda ninguna lista de dispositivos. Desactivar «Notificarme sobre nuevas versiones» en Configuración → Actualizaciones elimina el registro. En un teléfono sin servicios de Google Play, Wavio consulta GitHub una vez al día en su lugar.",
+					"googleCast": "{googleCast} se usa cuando envías la reproducción a un dispositivo compatible con Chromecast. En ese caso, las condiciones de Google se aplican a esa sesión.",
+					"connectivityChecks": {
+						"label": "Cloudflare, Apple, Google y Yandex",
+						"text": "publican cada uno un pequeño punto de acceso para comprobar si hay conexión. Cuando tu servidor deja de responder, Wavio los consulta para averiguar si se ha caído internet o solo tu servidor; el primero que responde ve tu dirección IP y nada más."
+					}
+				},
+				"selfHosted": "Algunas funciones se conectan a software que alojas tú mismo: {lidarr}, {soulSync} y {tidarr} para descargas, y {audioMuse} para recomendaciones. Wavio solo contacta la dirección que introduces, con las credenciales que introduces, exactamente igual que con tu servidor de música.",
+				"selfHostedDetails": "Un clip que grabas con «Buscar por grabación» se envía únicamente a tu propio servidor de AudioMuse-AI. Explorar el catálogo de Tidal a través de Tidarr carga además las portadas desde los servidores de imágenes de Tidal.",
+				"dlna": "Al enviar la reproducción a un dispositivo DLNA o UPnP, se le entrega a ese dispositivo de tu red local la dirección del flujo para que obtenga el audio por sí mismo.",
+				"noTrackers": "Wavio no integra ninguna red publicitaria, ningún proveedor de analíticas ni ningún rastreador social."
 			},
-			{
-				"num": "08",
+			"children": {
 				"title": "Niños",
-				"body": "<p>Wavio es apto para usuarios de todas las edades y no recopila deliberadamente información sobre nadie, incluidos los niños.</p>"
+				"body": "Wavio es apto para usuarios de todas las edades y no recopila deliberadamente información sobre nadie, incluidos los niños."
 			},
-			{
-				"num": "09",
+			"changes": {
 				"title": "Modificaciones de esta política",
-				"body": "<p>Si esta política llegara a cambiar, la versión actualizada se publicará aquí y se anunciará en las notas de la versión del proyecto en GitHub.</p>"
+				"body": "Si esta política llegara a cambiar, la versión actualizada se publicará aquí y se anunciará en las notas de la versión del proyecto en GitHub."
 			},
-			{
-				"num": "10",
+			"contact": {
 				"title": "Contacto",
-				"body": "<p>¿Tienes alguna pregunta, duda o simplemente sientes curiosidad? Abre una incidencia en <a href=\"https://github.com/Joel-Mercier/wavio/issues\" target=\"_blank\" rel=\"noopener\" class=\"text-accent hover:underline\">el repositorio de Wavio en GitHub</a> y uno de los responsables se pondrá en contacto contigo.</p>"
+				"body": "¿Tienes alguna pregunta, duda o simplemente sientes curiosidad? Abre una incidencia en {issues} y uno de los responsables se pondrá en contacto contigo."
 			}
-		]
+		},
+		"links": {
+			"sentryRetention": "la política de retención de datos de Sentry",
+			"issues": "el repositorio de Wavio en GitHub"
+		}
 	}
 }

@@ -1,5 +1,5 @@
 ---
-import { type Lang, localizePath, useTranslations } from "../i18n/utils";
+import { defaultLang, type Lang, localizePath, ui, useTranslations } from "../i18n/utils";
 import Layout from "../layouts/Layout.astro";
 import Footer from "./Footer.astro";
 import Nav from "./Nav.astro";
@@ -11,6 +11,70 @@ interface Props {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const p = t.privacy;
+
+type Labelled = { label: string; text: string };
+type Rich = string | Labelled;
+type Section = { title: string } & Record<string, Rich | Record<string, Rich>>;
+type Link = { label: string; href?: string; strong?: boolean };
+
+const links: Record<string, Link> = {
+  githubRepo: { label: "GitHub", href: "https://github.com/Joel-Mercier/wavio" },
+  github: { label: "GitHub", href: "https://github.com/Joel-Mercier/wavio", strong: true },
+  issues: { label: p.links.issues, href: "https://github.com/Joel-Mercier/wavio/issues" },
+  sentry: { label: "Sentry", href: "https://sentry.io/" },
+  sentryRetention: { label: p.links.sentryRetention, href: "https://sentry.io/privacy/" },
+  lrclib: { label: "LRCLib", href: "https://lrclib.net/", strong: true },
+  taddy: { label: "Taddy", href: "https://taddy.org/", strong: true },
+  radioBrowser: { label: "Radio Browser", href: "https://www.radio-browser.info/", strong: true },
+  musicBrainz: { label: "MusicBrainz", href: "https://musicbrainz.org/", strong: true },
+  coverArtArchive: { label: "Cover Art Archive", href: "https://coverartarchive.org/", strong: true },
+  listenBrainz: { label: "ListenBrainz", href: "https://listenbrainz.org/", strong: true },
+  internetArchive: { label: "Internet Archive", href: "https://archive.org/" },
+  lastFm: { label: "Last.fm", href: "https://www.last.fm/", strong: true },
+  gpodder: { label: "gpodder.net", href: "https://gpodder.net/", strong: true },
+  fcm: { label: "Firebase Cloud Messaging", href: "https://firebase.google.com/products/cloud-messaging", strong: true },
+  googleCast: { label: "Google Cast", strong: true },
+  lidarr: { label: "Lidarr", href: "https://lidarr.audio/", strong: true },
+  soulSync: { label: "SoulSync", href: "https://ssync.net/", strong: true },
+  tidarr: { label: "Tidarr", href: "https://github.com/cstaelen/tidarr", strong: true },
+  audioMuse: { label: "AudioMuse-AI", href: "https://github.com/NeptuneHub/AudioMuse-AI", strong: true },
+};
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function renderLink({ label, href, strong }: Link) {
+  const name = escapeHtml(label);
+  const html = href
+    ? `<a href="${href}" target="_blank" rel="noopener" class="text-accent hover:underline">${name}</a>`
+    : name;
+  return strong ? `<strong>${html}</strong>` : html;
+}
+
+function rich(value: Rich) {
+  const text = typeof value === "string" ? value : value.text;
+  const body = escapeHtml(text).replace(/\{(\w+)\}/g, (token, key: string) =>
+    key in links ? renderLink(links[key]) : token,
+  );
+  if (typeof value === "string") return body;
+  const separator = /^[,.;:!?，。、；：]/.test(text) ? "" : " ";
+  return `<strong>${escapeHtml(value.label)}</strong>${separator}${body}`;
+}
+
+const isRich = (value: unknown): value is Rich =>
+  typeof value === "string" || (typeof value === "object" && value !== null && "text" in value);
+
+const localized = p.sections as Record<string, Section>;
+const sections = Object.keys(ui[defaultLang].privacy.sections).map((id, index) => {
+  const { title, ...blocks } = localized[id];
+  return {
+    num: String(index + 1).padStart(2, "0"),
+    title,
+    blocks: Object.values(blocks).map((block) =>
+      isRich(block) ? { html: rich(block) } : { items: Object.values(block).map(rich) },
+    ),
+  };
+});
 ---
 
 <Layout title={t.meta.privacyTitle} description={t.meta.privacyDescription} lang={lang}>
@@ -53,13 +117,21 @@ const p = t.privacy;
 
 			<div class="legal-body">
 				{
-					p.sections.map((s) => (
+					sections.map((s) => (
 						<>
 							<h2 class="mt-14 mb-4 flex items-baseline gap-3.5 text-2xl font-bold tracking-[-0.02em]">
 								<span class="shrink-0 text-[13px] font-bold tracking-[0.1em] text-accent tabular-nums">{s.num}</span>
 								{s.title}
 							</h2>
-							<Fragment set:html={s.body} />
+							{s.blocks.map((block) =>
+								"html" in block ? (
+									<p set:html={block.html} />
+								) : (
+									<ul>
+										{block.items.map((item) => <li set:html={item} />)}
+									</ul>
+								),
+							)}
 						</>
 					))
 				}
