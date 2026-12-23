@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import type { Href } from "expo-router";
 import AudioLines from "lucide-react-native/icons/audio-lines";
 import Disc3 from "lucide-react-native/icons/disc-3";
+import Download from "lucide-react-native/icons/download";
 import Folder from "lucide-react-native/icons/folder";
 import Heart from "lucide-react-native/icons/heart";
 import LibraryBig from "lucide-react-native/icons/library-big";
@@ -87,6 +88,7 @@ export type LibraryAllArtists = {
 };
 export type LibraryAllTracks = {
   isAllTracks?: boolean;
+  isDownloadedTracks?: boolean;
 };
 export type LibraryRadioStation = {
   isRadioStation?: boolean;
@@ -128,6 +130,7 @@ function LibraryListItemIcon({ type }: { type: string }) {
   if (type === "allArtists") {
     return <Users size={32} color={white} />;
   }
+  if (type === "downloadedTracks") return <Download size={32} color={white} />;
   if (type === "allTracks") {
     return <AudioLines size={32} color={white} />;
   }
@@ -159,7 +162,8 @@ function LibraryListItemSubtitle({
   if (
     type.id === "allAlbums" ||
     type.id === "allArtists" ||
-    type.id === "allTracks"
+    type.id === "allTracks" ||
+    type.id === "downloadedTracks"
   ) {
     return null;
   }
@@ -233,6 +237,13 @@ export default function LibraryListItem({
         id: "allAlbums",
         label: t("app.library.allAlbums"),
         url: "/albums",
+      };
+    }
+    if (item.isDownloadedTracks) {
+      return {
+        id: "downloadedTracks",
+        label: t("app.library.downloadedTracks"),
+        url: "/tracks?downloaded=1",
       };
     }
     if (item.isAllTracks) {
@@ -557,7 +568,8 @@ export default function LibraryListItem({
             {item.isFavorites ||
             item.isAllAlbums ||
             item.isAllArtists ||
-            item.isAllTracks
+            item.isAllTracks ||
+            item.isDownloadedTracks
               ? type.label
               : (title ?? item.name)}
           </Heading>

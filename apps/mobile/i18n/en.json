@@ -86,6 +86,7 @@
 				"allAlbums": "All albums",
 				"allArtists": "All artists",
 				"allTracks": "All tracks",
+				"downloadedTracks": "Downloaded tracks",
 				"allAlbumsSubtitle": "Albums",
 				"allArtistsSubtitle": "Artists",
 				"emptyHint": "Your library only shows what you've favorited (albums, artists, podcasts, radio stations), your playlists and your downloads. Tap the heart on something and it will appear here.",

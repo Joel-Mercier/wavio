@@ -437,6 +437,16 @@ export default function LibraryScreen() {
     const sorted = sortItems(entries, activeSort, sortSpecs).map(
       (entry) => entry.row,
     );
+    // Individual downloads have no collection. Keep their browse entry in
+    // both the main library and the standalone Downloaded filter.
+    if (noBucketFilter && hasDownloadedTracks) {
+      const downloadedTracksItem = {
+        id: "downloaded-tracks",
+        name: "Downloaded tracks",
+        isDownloadedTracks: true,
+      };
+      sorted.unshift(downloadedTracksItem);
+    }
     // Pin Favorites + the "all albums/artists/tracks" browse entries at the top of the
     // unfiltered library so the sort never scatters them into the list. Offline
     // they stay pinned as long as downloads can back the browse screens

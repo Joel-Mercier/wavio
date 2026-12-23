@@ -86,6 +86,7 @@
 				"allAlbums": "全部专辑",
 				"allArtists": "全部艺人",
 				"allTracks": "所有曲目",
+				"downloadedTracks": "已下载的歌曲",
 				"allAlbumsSubtitle": "专辑",
 				"allArtistsSubtitle": "艺人",
 				"emptyHint": "您的库中仅显示您已标记为收藏的内容（专辑、艺人、播客、电台）、您的播放列表以及已下载的内容。点击某项内容上的爱心图标，它就会出现在这里。",
