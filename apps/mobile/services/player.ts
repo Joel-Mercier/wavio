@@ -62,6 +62,7 @@ import {
   getIsOnline,
   getServerReachable,
   probeServer,
+  subscribeConnectionType,
   subscribeEffectiveOnline,
   subscribeRouteSwap,
   subscribeUnmeteredNetwork,
@@ -952,7 +953,7 @@ function resolveTrackUrl(
     !mustStreamOverOffline(track.id) &&
     downloadedFileIsReadable(downloaded.path);
   // A lossy copy of a lossless track gives way to the original on unmetered
-  // Wi-Fi. Skip the prefetch cache too: its copy may have been fetched on
+  // Wi-Fi (and on mobile data when allowed). Skip the prefetch cache too: its copy may have been fetched on
   // cellular settings.
   const streamOverDownload =
     !opts?.keepDownload &&
@@ -2676,13 +2677,18 @@ export function reevaluateLoadedSource() {
 export function startLoadedSourceWatch(): () => void {
   const unsubscribers = [
     subscribeUnmeteredNetwork(reevaluateLoadedSource),
+    subscribeConnectionType(() => reevaluateLoadedSource()),
     subscribeEffectiveOnline(reevaluateLoadedSource),
     subscribeEffectiveOnline(resumeAfterOutage),
     useAppBase.subscribe((state, prev) => {
       if (
         state.streamOverLossyDownloads !== prev.streamOverLossyDownloads ||
+        state.streamOverLossyDownloadsOnMobileData !==
+          prev.streamOverLossyDownloadsOnMobileData ||
         state.streamingFormat !== prev.streamingFormat ||
-        state.maxBitRate !== prev.maxBitRate
+        state.maxBitRate !== prev.maxBitRate ||
+        state.cellularStreamingFormat !== prev.cellularStreamingFormat ||
+        state.cellularMaxBitRate !== prev.cellularMaxBitRate
       )
         reevaluateLoadedSource();
     }),

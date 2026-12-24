@@ -121,6 +121,7 @@ jest.mock("@/services/network", () => {
     probeServer: jest.fn(async () => undefined),
     subscribeRouteSwap: jest.fn(() => jest.fn()),
     subscribeUnmeteredNetwork: jest.fn(() => jest.fn()),
+    subscribeConnectionType: jest.fn(() => jest.fn()),
     subscribeEffectiveOnline: (cb: () => void) => {
       listeners.add(cb);
       return () => listeners.delete(cb);
