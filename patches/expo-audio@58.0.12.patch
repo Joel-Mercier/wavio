@@ -11,7 +11,7 @@ index cd195cb99ade25e2234f84ca5824fd6d01e7d936..d4f3023902fc639d4c3e18fd8f03ac0c
    testImplementation 'junit:junit:4.13.2'
    testImplementation 'io.mockk:mockk:1.14.9'
 diff --git a/android/src/main/java/expo/modules/audio/AudioModule.kt b/android/src/main/java/expo/modules/audio/AudioModule.kt
-index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..468cf5d6378cdb838d5e52a1e9a6713b1a662c5b 100644
+index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bfe0948b5b 100644
 --- a/android/src/main/java/expo/modules/audio/AudioModule.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioModule.kt
 @@ -44,13 +44,26 @@ import okhttp3.OkHttpClient
@@ -42,7 +42,18 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..468cf5d6378cdb838d5e52a1e9a6713b
  
    private val players = ConcurrentHashMap<String, AudioPlayer>()
    private val recorders = ConcurrentHashMap<String, AudioRecorder>()
-@@ -671,6 +684,12 @@ class AudioModule : Module() {
+@@ -395,6 +408,10 @@ class AudioModule : Module() {
+       context.registerReceiver(ringerModeReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
+     }
+ 
++    Function("getLastPauseOrigin") {
++      expo.modules.audio.service.SessionPauseOrigin.snapshot()
++    }
++
+     AsyncFunction("setAudioModeAsync") { mode: AudioMode ->
+       val previousInterruptionMode = interruptionMode
+       shouldPlayInBackground = mode.shouldPlayInBackground
+@@ -671,6 +688,12 @@ class AudioModule : Module() {
          ref.setVolume(volume)
        }
  
@@ -55,7 +66,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..468cf5d6378cdb838d5e52a1e9a6713b
        Function("play") { player: AudioPlayer ->
          runOnMain {
            playWithAudioFocus(player)
-@@ -730,6 +749,36 @@ class AudioModule : Module() {
+@@ -730,6 +753,36 @@ class AudioModule : Module() {
          }
        }
  
@@ -2030,10 +2041,73 @@ index 53c36f7e3c0a0bcb8b4de1f5e6d2d3e214d3fbf2..367017bac5ada154956ce0e2bb2c4e72
    }
  }
 diff --git a/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt b/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
-index ee83be1fa02e01f15d9040e6f5fedb3c7e1ac34a..31fc831bc362c52bd155f07e005b9fffd06f6803 100644
+index ee83be1fa02e01f15d9040e6f5fedb3c7e1ac34a..1b106fa8c4a11f5a65949a0f72b8f913c1f9a2ed 100644
 --- a/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
 +++ b/android/src/main/java/expo/modules/audio/service/AudioMediaSessionCallback.kt
-@@ -23,21 +23,23 @@ class AudioMediaSessionCallback(
+@@ -1,6 +1,9 @@
+ package expo.modules.audio.service
+ 
++import android.content.Intent
+ import android.os.Bundle
++import android.os.SystemClock
++import android.view.KeyEvent
+ import androidx.annotation.OptIn
+ import androidx.media3.common.Player
+ import androidx.media3.common.util.UnstableApi
+@@ -10,10 +13,52 @@ import androidx.media3.session.SessionResult
+ import com.google.common.util.concurrent.Futures
+ import com.google.common.util.concurrent.ListenableFuture
+ 
++// Which controller last paused the session, so the app can tell a pause the
++// user made (the app, its notification, the system media controls) from one a
++// connected device sent on its own, as many car radios do right after pairing.
++object SessionPauseOrigin {
++  @Volatile private var packageName: String? = null
++  @Volatile private var atMs = 0L
++
++  fun record(controller: MediaSession.ControllerInfo) {
++    packageName = controller.packageName
++    atMs = SystemClock.elapsedRealtime()
++  }
++
++  fun snapshot(): Map<String, Any>? {
++    val name = packageName ?: return null
++    return mapOf("packageName" to name, "ageMs" to (SystemClock.elapsedRealtime() - atMs).toDouble())
++  }
++}
++
+ @OptIn(UnstableApi::class)
+ class AudioMediaSessionCallback(
+   private val service: AudioControlsService
+ ) : MediaSession.Callback {
++  override fun onPlayerCommandRequest(
++    session: MediaSession,
++    controller: MediaSession.ControllerInfo,
++    playerCommand: Int
++  ): Int {
++    if (playerCommand == Player.COMMAND_PLAY_PAUSE && session.player.playWhenReady) {
++      SessionPauseOrigin.record(controller)
++    }
++    return super.onPlayerCommandRequest(session, controller, playerCommand)
++  }
++
++  override fun onMediaButtonEvent(
++    session: MediaSession,
++    controllerInfo: MediaSession.ControllerInfo,
++    intent: Intent
++  ): Boolean {
++    @Suppress("DEPRECATION")
++    val keyCode = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)?.keyCode
++    val pauses = keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE ||
++      (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE && session.player.playWhenReady)
++    if (pauses) SessionPauseOrigin.record(controllerInfo)
++    return super.onMediaButtonEvent(session, controllerInfo, intent)
++  }
++
+   override fun onConnect(
+     session: MediaSession,
+     controller: MediaSession.ControllerInfo
+@@ -23,21 +68,23 @@ class AudioMediaSessionCallback(
          .add(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
          .add(Player.COMMAND_SEEK_FORWARD)
          .add(Player.COMMAND_SEEK_BACK)
@@ -2067,7 +2141,7 @@ index ee83be1fa02e01f15d9040e6f5fedb3c7e1ac34a..31fc831bc362c52bd155f07e005b9fff
          .apply {
            if (service.supportsPreviousTrack()) {
              add(SessionCommand(AudioControlsService.ACTION_PREVIOUS_TRACK, Bundle.EMPTY))
-@@ -80,6 +82,26 @@ class AudioMediaSessionCallback(
+@@ -80,6 +127,26 @@ class AudioMediaSessionCallback(
          service.previousTrack()
          Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
        }

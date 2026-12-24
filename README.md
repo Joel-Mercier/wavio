@@ -118,6 +118,7 @@ Android Auto doesn't detect Wavio automatically if you installed the app via APK
 - Android homescreen widgets
 - Android Auto support
 - Android launcher shortcuts
+- Bluetooth auto-play (Android): start your queue, a playlist, a random mix or a radio station when a chosen headset, speaker or car connects, with a per-device delay and volume. Android 15 doesn't let apps start audio from the background on their own, so there Wavio shows a "Tap to play" notification instead
 - Navidrome smart playlists support
 - Remote playback options like Navidrome/Opensubsonic jukebox mode, Chromecast and uPnP/DLNA
 - Backup and restore, custom automatic backups

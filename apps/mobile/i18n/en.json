@@ -925,6 +925,10 @@
 						"title": "Android Auto",
 						"description": "Tabs, home rows, player buttons"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Start music when your car or headphones connect"
+					},
 					"library": {
 						"title": "Music library",
 						"description": "Scan your library and view its status"
@@ -972,6 +976,60 @@
 					"support": {
 						"title": "Help & feedback",
 						"description": "Report a bug, suggest a feature or ask a question"
+					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Play when a device connects",
+					"enabledDescription": "Starts playback when one of the devices chosen below connects, even with Wavio closed. Does not work after a force stop.",
+					"permissionNotice": "Wavio needs the Nearby devices permission to list your paired devices and know when they connect.",
+					"permissionLabel": "Nearby devices",
+					"permissionDescription": "Allow it in Wavio's app settings",
+					"batteryLabel": "Battery optimization",
+					"batteryDescription": "Android can block auto-play while Wavio is battery-optimized. Set Wavio to \"Don't optimize\" or \"Unrestricted\".",
+					"openAction": "Open",
+					"devicesTitle": "Paired devices",
+					"noDevices": "No paired Bluetooth devices. Pair one in Android's Bluetooth settings first.",
+					"deviceOff": "Not used for auto-play",
+					"options": "Options",
+					"actionTitle": "What to play",
+					"actions": {
+						"queue": "Resume the queue",
+						"random": "Random mix",
+						"playlist": "A playlist",
+						"radio": "A radio station"
+					},
+					"actionDescriptions": {
+						"queue": "Picks up where you left off",
+						"random": "A random selection from your library",
+						"playlist": "Always starts the same playlist",
+						"radio": "Starts one of your favorite stations"
+					},
+					"playlistLabel": "Playlist",
+					"playlistDescription": "Only on the server it comes from; on any other, the queue resumes",
+					"radioLabel": "Station",
+					"radioDescription": "One of your favorite stations",
+					"chooseTarget": "Choose",
+					"delayLabel": "Delay",
+					"delayDescription": "Wait before playing, for head units that take a moment to be ready",
+					"delayValue_one": "{{count}} s",
+					"delayValue_other": "{{count}} s",
+					"volumeLabel": "Volume",
+					"volumeDescription": "Set the media volume when this device connects",
+					"volumeUnchanged": "As is",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Insist if the device pauses",
+					"insistDescription": "Restarts playback, up to twice, if the device pauses it right after connecting. Pauses you make yourself are never overridden.",
+					"testLabel": "Test",
+					"testDescription": "Runs auto-play for this device now. Connect it first.",
+					"testAction": "Test now",
+					"notification": {
+						"channel": "Bluetooth auto-play",
+						"resumingTitle": "Resuming playback",
+						"connectedTo": "Connected to {{name}}",
+						"waitingForCall": "Waiting for the call to end",
+						"promptChannel": "Tap to play",
+						"promptTitle": "{{name}} connected",
+						"promptText": "Tap to start playback"
 					}
 				},
 				"integrations": {
