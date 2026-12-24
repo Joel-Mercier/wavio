@@ -908,6 +908,10 @@
 						"title": "Android Auto",
 						"description": "标签、主行、播放器按钮"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Start music when your car or headphones connect"
+					},
 					"library": {
 						"title": "音乐库",
 						"description": "扫描您的书库并查看其状态"
@@ -956,6 +960,59 @@
 						"title": "帮助与反馈",
 						"description": "报告一个错误，建议一个功能或提出一个问题"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Play when a device connects",
+					"enabledDescription": "Starts playback when one of the devices chosen below connects, even with Wavio closed. Does not work after a force stop.",
+					"permissionNotice": "Wavio needs the Nearby devices permission to list your paired devices and know when they connect.",
+					"permissionLabel": "Nearby devices",
+					"permissionDescription": "Allow it in Wavio's app settings",
+					"batteryLabel": "Battery optimization",
+					"batteryDescription": "Android can block auto-play while Wavio is battery-optimized. Set Wavio to \"Don't optimize\" or \"Unrestricted\".",
+					"openAction": "打开",
+					"devicesTitle": "Paired devices",
+					"noDevices": "No paired Bluetooth devices. Pair one in Android's Bluetooth settings first.",
+					"deviceOff": "Not used for auto-play",
+					"options": "Options",
+					"actionTitle": "What to play",
+					"actions": {
+						"queue": "Resume the queue",
+						"random": "Random mix",
+						"playlist": "A playlist",
+						"radio": "A radio station"
+					},
+					"actionDescriptions": {
+						"queue": "Picks up where you left off",
+						"random": "A random selection from your library",
+						"playlist": "Always starts the same playlist",
+						"radio": "Starts one of your favorite stations"
+					},
+					"playlistLabel": "歌单",
+					"playlistDescription": "Only on the server it comes from; on any other, the queue resumes",
+					"radioLabel": "Station",
+					"radioDescription": "One of your favorite stations",
+					"chooseTarget": "选择",
+					"delayLabel": "Delay",
+					"delayDescription": "Wait before playing, for head units that take a moment to be ready",
+					"volumeLabel": "音量",
+					"volumeDescription": "Set the media volume when this device connects",
+					"volumeUnchanged": "As is",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Insist if the device pauses",
+					"insistDescription": "Restarts playback, up to twice, if the device pauses it right after connecting. Pauses you make yourself are never overridden.",
+					"testLabel": "Test",
+					"testDescription": "Runs auto-play for this device now. Connect it first.",
+					"testAction": "Test now",
+					"notification": {
+						"channel": "Bluetooth auto-play",
+						"resumingTitle": "Resuming playback",
+						"connectedTo": "Connected to {{name}}",
+						"waitingForCall": "Waiting for the call to end",
+						"promptChannel": "Tap to play",
+						"promptTitle": "{{name}} connected",
+						"promptText": "Tap to start playback"
+					},
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "连接外部服务，丰富您的音乐库，并在其中发现音乐。",
@@ -1626,7 +1683,9 @@
 					"downloadsWifiOnlyLabel": "仅通过 Wi-Fi 下载",
 					"downloadsWifiOnlyDescription": "使用移动网络时暂停下载，Wi-Fi 连接后恢复下载。",
 					"streamOverLossyDownloadsLabel": "Wi-Fi 上没有流量的流",
-					"streamOverLossyDownloadsDescription": "当下载是无损轨道的压缩拷贝时，在未计量的 Wi-Fi下播放服务器原件。 只有当您的 Wi-Fi 音频质量和流媒体格式留下原始未触摸时才能应用。下载仍然离线并在移动数据上播放。",
+					"streamOverLossyDownloadsDescription": "When a download is a compressed copy of a lossless track, play the original from the server instead on unmetered Wi-Fi. Only applies when your Wi-Fi audio quality and streaming format leave the original untouched. Downloads still play offline, and on mobile data unless you allow it below.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Also on mobile data",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Stream the lossless original on mobile data and metered Wi-Fi too, when the audio quality and streaming format for that connection leave it untouched. Lossless files are large: an hour of CD-quality music uses about 300 to 600 MB of data, and hi-res much more.",
 					"trackCacheLabel": "预加载后续曲目",
 					"trackCacheDescription": "在队列中静默下载接下来的几首曲目，以便在信号不稳定的情况下播放仍能继续。这些副本是临时性的，会在您收听时被替换——它们并非已保存的下载内容。",
 					"trackCacheCountLabel": "需预取的曲目",
