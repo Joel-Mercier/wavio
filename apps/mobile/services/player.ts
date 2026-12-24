@@ -81,8 +81,10 @@ import type {
 } from "@/services/openSubsonic/types";
 import {
   clearInterruption,
+  forgetPosition,
   hasInterruption,
   interruptionSawOutage,
+  lastKnownPosition,
   manualResumePosition,
   noteConnectionLost,
   noteInterruption,
@@ -1337,6 +1339,7 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   positionTrackId = null;
+  forgetPosition();
   clearInterruption();
   if (!track) {
     player.pause();
@@ -1921,12 +1924,22 @@ function handlePlaybackStatus(status: AudioStatus) {
       // signal, and `hasTranscodeRetried` already guarantees the next one falls
       // through to the report path rather than looping.
       lastReportedPlaybackError = null;
+      // A track that broke mid-play carries on from where it stopped instead
+      // of starting over (issue #353).
+      const stoppedAt =
+        positionTrackId === current.id ? lastKnownPosition(current.id) : null;
       reportBreadcrumb("player", "transcode-fallback", {
         trackId: current.id,
         error: status.error,
         wasOffline: resolved.isOffline,
+        stoppedAt,
       });
-      loadTrack(current, true);
+      if (stoppedAt) {
+        reloadAt(current, stoppedAt);
+        if (playingBeforeError) player.play();
+      } else {
+        loadTrack(current, true);
+      }
       noteDropped();
       return;
     }

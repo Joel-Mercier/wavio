@@ -65,6 +65,11 @@ export function notePosition(trackId: string, seconds: number): void {
   if (outageStart?.trackId === trackId) outageStart = null;
 }
 
+/** A fresh load: where an earlier listen of the track stopped no longer applies. */
+export function forgetPosition(): void {
+  lastPosition = null;
+}
+
 export function lastKnownPosition(trackId: string): number | null {
   return lastPosition?.trackId === trackId ? lastPosition.seconds : null;
 }
