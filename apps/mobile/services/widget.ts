@@ -13,6 +13,7 @@ import {
   cachedArtworkUri,
   ensureArtworkCached,
 } from "@/services/lockScreenArtwork";
+import { subscribeEffectiveOnline } from "@/services/network";
 import {
   configurePlayback,
   skipNext,
@@ -29,7 +30,7 @@ import { hydratePlaybackStores } from "@/services/startupHydration";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useQueue from "@/stores/queue";
 import useRecentPlays, { type RecentPlay } from "@/stores/recentPlays";
-import { artworkUrl } from "@/utils/artwork";
+import { artworkUrl, queueTrackArtwork } from "@/utils/artwork";
 
 type WidgetNative = {
   updateNowPlaying: (payload: {
@@ -117,7 +118,20 @@ function widgetCover(url: string | null): string | null {
 }
 
 let lastTrackId: string | null = null;
+let lastCoverUrl: string | null = null;
 let lastNowPlayingToken = 0;
+
+function currentCoverUrl(): string | null {
+  const current = useQueue.getState().getCurrent();
+  if (!current) return null;
+  return (
+    queueTrackArtwork(current) ||
+    (typeof current.coverArt === "string" && current.coverArt
+      ? artworkUrl(current.coverArt)
+      : null) ||
+    null
+  );
+}
 
 async function pushNowPlaying() {
   if (!Native) return;
@@ -133,12 +147,8 @@ async function pushNowPlaying() {
     });
     return;
   }
-  const coverUrl =
-    (typeof current.artwork === "string" && current.artwork) ||
-    (typeof current.coverArt === "string" && current.coverArt
-      ? artworkUrl(current.coverArt)
-      : null) ||
-    null;
+  const coverUrl = currentCoverUrl();
+  lastCoverUrl = coverUrl;
   const isPlaying = getPlaybackSnapshot().playing;
   // Push the text/artwork straight away with whatever colour we can get for
   // free (a cached palette, else the default). Extracting the dominant colour
@@ -280,6 +290,10 @@ export function initWidget() {
     if (id === lastTrackId) return;
     lastTrackId = id;
     void pushNowPlaying();
+  });
+
+  subscribeEffectiveOnline(() => {
+    if (currentCoverUrl() !== lastCoverUrl) void pushNowPlaying();
   });
 
   subscribePlaybackState(() => {

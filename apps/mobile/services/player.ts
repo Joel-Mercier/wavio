@@ -184,7 +184,7 @@ import useQueue, {
   type QueueTrack,
   resolveSourceShuffle,
 } from "@/stores/queue";
-import { resolveOfflineTrackArtwork } from "@/utils/artwork";
+import { queueTrackArtwork } from "@/utils/artwork";
 import {
   locateInBook,
   nextChapterStart,
@@ -1099,25 +1099,6 @@ function toLockScreenMetadata(track: QueueTrack, artworkUrl?: string) {
   };
 }
 
-// The cover for the OS controls, resolved the way the UI resolves it
-// (hooks/useTrackArtwork) rather than read off the track. `track.artwork` is
-// baked at enqueue time by childToTrack, so offline it is a server URL that
-// can't be fetched — and it names the *track's* cover id, which nothing else in
-// the app ever requests, so neither the mirror below nor expo-image is holding
-// it. Offline this hands back the file:// the library sync cached instead.
-function lockScreenArtworkUrl(track: QueueTrack): string | undefined {
-  if (getIsEffectivelyOnline()) return track.artwork || undefined;
-  const { artworkCache, artworkAliases, downloadedCollections } =
-    useOffline.getState();
-  return (
-    resolveOfflineTrackArtwork(track, {
-      artworkCache,
-      artworkAliases,
-      downloadedCollections,
-    }) || undefined
-  );
-}
-
 // Mirror the cover locally and hand the OS controls the file, replacing whatever
 // artwork the initial metadata carried. See services/lockScreenArtwork.ts for
 // why the native fetch can't be authenticated. A cover the mirror can't get is
@@ -1157,7 +1138,7 @@ function nativeCanFetchArtwork(url: string): boolean {
 
 function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
   lockScreenTrackId = track.id;
-  const artwork = lockScreenArtworkUrl(track);
+  const artwork = queueTrackArtwork(track);
   const remoteArtwork = isRemoteArtwork(artwork) ? artwork : undefined;
   const localArtwork = artwork && /^file:/i.test(artwork) ? artwork : undefined;
   const cached = cachedArtworkUri(remoteArtwork, { verify: true });
@@ -1215,7 +1196,7 @@ function warmNextLockScreenArtwork() {
     nextIndex == null || nextIndex === currentIndex ? null : queue[nextIndex];
   if (!next || next.id === warmedNextTrackId) return;
   warmedNextTrackId = next.id;
-  void ensureArtworkCached(lockScreenArtworkUrl(next));
+  void ensureArtworkCached(queueTrackArtwork(next));
 }
 
 function clearLockScreen(p: AudioPlayer) {

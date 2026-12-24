@@ -75,9 +75,7 @@ type ArtworkMaps = {
   downloadedCollections: Record<string, { coverArt?: string }>;
 };
 
-// The cover a queue track should render while the server is unreachable. Split
-// out of useTrackArtwork so the resolution order is testable without a renderer.
-export const resolveOfflineTrackArtwork = (
+const cachedTrackArtwork = (
   track: ArtworkTrack,
   { artworkCache, artworkAliases, downloadedCollections }: ArtworkMaps,
 ): string | undefined => {
@@ -98,12 +96,20 @@ export const resolveOfflineTrackArtwork = (
   // by artworkCacheKey(), and on Navidrome those differ by the updated-at token
   // every album id carries (`al-<id>_<token>` vs `al-<id>`) — so a direct lookup
   // misses on the one backend this backstop exists for.
-  const cachedAlbum = resolveCachedArtwork(
-    albumCoverArt,
-    artworkCache,
-    artworkAliases,
-  );
-  if (cachedAlbum) return cachedAlbum;
+  return resolveCachedArtwork(albumCoverArt, artworkCache, artworkAliases);
+};
+
+// The cover a queue track should render while the server is unreachable. Split
+// out of useTrackArtwork so the resolution order is testable without a renderer.
+export const resolveOfflineTrackArtwork = (
+  track: ArtworkTrack,
+  maps: ArtworkMaps,
+): string | undefined => {
+  const cached = cachedTrackArtwork(track, maps);
+  if (cached) return cached;
+  const albumCoverArt = track.albumId
+    ? maps.downloadedCollections[track.albumId]?.coverArt
+    : undefined;
 
   // Nothing on disk. Fall back to the album's *server* URL rather than the
   // track's own, even though neither can be fetched offline: every list row and
@@ -116,4 +122,20 @@ export const resolveOfflineTrackArtwork = (
   if (albumCoverArt) return artworkUrl(albumCoverArt, ARTWORK_THUMB_SIZE);
 
   return track.artwork;
+};
+
+// The cover for a queue track outside React (the OS controls, the car, the
+// widget). `track.artwork` is baked at enqueue time by childToTrack, so offline
+// it is a server URL that can't be fetched. A cover the downloads or the
+// library sync cached wins even online: the device reconnects before the server
+// is reached again, and a server URL handed out in that window fails, which
+// Android Auto never asks for again.
+export const queueTrackArtwork = (track: ArtworkTrack): string | undefined => {
+  const { artworkCache, artworkAliases, downloadedCollections } =
+    useOffline.getState();
+  const maps = { artworkCache, artworkAliases, downloadedCollections };
+  const cached = cachedTrackArtwork(track, maps);
+  if (cached) return cached;
+  if (getIsEffectivelyOnline()) return track.artwork || undefined;
+  return resolveOfflineTrackArtwork(track, maps) || undefined;
 };
