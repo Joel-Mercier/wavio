@@ -3,6 +3,8 @@ import navidromeApiInstance from "@/services/navidrome";
 import { asList } from "@/services/navidrome/listBody";
 import type { NavidromeSong } from "@/services/navidrome/types";
 import type { Child, Songs } from "@/services/openSubsonic/types";
+import { useAuthBase } from "@/stores/auth";
+import { supportsArtistsIdFilter } from "@/utils/navidromeVersion";
 import type { SongSortField, SongSortType } from "@/utils/songSort";
 import { parseSortType } from "@/utils/sort";
 
@@ -126,18 +128,39 @@ export const getSongs = async ({
   };
 };
 
-// One page of an artist's tracks, in album then disc/track order. Filtered on
-// `album_artist_id` — the same set of albums getArtist lists (`artists_id`
-// would also pull in every guest appearance). Paged because a compilation
-// artist can own tens of thousands of tracks: Various Artists on a 100k-track
-// library is a 42 MB response in one call.
+// `artists_id` matches every track the artist is credited on, as album artist
+// or as track artist (a guest spot, a "CV:" credit), like Jellyfin's ArtistIds.
+// `album_artist_id` is only the first album artist, so it misses shared album
+// credits; it stays as the fallback for servers without `artists_id`.
+function artistSongsFilter(id: string): Record<string, string> {
+  return supportsArtistsIdFilter(useAuthBase.getState().serverVersion)
+    ? { artists_id: id }
+    : { album_artist_id: id };
+}
+
+function totalCount(headers: unknown): number | undefined {
+  const raw = (headers as Record<string, unknown> | undefined)?.[
+    "x-total-count"
+  ];
+  if (typeof raw !== "string" || raw.trim() === "") return undefined;
+  const total = Number(raw);
+  return Number.isFinite(total) ? total : undefined;
+}
+
+// One page of an artist's tracks, in album then disc/track order. Paged because
+// a compilation artist can own tens of thousands of tracks: Various Artists on
+// a 100k-track library is a 42 MB response in one call.
 export const getArtistSongs = async (
   id: string,
   { cursor = 0, size = 500 }: { cursor?: number; size?: number } = {},
-): Promise<{ artistSongs: { song: Child[] }; nextCursor?: number }> => {
+): Promise<{
+  artistSongs: { song: Child[] };
+  nextCursor?: number;
+  total?: number;
+}> => {
   const rsp = await navidromeApiInstance.get<NavidromeSong[]>("/song", {
     params: {
-      album_artist_id: id,
+      ...artistSongsFilter(id),
       _sort: "album",
       _order: "ASC",
       _start: cursor,
@@ -145,9 +168,13 @@ export const getArtistSongs = async (
     },
   });
   const song = asList<NavidromeSong>(rsp.data).map(mapNavidromeSongToChild);
+  const total = totalCount(rsp.headers);
+  const next = cursor + song.length;
+  const hasMore = song.length > 0 && (total == null || next < total);
   return {
     artistSongs: { song },
-    nextCursor: song.length > 0 ? cursor + song.length : undefined,
+    nextCursor: hasMore ? next : undefined,
+    total,
   };
 };
 

@@ -8,6 +8,7 @@ import {
   getArtistAppearances,
   getArtistInfo,
   getArtistInfo2,
+  getArtistSongCount,
   getArtistSongs,
   getArtists,
   getGenres,
@@ -114,6 +115,15 @@ export const useInfiniteArtistSongs = (id: string) => {
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: !!id,
+  });
+};
+
+export const useArtistSongCount = (id: string) => {
+  return useQuery({
+    queryKey: ["artistSongCount", id],
+    queryFn: () => getArtistSongCount(id),
+    enabled: !!id,
+    refetchOnMount: "always",
   });
 };
 
