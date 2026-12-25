@@ -5,7 +5,15 @@
 const mockSubsonicRequest = jest.fn();
 const mockJellyfinGet = jest.fn();
 const mockNavidromeGet = jest.fn();
-const mockAuth = { serverType: "navidrome", hasNavidromeNative: true };
+const mockAuth: {
+  serverType: string;
+  hasNavidromeNative: boolean;
+  serverVersion: string | null;
+} = {
+  serverType: "navidrome",
+  hasNavidromeNative: true,
+  serverVersion: "0.65.0 (abc1234)",
+};
 
 jest.mock("@/config/storage", () => {
   const make = () => ({
@@ -58,7 +66,10 @@ jest.mock("@/config/i18n", () => ({
   default: { t: (key: string) => key },
 }));
 
-import { getArtistSongs } from "@/services/backend/browsing";
+import {
+  getArtistSongCount,
+  getArtistSongs,
+} from "@/services/backend/browsing";
 import { getArtistSongs as jellyfinGetArtistSongs } from "@/services/jellyfin/browsing";
 import { getArtistSongs as navidromeGetArtistSongs } from "@/services/navidrome/songs";
 import { getArtistSongs as subsonicGetArtistSongs } from "@/services/openSubsonic/browsing";
@@ -89,10 +100,11 @@ beforeEach(() => {
   mockNavidromeGet.mockReset();
   mockAuth.serverType = "navidrome";
   mockAuth.hasNavidromeNative = true;
+  mockAuth.serverVersion = "0.65.0 (abc1234)";
 });
 
 describe("navidrome getArtistSongs", () => {
-  it("pages the native song list by album artist, in album order", async () => {
+  it("pages every track the artist is credited on, in album order", async () => {
     mockNavidromeGet.mockResolvedValue({ data: [{ id: "a" }, { id: "b" }] });
 
     const rsp = await navidromeGetArtistSongs("va", { cursor: 500, size: 500 });
@@ -102,12 +114,50 @@ describe("navidrome getArtistSongs", () => {
     const [path, config] = mockNavidromeGet.mock.calls[0];
     expect(path).toBe("/song");
     expect(config.params).toEqual({
-      album_artist_id: "va",
+      artists_id: "va",
       _sort: "album",
       _order: "ASC",
       _start: 500,
       _end: 1000,
     });
+  });
+
+  it.each(["0.55.2 (abc1234)", null])(
+    "filters by album artist on a server without artists_id (%s)",
+    async (version) => {
+      mockAuth.serverVersion = version;
+      mockNavidromeGet.mockResolvedValue({ data: [] });
+
+      await navidromeGetArtistSongs("va");
+
+      const params = mockNavidromeGet.mock.calls[0][1].params;
+      expect(params.album_artist_id).toBe("va");
+      expect(params).not.toHaveProperty("artists_id");
+    },
+  );
+
+  it("reports the total and stops once it is reached", async () => {
+    mockNavidromeGet.mockResolvedValue({
+      data: [{ id: "a" }, { id: "b" }],
+      headers: { "x-total-count": "502" },
+    });
+
+    const rsp = await navidromeGetArtistSongs("va", { cursor: 500 });
+
+    expect(rsp.total).toBe(502);
+    expect(rsp.nextCursor).toBeUndefined();
+  });
+
+  it("ignores an empty total header", async () => {
+    mockNavidromeGet.mockResolvedValue({
+      data: [{ id: "a" }],
+      headers: { "x-total-count": "" },
+    });
+
+    const rsp = await navidromeGetArtistSongs("va");
+
+    expect(rsp.total).toBeUndefined();
+    expect(rsp.nextCursor).toBe(1);
   });
 
   it("stops on an empty page", async () => {
@@ -172,6 +222,7 @@ describe("jellyfin getArtistSongs", () => {
     });
     const rsp = await jellyfinGetArtistSongs("ar", { cursor: 4, size: 2 });
     expect(rsp.nextCursor).toBeUndefined();
+    expect(rsp.total).toBe(5);
   });
 });
 
@@ -196,5 +247,40 @@ describe("backend getArtistSongs dispatch", () => {
     stubDiscography(1);
     await getArtistSongs("ar", { cursor: 0 });
     expect(mockNavidromeGet).not.toHaveBeenCalled();
+  });
+});
+
+describe("backend getArtistSongCount", () => {
+  it("reads the native total from a one-row page", async () => {
+    mockNavidromeGet.mockResolvedValue({
+      data: [{ id: "a" }],
+      headers: { "x-total-count": "587" },
+    });
+
+    await expect(getArtistSongCount("ar")).resolves.toBe(587);
+    expect(mockNavidromeGet.mock.calls[0][1].params).toMatchObject({
+      artists_id: "ar",
+      _start: 0,
+      _end: 1,
+    });
+  });
+
+  it("reads Jellyfin's TotalRecordCount", async () => {
+    mockAuth.serverType = "jellyfin";
+    mockJellyfinGet.mockResolvedValue({
+      data: { Items: [{ Id: "a" }], TotalRecordCount: 42 },
+    });
+
+    await expect(getArtistSongCount("ar")).resolves.toBe(42);
+    expect(mockJellyfinGet.mock.calls[0][1].params).toMatchObject({
+      Limit: 1,
+    });
+  });
+
+  it("has no total without the native session, and fetches nothing", async () => {
+    mockAuth.hasNavidromeNative = false;
+    await expect(getArtistSongCount("ar")).resolves.toBeNull();
+    expect(mockNavidromeGet).not.toHaveBeenCalled();
+    expect(mockSubsonicRequest).not.toHaveBeenCalled();
   });
 });

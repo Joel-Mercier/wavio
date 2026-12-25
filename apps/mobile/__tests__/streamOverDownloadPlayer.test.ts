@@ -28,7 +28,8 @@ const authState = {
   serverType: "opensubsonic",
 };
 
-const network = { unmetered: true, online: true };
+const network = { unmetered: true, online: true, cellular: false };
+const mockConnectionTypeListeners = new Set<() => void>();
 const cachedUris: Record<string, string> = {};
 const transcode = { active: false };
 
@@ -97,9 +98,17 @@ jest.mock("@/services/network", () => ({
   getServerReachable: () => true,
   getIsEffectivelyOnline: () => network.online,
   getIsUnmeteredNetwork: () => network.unmetered,
+  getEffectiveMaxBitRate: (wifi: number | null, cellular: number | null) =>
+    network.cellular ? (cellular ?? wifi) : wifi,
+  getEffectiveStreamingFormat: (wifi: string, cellular: string) =>
+    network.cellular && cellular !== "same" ? cellular : wifi,
   probeServer: jest.fn(),
   subscribeRouteSwap: jest.fn(() => jest.fn()),
   subscribeUnmeteredNetwork: jest.fn(() => jest.fn()),
+  subscribeConnectionType: (cb: () => void) => {
+    mockConnectionTypeListeners.add(cb);
+    return () => mockConnectionTypeListeners.delete(cb);
+  },
   subscribeEffectiveOnline: jest.fn(() => jest.fn()),
 }));
 jest.mock("@/services/trackCache", () => ({
@@ -186,13 +195,17 @@ beforeEach(() => {
   authState.serverType = "opensubsonic";
   network.unmetered = true;
   network.online = true;
+  network.cellular = false;
   transcode.active = false;
   for (const key of Object.keys(cachedUris)) delete cachedUris[key];
   __resetDecodeFallbacks();
   useAppBase.setState({
     streamOverLossyDownloads: true,
+    streamOverLossyDownloadsOnMobileData: false,
     streamingFormat: "raw",
     maxBitRate: null,
+    cellularStreamingFormat: "same",
+    cellularMaxBitRate: null,
   });
   player.replace.mockClear();
   player.play.mockClear();
@@ -275,6 +288,14 @@ describe("stream instead of a lossy download", () => {
     useAppBase.setState({ streamOverLossyDownloads: false });
     playTracks([track("a2")]);
     expect(lastUri()).toBe("/data/a2.opus");
+  });
+
+  it("streams on mobile data when allowed", () => {
+    Object.assign(network, { unmetered: false, cellular: true });
+    useAppBase.setState({ streamOverLossyDownloadsOnMobileData: true });
+    download("a7");
+    playTracks([track("a7")]);
+    expect(lastUri()).toBe("https://server/stream/a7");
   });
 
   it.each([
@@ -455,6 +476,48 @@ describe("settings changes while a track is loaded", () => {
     player.currentTime = 42;
     useAppBase.setState(settings);
     expect(lastUri()).toBe("/data/s1.opus");
+    expect(player.seekTo).toHaveBeenLastCalledWith(42);
+  });
+
+  it.each([
+    [
+      "mobile data streaming is turned off",
+      { streamOverLossyDownloadsOnMobileData: false },
+    ],
+    ["mobile data gets a bitrate cap", { cellularMaxBitRate: 320 }],
+    [
+      "mobile data gets a lossy format",
+      { cellularStreamingFormat: "opus" as const },
+    ],
+  ])(
+    "moves a stream on mobile data to the download when %s",
+    (_name, settings) => {
+      Object.assign(network, { unmetered: false, cellular: true });
+      useAppBase.setState({ streamOverLossyDownloadsOnMobileData: true });
+      download("s3");
+      playTracks([track("s3")]);
+      expect(lastUri()).toBe("https://server/stream/s3");
+      player.currentTime = 42;
+      useAppBase.setState(settings);
+      expect(lastUri()).toBe("/data/s3.opus");
+      expect(player.seekTo).toHaveBeenLastCalledWith(42);
+    },
+  );
+
+  it("moves a stream to the download when metered Wi-Fi gives way to cellular", () => {
+    Object.assign(network, { unmetered: false, cellular: false });
+    useAppBase.setState({
+      streamOverLossyDownloadsOnMobileData: true,
+      cellularStreamingFormat: "opus",
+    });
+    download("s4");
+    playTracks([track("s4")]);
+    expect(lastUri()).toBe("https://server/stream/s4");
+    player.playing = true;
+    player.currentTime = 42;
+    network.cellular = true;
+    for (const cb of mockConnectionTypeListeners) cb();
+    expect(lastUri()).toBe("/data/s4.opus");
     expect(player.seekTo).toHaveBeenLastCalledWith(42);
   });
 

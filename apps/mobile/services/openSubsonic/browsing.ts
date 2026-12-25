@@ -282,23 +282,33 @@ export const getArtistAppearances = async (
       songCount: 500,
       musicFolderIds,
     }),
-    // Raw call on purpose: a failed envelope just skips the own-albums filter
-    // below instead of throwing like subsonicRequest would.
+    // Raw call on purpose: a failed envelope falls back to each song's album
+    // artists below instead of throwing like subsonicRequest would.
     openSubsonicApiInstance.get<
       OpenSubsonicResponse<{ artist: ArtistWithAlbumsID3 }>
     >("/rest/getArtist", { params: { id } }),
   ]);
+  const ownAlbumsKnown = artistRsp.data["subsonic-response"]?.status === "ok";
   const ownAlbumIds = new Set<string>();
-  if (artistRsp.data["subsonic-response"]?.status === "ok") {
+  if (ownAlbumsKnown) {
     for (const a of artistRsp.data["subsonic-response"].artist.album ?? []) {
       ownAlbumIds.add(a.id);
     }
   }
   const seen = new Set<string>();
   for (const song of searchRsp.searchResult3?.song ?? []) {
-    if (!song.albumId || song.artistId === id) continue;
-    if (ownAlbumIds.has(song.albumId) || seen.has(song.albumId)) continue;
-    if (!song.artists?.some((a) => a.id === id)) continue;
+    if (!song.albumId || seen.has(song.albumId)) continue;
+    if (ownAlbumIds.has(song.albumId)) continue;
+    const credited = song.artists?.length
+      ? song.artists.some((a) => a.id === id)
+      : song.artistId === id;
+    if (!credited) continue;
+    // Without the discography, only the song's own album artists can tell an
+    // appearance from one of the artist's albums.
+    const isOwnAlbum = song.albumArtists?.length
+      ? song.albumArtists.some((a) => a.id === id)
+      : !ownAlbumsKnown;
+    if (isOwnAlbum) continue;
     seen.add(song.albumId);
     album.push({
       id: song.albumId,

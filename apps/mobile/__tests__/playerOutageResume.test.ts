@@ -116,10 +116,12 @@ jest.mock("@/services/network", () => {
   return {
     getIsOnline: () => state.online,
     getServerReachable: () => state.online,
+    getIsUnmeteredNetwork: () => true,
     getIsEffectivelyOnline: () => state.online,
     probeServer: jest.fn(async () => undefined),
     subscribeRouteSwap: jest.fn(() => jest.fn()),
     subscribeUnmeteredNetwork: jest.fn(() => jest.fn()),
+    subscribeConnectionType: jest.fn(() => jest.fn()),
     subscribeEffectiveOnline: (cb: () => void) => {
       listeners.add(cb);
       return () => listeners.delete(cb);
@@ -127,6 +129,10 @@ jest.mock("@/services/network", () => {
     USER_AGENT: "test",
   };
 });
+jest.mock("@/services/offline/downloadDestination", () => ({
+  ...jest.requireActual("@/services/offline/downloadDestination"),
+  downloadedFileIsReadable: () => true,
+}));
 jest.mock("@/config/i18n", () => ({
   __esModule: true,
   default: { t: (key: string) => key, language: "en" },
@@ -138,6 +144,11 @@ import {
   resetOutageResumeForTests,
 } from "@/services/outageResume";
 import {
+  __resetDecodeFallbacks,
+  clearTranscodeRetried,
+  noteTranscodeRetried,
+} from "@/services/playback/decodeFallback";
+import {
   pause,
   play,
   playTracks,
@@ -146,6 +157,7 @@ import {
   togglePlayPause,
 } from "@/services/player";
 import { armResume } from "@/services/resumePositions";
+import useOffline, { type OfflineTrack } from "@/stores/offline";
 import useQueue, { type QueueTrack } from "@/stores/queue";
 
 // biome-ignore lint/suspicious/noExplicitAny: test-only handle on the engine
@@ -189,8 +201,10 @@ let nowSpy: jest.SpyInstance;
 let now = 1_000_000;
 
 // Plays "a" to `at` seconds, then the connection drops and the engine fails
-// the stream the way it does when its buffer runs dry.
-function dropMidTrack(at: number, { playing = true } = {}) {
+// the stream the way it does when its buffer runs dry. With the track's one
+// transcode retry already spent, the failure leaves the dead source loaded.
+function dropMidTrack(at: number, { playing = true, retrySpent = false } = {}) {
+  if (retrySpent) noteTranscodeRetried("a");
   playTracks([song("a")], 0);
   player.playing = playing;
   emitStatus({
@@ -207,6 +221,7 @@ function dropMidTrack(at: number, { playing = true } = {}) {
     error: "Source error",
     playbackState: "idle",
   });
+  if (retrySpent) clearTranscodeRetried("a");
   player.replace.mockClear();
   player.seekTo.mockClear();
   player.play.mockClear();
@@ -221,6 +236,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   resetOutageResumeForTests();
+  __resetDecodeFallbacks();
   now = 1_000_000;
   nowSpy = jest.spyOn(Date, "now").mockImplementation(() => now);
   useQueue.setState({
@@ -236,6 +252,7 @@ beforeEach(() => {
   player.duration = 0;
   player.playing = false;
   armResume(null);
+  useOffline.setState({ downloadedTracks: {} } as never);
   net.set(true);
   stopWatch = startLoadedSourceWatch();
 });
@@ -321,8 +338,15 @@ describe("a stream that died while the server was away", () => {
     expect(player.play).toHaveBeenCalled();
   });
 
-  test("a play from outside the app that restarts at 0 is put back", () => {
+  test("a play from outside the app after the retry keeps the stop position", () => {
     dropMidTrack(300);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 2, duration: 1200 });
+    expect(player.replace).not.toHaveBeenCalled();
+  });
+
+  test("a play from outside the app that restarts at 0 is put back", () => {
+    dropMidTrack(300, { retrySpent: true });
     now += OUTAGE_AUTO_RESUME_MAX_MS + 1000;
     // The lock screen's play button reaches the engine without going through
     // the player service: the dead source starts over from the beginning.
@@ -343,7 +367,7 @@ describe("a stream that died while the server was away", () => {
   });
 
   test("a restart at 0 that fails again still remembers where it really stopped", () => {
-    dropMidTrack(300);
+    dropMidTrack(300, { retrySpent: true });
     player.playing = true;
     emitStatus({ playing: true, currentTime: 2, duration: 1200 });
     expectReloadedAt(300);
@@ -404,7 +428,7 @@ describe("after the track plays again", () => {
   });
 
   test("a later outage in the same track resumes from the later position", () => {
-    dropMidTrack(300);
+    dropMidTrack(300, { retrySpent: true });
     player.playing = true;
     emitStatus({ playing: true, currentTime: 299, duration: 1200 });
     emitStatus({ playing: true, currentTime: 600, duration: 1200 });
@@ -425,10 +449,10 @@ describe("after the track plays again", () => {
 
 describe("a stream that failed while the server stayed reachable", () => {
   // The original breaks at the same place every time (the file, not the
-  // connection): the transcode fallback starts from 0, and the stop position is
-  // restored on the transcode instead of going back to the original.
-  function failOriginalAt(at: number) {
-    playTracks([song("a")], 0);
+  // connection): the transcode fallback carries on from the stop position
+  // instead of going back to the original.
+  function failOriginalAt(at: number, id = "a") {
+    playTracks([song(id)], 0);
     player.playing = true;
     emitStatus({
       playing: true,
@@ -455,9 +479,84 @@ describe("a stream that failed while the server stayed reachable", () => {
     const urls = player.replace.mock.calls.map(([source]: [{ uri: string }]) =>
       JSON.stringify(source),
     );
-    expect(urls).toHaveLength(2);
-    expect(urls[0]).toContain("offset=0&transcode=true");
-    expect(urls[1]).toContain("offset=300&transcode=true");
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("offset=300&transcode=true");
+  });
+
+  test("a track that broke while paused stays paused on the transcode", () => {
+    playTracks([song("paused")], 0);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 300, duration: 1200 });
+    pause();
+    player.playing = false;
+    emitStatus({ playing: false, currentTime: 300, duration: 1200 });
+    player.replace.mockClear();
+    player.play.mockClear();
+    emitStatus({
+      playing: false,
+      currentTime: 0,
+      error: "Source error",
+      playbackState: "idle",
+    });
+    expect(JSON.stringify(player.replace.mock.calls)).toContain(
+      "offset=300&transcode=true",
+    );
+    expect(player.play).not.toHaveBeenCalled();
+  });
+
+  test("starts the transcode over when the track failed before it played", () => {
+    playTracks([song("fresh")], 0);
+    player.replace.mockClear();
+    emitStatus({
+      playing: false,
+      currentTime: 0,
+      error: "Source error",
+      playbackState: "idle",
+    });
+    expect(JSON.stringify(player.replace.mock.calls)).toContain(
+      "offset=0&transcode=true",
+    );
+  });
+
+  test("starts the transcode over when a replay of the track failed at once", () => {
+    playTracks([song("replay")], 0);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 300, duration: 1200 });
+    playTracks([song("b")], 0);
+    playTracks([song("replay")], 0);
+    player.replace.mockClear();
+    player.playing = false;
+    emitStatus({
+      playing: false,
+      currentTime: 0,
+      error: "Source error",
+      playbackState: "idle",
+    });
+    expect(JSON.stringify(player.replace.mock.calls)).toContain(
+      "offset=0&transcode=true",
+    );
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: 0.5, duration: 1200 });
+    expect(player.replace).toHaveBeenCalledTimes(1);
+  });
+
+  test("a download that breaks mid-play carries on from the stop position", () => {
+    useOffline.setState({
+      downloadedTracks: {
+        dl: {
+          id: "dl",
+          title: "dl",
+          duration: 1200,
+          path: "/data/dl.flac",
+          size: 1,
+          downloadedAt: "2026-12-01T00:00:00Z",
+          fileSuffix: "flac",
+        } as OfflineTrack,
+      },
+    } as never);
+    failOriginalAt(300, "dl");
+    const urls = JSON.stringify(player.replace.mock.calls);
+    expect(urls).toContain("stream/dl?offset=300&transcode=true");
   });
 
   test("resumes the original when the connection was lost after the failure", () => {

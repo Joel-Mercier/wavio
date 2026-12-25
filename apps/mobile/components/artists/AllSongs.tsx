@@ -26,7 +26,11 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
-import { useArtist, useInfiniteArtistSongs } from "@/hooks/backend/useBrowsing";
+import {
+  useArtist,
+  useArtistSongCount,
+  useInfiniteArtistSongs,
+} from "@/hooks/backend/useBrowsing";
 import { useHasPlayableTracks, useOfflineTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
 import useImageColors from "@/hooks/useImageColors";
@@ -95,15 +99,21 @@ export default function AllSongs() {
   const songs = offlineFallbackActive ? offlineSongs : serverSongs;
   const isLoading = isLoadingServer && !offlineFallbackActive;
   const error = offlineFallbackActive ? null : serverError;
-  // Summed from the discography, so the count is right before every page is in.
+  const songCountQuery = useArtistSongCount(id);
+  const awaitingSongCount =
+    songCountQuery.isPending && songCountQuery.fetchStatus === "fetching";
   const discographySongCount = useMemo(
     () => (albums ?? []).reduce((total, a) => total + (a.songCount ?? 0), 0),
     [albums],
   );
   const songCount =
-    !offlineFallbackActive && (isLoading || hasNextPage)
-      ? Math.max(discographySongCount, songs.length)
-      : songs.length;
+    offlineFallbackActive || !(isLoading || hasNextPage)
+      ? songs.length
+      : (songsData?.pages[0]?.total ??
+        songCountQuery.data ??
+        (awaitingSongCount
+          ? null
+          : Math.max(discographySongCount, songs.length)));
   const addRecentPlay = useRecentPlays((store) => store.addRecentPlay);
   const colors = useImageColors(
     data?.artist?.coverArt
@@ -292,7 +302,9 @@ export default function AllSongs() {
             </LinearGradient>
             <VStack className="px-6 bg-black">
               <Text className="text-primary-100 mt-4" numberOfLines={1}>
-                {t("app.shared.songCount", { count: songCount })}
+                {songCount == null
+                  ? "\u00a0"
+                  : t("app.shared.songCount", { count: songCount })}
               </Text>
               <HStack className="items-center justify-end my-4">
                 <HStack className="items-center gap-x-4">

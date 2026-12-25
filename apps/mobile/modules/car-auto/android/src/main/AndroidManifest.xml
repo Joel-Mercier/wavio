@@ -1,5 +1,28 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Bluetooth auto-play: connection broadcasts and the paired-device list. -->
+  <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
   <application>
+    <!--
+      Exported because the senders are the system's Bluetooth stack; these are
+      protected broadcasts, so no other app can forge them.
+    -->
+    <receiver
+      android:name="expo.modules.carauto.BluetoothResumeReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+        <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+        <action android:name="android.bluetooth.a2dp.profile.action.CONNECTION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
+    <service
+      android:name="expo.modules.carauto.BluetoothResumeService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+
     <service
       android:name="expo.modules.carauto.WavioCarBrowserService"
       android:exported="true"

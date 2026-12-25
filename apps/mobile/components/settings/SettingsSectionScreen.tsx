@@ -4,6 +4,7 @@ import { withFeatureGate } from "@/components/FeatureGate";
 import AndroidAutoSection from "@/components/settings/sections/AndroidAutoSection";
 import AppearanceSection from "@/components/settings/sections/AppearanceSection";
 import BackupRestoreSection from "@/components/settings/sections/BackupRestoreSection";
+import BluetoothResumeSection from "@/components/settings/sections/BluetoothResumeSection";
 import DownloadersSection from "@/components/settings/sections/DownloadersSection";
 import DownloadsOfflineSection from "@/components/settings/sections/DownloadsOfflineSection";
 import IntegrationsSection from "@/components/settings/sections/IntegrationsSection";
@@ -19,6 +20,7 @@ import UpdatesSection from "@/components/settings/sections/UpdatesSection";
 const SECTIONS: Record<string, React.ComponentType> = {
   playback: PlaybackAudioSection,
   androidAuto: AndroidAutoSection,
+  bluetooth: BluetoothResumeSection,
   library: MusicLibrarySection,
   downloads: DownloadsOfflineSection,
   downloaders: DownloadersSection,
