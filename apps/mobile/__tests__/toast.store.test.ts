@@ -4,6 +4,9 @@ jest.mock("@gluestack-ui/core/overlay/creator", () => ({
 jest.mock("@gluestack-ui/utils/hooks", () => ({
   useKeyboardBottomInset: () => 0,
 }));
+jest.mock("@/components/ui/toast/SwipeToDismiss", () => ({
+  SwipeToDismiss: ({ children }: { children: unknown }) => children,
+}));
 jest.mock("react-native-safe-area-context", () => ({
   initialWindowMetrics: null,
   SafeAreaProvider: ({ children }: { children: unknown }) => children,
@@ -53,6 +56,21 @@ describe("toast store", () => {
     const id = useToast().show({ render, duration: null });
     jest.advanceTimersByTime(60_000);
     expect(state().visibleToasts[id]).toBe(true);
+  });
+
+  test("exposes when the toast expires, or nothing when it never does", () => {
+    jest.setSystemTime(10_000);
+    const toast = useToast();
+    toast.show({ id: "undo", placement: "top", render, duration: 6000 });
+    expect(state().toastInfo.top?.[0].timing).toEqual({
+      duration: 6000,
+      expiresAt: 16_000,
+    });
+    jest.advanceTimersByTime(2000);
+    toast.show({ id: "undo", placement: "top", render, duration: 6000 });
+    expect(state().toastInfo.top?.[0].timing?.expiresAt).toBe(18_000);
+    toast.show({ id: "undo", placement: "top", render, duration: null });
+    expect(state().toastInfo.top?.[0].timing).toBeNull();
   });
 
   test("showing an existing id replaces it", () => {

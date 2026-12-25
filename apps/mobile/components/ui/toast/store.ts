@@ -20,8 +20,14 @@ export interface ToastOptions {
   onCloseComplete?: () => void;
 }
 
+export interface ToastTiming {
+  duration: number;
+  expiresAt: number;
+}
+
 export interface ToastEntry {
   id: string;
+  timing: ToastTiming | null;
   component: ReactNode;
   config: ToastOptions;
 }
@@ -101,6 +107,8 @@ function showToast(options: ToastOptions): string {
   if (!render) return id;
 
   const component = render({ id });
+  const timing =
+    duration === null ? null : { duration, expiresAt: Date.now() + duration };
   clearHideTimer(id);
   useToastStore.setState((state) => {
     const toastInfo = { ...state.toastInfo };
@@ -111,7 +119,7 @@ function showToast(options: ToastOptions): string {
     }
     toastInfo[placement] = [
       ...(toastInfo[placement] ?? []),
-      { component, id, config: options },
+      { component, id, timing, config: options },
     ];
     return {
       toastInfo,

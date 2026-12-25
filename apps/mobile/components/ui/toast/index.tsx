@@ -1,18 +1,52 @@
-"use client";
-import type { VariantProps } from "@gluestack-ui/utils/nativewind-utils";
+import Check from "lucide-react-native/icons/check";
+import ExclamationMark from "lucide-react-native/icons/exclamation-mark";
 import {
-  tva,
-  useStyleContext,
-  withStyleContext,
-} from "@gluestack-ui/utils/nativewind-utils";
-import React from "react";
-import { AccessibilityInfo, Text, View } from "react-native";
-import Animated, { SlideInUp } from "react-native-reanimated";
-import { withUniwind } from "uniwind";
-import { useToast } from "./store";
-import { ToastList } from "./ToastList";
+  Children,
+  type ComponentProps,
+  isValidElement,
+  type ReactNode,
+  use,
+  useEffect,
+  useState,
+} from "react";
+import {
+  AccessibilityInfo,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  SlideInUp,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Uniwind, withUniwind } from "uniwind";
+import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { cn } from "@/utils/tailwind";
+import { type ToastTiming, useToast } from "./store";
+import { ToastList, ToastTimingContext } from "./ToastList";
 
-function ToastProvider({ children }: { children?: React.ReactNode }) {
+const StyledAnimatedView = withUniwind(Animated.View);
+
+const SCREEN_MARGIN = 14;
+const MAX_WIDTH = 448;
+const ICON_SIZE = 18;
+const LINE_HEIGHT = 22;
+
+type ToastTone = "success" | "error" | "info";
+
+const TONES: Record<ToastTone, { card: string; progress: string }> = {
+  success: { card: "bg-emerald-800", progress: "bg-emerald-500" },
+  error: { card: "bg-red-800", progress: "bg-red-400" },
+  info: { card: "bg-blue-800", progress: "bg-blue-400" },
+};
+
+function ToastProvider({ children }: { children?: ReactNode }) {
   return (
     <>
       {children}
@@ -21,245 +55,162 @@ function ToastProvider({ children }: { children?: React.ReactNode }) {
   );
 }
 
-const SCOPE = "TOAST";
-const AnimatedView = Animated.createAnimatedComponent(View);
-const StyledAnimatedView = withUniwind(AnimatedView);
-const toastStyle = tva({
-  base: "p-4 m-1 rounded-md gap-1 web:pointer-events-auto border-border",
-  variants: {
-    action: {
-      error: "bg-red-800 text-white",
-      warning: "bg-popover text-popover-foreground",
-      success: "bg-emerald-800 text-popover-foreground",
-      info: "bg-popover text-popover-foreground",
-      muted: "bg-popover text-popover-foreground",
-    },
-
-    variant: {
-      solid: "border border-border shadow-soft-4",
-      outline: "border border-border bg-popover",
-    },
-  },
-});
-
-const toastTitleStyle = tva({
-  base: "font-medium font-body tracking-md text-left",
-  variants: {
-    isTruncated: {
-      true: "",
-    },
-    bold: {
-      true: "font-bold",
-    },
-    underline: {
-      true: "underline",
-    },
-    strikeThrough: {
-      true: "line-through",
-    },
-    size: {
-      "2xs": "text-2xs",
-      xs: "text-xs",
-      sm: "text-sm",
-      md: "text-base",
-      lg: "text-lg",
-      xl: "text-xl",
-      "2xl": "text-2xl",
-      "3xl": "text-3xl",
-      "4xl": "text-4xl",
-      "5xl": "text-5xl",
-      "6xl": "text-6xl",
-    },
-  },
-  parentVariants: {
-    variant: {
-      solid: "",
-      outline: "text-foreground",
-    },
-    action: {
-      error: "text-white",
-      warning: "",
-      success: "",
-      info: "",
-      muted: "",
-    },
-  },
-  parentCompoundVariants: [
-    {
-      variant: "solid",
-      action: "error",
-      class: "text-white",
-    },
-    {
-      variant: "solid",
-      action: "warning",
-      class: "text-accent-foreground",
-    },
-    {
-      variant: "solid",
-      action: "success",
-      class: "text-secondary-foreground",
-    },
-    {
-      variant: "solid",
-      action: "info",
-      class: "text-popover-foreground",
-    },
-    {
-      variant: "solid",
-      action: "muted",
-      class: "text-muted-foreground",
-    },
-    {
-      variant: "outline",
-      action: "error",
-      class: "text-destructive",
-    },
-    {
-      variant: "outline",
-      action: "warning",
-      class: "text-accent-foreground",
-    },
-    {
-      variant: "outline",
-      action: "success",
-      class: "text-secondary-foreground",
-    },
-    {
-      variant: "outline",
-      action: "info",
-      class: "text-popover-foreground",
-    },
-    {
-      variant: "outline",
-      action: "muted",
-      class: "text-muted-foreground",
-    },
-  ],
-});
-
-const toastDescriptionStyle = tva({
-  base: "font-normal font-body tracking-md text-left",
-  variants: {
-    isTruncated: {
-      true: "",
-    },
-    bold: {
-      true: "font-bold",
-    },
-    underline: {
-      true: "underline",
-    },
-    strikeThrough: {
-      true: "line-through",
-    },
-    size: {
-      "2xs": "text-2xs",
-      xs: "text-xs",
-      sm: "text-sm",
-      md: "text-base",
-      lg: "text-lg",
-      xl: "text-xl",
-      "2xl": "text-2xl",
-      "3xl": "text-3xl",
-      "4xl": "text-4xl",
-      "5xl": "text-5xl",
-      "6xl": "text-6xl",
-    },
-  },
-  parentVariants: {
-    variant: {
-      solid: "text-white",
-      outline: "text-muted-foreground",
-    },
-  },
-});
-
-const Root = withStyleContext(StyledAnimatedView, SCOPE);
-type IToastProps = React.ComponentProps<typeof Root> & {
-  className?: string;
-} & VariantProps<typeof toastStyle>;
-
-const Toast = React.forwardRef<React.ComponentRef<typeof Root>, IToastProps>(
-  function Toast(
-    { className, variant = "solid", action = "muted", ...props },
-    ref,
-  ) {
-    return (
-      <Root
-        ref={ref}
-        entering={SlideInUp}
-        className={toastStyle({ variant, action, class: className })}
-        context={{ variant, action }}
-        {...props}
-      />
-    );
-  },
-);
-
-type IToastTitleProps = React.ComponentProps<typeof Text> & {
-  className?: string;
-} & VariantProps<typeof toastTitleStyle>;
-
-const ToastTitle = React.forwardRef<
-  React.ComponentRef<typeof Text>,
-  IToastTitleProps
->(function ToastTitle({ className, size = "md", children, ...props }, ref) {
-  const { variant: parentVariant, action: parentAction } =
-    useStyleContext(SCOPE);
-  React.useEffect(() => {
-    // Issue from react-native side
-    // Hack for now, will fix this later
-    AccessibilityInfo.announceForAccessibility(children as string);
-  }, [children]);
-
+function ToneIcon({ tone, color }: { tone: ToastTone; color: string }) {
+  const Icon = tone === "success" ? Check : ExclamationMark;
   return (
-    <Text
-      {...props}
-      ref={ref}
-      aria-live="assertive"
-      aria-atomic="true"
-      role="alert"
-      className={toastTitleStyle({
-        size,
-        class: className,
-        parentVariants: {
-          variant: parentVariant,
-          action: parentAction,
-        },
-      })}
+    <View
+      className={cn(
+        "h-9 w-9 items-center justify-center rounded-full bg-white/15",
+        tone === "info" && "rotate-180",
+      )}
     >
-      {children}
-    </Text>
+      <Icon size={ICON_SIZE} color={color} strokeWidth={2.5} />
+    </View>
   );
-});
+}
 
-type IToastDescriptionProps = React.ComponentProps<typeof Text> & {
-  className?: string;
-} & VariantProps<typeof toastDescriptionStyle>;
+function ToastProgress({
+  duration,
+  expiresAt,
+  className,
+}: ToastTiming & { className: string }) {
+  const reducedMotion = useReducedMotion();
+  const remaining = useSharedValue(1);
 
-const ToastDescription = React.forwardRef<
-  React.ComponentRef<typeof Text>,
-  IToastDescriptionProps
->(function ToastDescription({ className, size = "md", ...props }, ref) {
-  const { variant: parentVariant } = useStyleContext(SCOPE);
+  useEffect(() => {
+    if (reducedMotion) return;
+    const remainingMs = Math.max(0, expiresAt - Date.now());
+    remaining.value = Math.min(1, remainingMs / duration);
+    remaining.value = withTiming(0, {
+      duration: remainingMs,
+      easing: Easing.linear,
+    });
+    return () => cancelAnimation(remaining);
+  }, [duration, expiresAt, reducedMotion, remaining]);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scaleX: remaining.value }],
+  }));
+
+  return (
+    <View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      className="h-[3px] bg-black/25"
+    >
+      <StyledAnimatedView
+        className={cn("h-full w-full", className)}
+        style={[{ transformOrigin: "left" }, style]}
+      />
+    </View>
+  );
+}
+
+interface ToastButton {
+  label: string;
+  icon?: typeof Check;
+  onPress: () => void;
+  testID?: string;
+}
+
+interface ToastProps {
+  action: ToastTone;
+  button?: ToastButton;
+  children: ReactNode;
+}
+
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return `${node}`;
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  return isValidElement<{ children?: ReactNode }>(node)
+    ? textOf(node.props.children)
+    : "";
+}
+
+function Toast({ action, button, children }: ToastProps) {
+  const [white] = Uniwind.getCSSVariable(["--color-white"]) as string[];
+  const timing = use(ToastTimingContext);
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const [textHeight, setTextHeight] = useState(0);
+
+  const width = Math.min(
+    windowWidth - insets.left - insets.right - SCREEN_MARGIN * 2,
+    MAX_WIDTH,
+  );
+  const announcement = Children.toArray(children)
+    .map(textOf)
+    .filter(Boolean)
+    .join(". ");
+
+  // Live regions don't announce a view that has just been mounted.
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(announcement);
+  }, [announcement]);
+
+  const maxCenteredLines = button ? 2 : 3;
+  const isTall = textHeight > (maxCenteredLines * LINE_HEIGHT + 4) * fontScale;
+  const tone = TONES[action];
+  const ButtonIcon = button?.icon;
+
+  return (
+    <StyledAnimatedView
+      entering={SlideInUp}
+      className={cn("my-1 overflow-hidden rounded-lg", tone.card)}
+      style={{ width, boxShadow: "0 8px 24px rgba(0, 0, 0, 0.5)" }}
+    >
+      <View
+        className={cn(
+          "flex-row gap-3.5 p-4",
+          isTall ? "items-start" : "items-center",
+        )}
+      >
+        <ToneIcon tone={action} color={white} />
+        <View
+          className="flex-1 gap-0.5"
+          onLayout={(event) => setTextHeight(event.nativeEvent.layout.height)}
+        >
+          {children}
+        </View>
+      </View>
+      {timing && <ToastProgress {...timing} className={tone.progress} />}
+      {button && (
+        <View className="bg-black/20">
+          <FadeOutScaleDown
+            testID={button.testID}
+            onPress={button.onPress}
+            className="min-h-[44px] flex-row items-center justify-center gap-2 px-4"
+          >
+            <Text className="text-base font-bold text-white">
+              {button.label}
+            </Text>
+            {ButtonIcon && <ButtonIcon size={16} color={white} />}
+          </FadeOutScaleDown>
+        </View>
+      )}
+    </StyledAnimatedView>
+  );
+}
+
+type ToastTextProps = Omit<ComponentProps<typeof Text>, "className">;
+
+function ToastTitle(props: ToastTextProps) {
   return (
     <Text
-      ref={ref}
       {...props}
-      className={toastDescriptionStyle({
-        size,
-        class: className,
-        parentVariants: {
-          variant: parentVariant,
-        },
-      })}
+      role="alert"
+      className="text-lg leading-snug font-bold text-white"
     />
   );
-});
+}
 
-Toast.displayName = "Toast";
-ToastTitle.displayName = "ToastTitle";
-ToastDescription.displayName = "ToastDescription";
+function ToastDescription(props: ToastTextProps) {
+  return (
+    <Text
+      {...props}
+      className="text-base leading-snug font-normal text-white/90"
+    />
+  );
+}
 
 export { Toast, ToastDescription, ToastProvider, ToastTitle, useToast };
