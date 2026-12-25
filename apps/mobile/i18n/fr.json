@@ -86,6 +86,7 @@
 				"allAlbums": "Tous les albums",
 				"allArtists": "Tous les artistes",
 				"allTracks": "Toutes les pistes",
+				"downloadedTracks": "Downloaded tracks",
 				"allAlbumsSubtitle": "Albums",
 				"allArtistsSubtitle": "Artistes",
 				"emptyHint": "Votre bibliothèque n'affiche que les éléments que vous avez ajoutés à vos favoris (albums, artistes, podcasts, stations de radio), vos playlists et vos téléchargements. Appuyez sur le cœur à côté d'un élément pour qu'il apparaisse ici.",
