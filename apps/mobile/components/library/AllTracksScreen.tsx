@@ -32,6 +32,7 @@ import { VStack } from "@/components/ui/vstack";
 import { useInfiniteSongs } from "@/hooks/backend/useLists";
 import { useHasPlayableTracks, useOfflineTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import useDebounce from "@/hooks/useDebounce";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
@@ -49,12 +50,14 @@ import {
 import useApp from "@/stores/app";
 import { everyTrackHidden } from "@/stores/hiddenTracks";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
-import useQueue, { type QueueSource } from "@/stores/queue";
+import useQueue, { MAX_QUEUE_TRACKS, type QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
+import { randomSeed, sampleWithSeed } from "@/utils/shuffle";
 import {
   DEFAULT_SONG_SORT,
+  downloadedSongSortFields,
   OFFLINE_SONG_SORT_FIELDS,
   SONG_SORT_SPECS,
   type SongSortType,
@@ -115,13 +118,6 @@ export default function AllTracksScreen() {
   // the getSongs implementations), so the control is hidden rather than lying.
   const sortParam = isSearching ? undefined : browseSortParam;
 
-  // Editing the query — or the sort — swaps the result set; without this the
-  // list keeps its old offset and hides the new top rows.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: debouncedQuery and sortParam are triggers: a new result set resets the list to the top
-  useEffect(() => {
-    fastScroll.getList()?.scrollToOffset({ offset: 0, animated: false });
-  }, [debouncedQuery, sortParam, fastScroll.getList]);
-
   const {
     data,
     isLoading: isLoadingServer,
@@ -142,21 +138,24 @@ export default function AllTracksScreen() {
   // persisted) and the server query is paused — fall back to the downloaded
   // tracks, filtered client-side while searching.
   const isOnline = useIsOnline();
+  const capabilities = useCapabilities();
   const offlineTracks = useOfflineTracks(downloadsOnly || !isOnline);
   const showDownloads = downloadsOnly || (!isOnline && offlineTracks != null);
-  // The fallback holds the whole downloaded library in one array, so there the
-  // same fields sort client-side. Offered on the same backends as online, minus
-  // the ones a downloaded track carries no data for.
+  // Downloads sit in one array, so there the same fields sort client-side,
+  // minus the ones a downloaded track carries no data for. The fallback offers
+  // them on the same backends as online; the downloads view on every backend.
   const offlineSortFields = useMemo(
     () =>
       availableSortFields(
         offlineTracks ?? [],
         SONG_SORT_SPECS,
-        serverSortFields.filter((field) =>
-          OFFLINE_SONG_SORT_FIELDS.includes(field),
-        ),
+        downloadsOnly
+          ? downloadedSongSortFields(capabilities)
+          : serverSortFields.filter((field) =>
+              OFFLINE_SONG_SORT_FIELDS.includes(field),
+            ),
       ),
-    [offlineTracks, serverSortFields],
+    [offlineTracks, downloadsOnly, capabilities, serverSortFields],
   );
   const offlineSort = effectiveSort(
     sort,
@@ -198,6 +197,14 @@ export default function AllTracksScreen() {
   const sortFields = showDownloads ? offlineSortFields : serverSortFields;
   const activeSort = showDownloads ? offlineSort : serverSort;
   const activeSortField = parseSortType(activeSort).field;
+
+  // Editing the query — or the sort — swaps the result set; without this the
+  // list keeps its old offset and hides the new top rows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: debouncedQuery and activeSort are triggers: a new result set resets the list to the top
+  useEffect(() => {
+    fastScroll.getList()?.scrollToOffset({ offset: 0, animated: false });
+  }, [debouncedQuery, activeSort, fastScroll.getList]);
+
   const isLoading = isLoadingServer && !showDownloads;
   // A stale error from a previous online attempt must not block the offline
   // fallback list.
@@ -230,6 +237,16 @@ export default function AllTracksScreen() {
   const buildOrderedWindow = () =>
     orderedLibraryWindow({ sort: sortParam, musicFolderIds });
   const buildRandomWindow = () => randomLibraryWindow({ musicFolderIds });
+  // The queue keeps MAX_QUEUE_TRACKS neighbours of the lead track, so a longer
+  // list is drawn from first or the shuffle never leaves that stretch. The draw
+  // keeps the list's order, which is what turning shuffle off goes back to.
+  const buildShownWindow = () => {
+    if (!shuffle || songs.length <= MAX_QUEUE_TRACKS) return songs;
+    const drawn = new Set(
+      sampleWithSeed(songs, MAX_QUEUE_TRACKS, randomSeed()),
+    );
+    return songs.filter((song) => drawn.has(song));
+  };
 
   const handlePlayPress = async () => {
     if (isPlayingFromList) {
@@ -243,7 +260,7 @@ export default function AllTracksScreen() {
       // would ignore what the user just typed.
       let tracks =
         isSearching || showDownloads
-          ? songs
+          ? buildShownWindow()
           : shuffle
             ? await buildRandomWindow()
             : await buildOrderedWindow();

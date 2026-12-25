@@ -2,6 +2,7 @@ import {
   type BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
@@ -57,6 +58,7 @@ import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
 import { useTrackListPress } from "@/hooks/useTrackListPress";
@@ -85,6 +87,8 @@ export default function LikedSongs() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const { data } = useArtist(id);
   const musicFolderIds = useCurrentMusicFolderIds();
@@ -404,6 +408,7 @@ export default function LikedSongs() {
       </AnimatedBox>
       <AnimatedLegendList
         recycleItems
+        ref={listRef}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         contentContainerStyle={{

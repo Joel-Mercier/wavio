@@ -1,6 +1,9 @@
 import { visibleRecentPlays } from "@/services/features";
 import { keepHiddenKeys } from "@/utils/hiddenKeys";
-import { visibleLibraryFilters } from "@/utils/libraryFilters";
+import {
+  showsDownloadedTracks,
+  visibleLibraryFilters,
+} from "@/utils/libraryFilters";
 
 jest.mock("@/stores/app", () => ({
   useAppBase: { getState: () => ({ hiddenFeatures: [] }) },
@@ -32,6 +35,23 @@ describe("visibleLibraryFilters", () => {
         radioStations: false,
       }),
     ).toEqual(["downloaded", "folders"]);
+  });
+});
+
+describe("showsDownloadedTracks", () => {
+  it("shows unfiltered and under the downloaded filter alone", () => {
+    expect(showsDownloadedTracks([], true)).toBe(true);
+    expect(showsDownloadedTracks(["downloaded"], true)).toBe(true);
+  });
+
+  it("leaves once a bucket is selected", () => {
+    expect(showsDownloadedTracks(["albums"], true)).toBe(false);
+    expect(showsDownloadedTracks(["downloaded", "albums"], true)).toBe(false);
+  });
+
+  it("stays hidden with nothing downloaded", () => {
+    expect(showsDownloadedTracks([], false)).toBe(false);
+    expect(showsDownloadedTracks(["downloaded"], false)).toBe(false);
   });
 });
 

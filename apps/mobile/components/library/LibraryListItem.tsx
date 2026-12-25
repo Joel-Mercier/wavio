@@ -130,7 +130,9 @@ function LibraryListItemIcon({ type }: { type: string }) {
   if (type === "allArtists") {
     return <Users size={32} color={white} />;
   }
-  if (type === "downloadedTracks") return <Download size={32} color={white} />;
+  if (type === "downloadedTracks") {
+    return <Download size={32} color={white} />;
+  }
   if (type === "allTracks") {
     return <AudioLines size={32} color={white} />;
   }

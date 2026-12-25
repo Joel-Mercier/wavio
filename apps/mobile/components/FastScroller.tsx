@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Uniwind } from "uniwind";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { selectionHaptic } from "@/services/haptics";
 
 const MIN_ITEMS = 50;
@@ -52,6 +53,7 @@ export type FastScroll = ReturnType<typeof useFastScroll>;
 export function useFastScroll() {
   // biome-ignore lint/suspicious/noExplicitAny: LegendListRef fails Reanimated's InstanceOrElement constraint, but resolves through getNativeScrollRef at runtime
   const listRef = useAnimatedRef<any>();
+  useKeepListInBounds(listRef);
   const offset = useSharedValue(0);
   const contentHeight = useSharedValue(0);
   const viewportHeight = useSharedValue(0);

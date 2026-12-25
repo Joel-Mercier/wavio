@@ -108,6 +108,7 @@ import {
 } from "@/hooks/useHiddenTracks";
 import { useHiddenTracksToast } from "@/hooks/useHiddenTracksToast";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useLiveSong } from "@/hooks/useLiveSong";
 import { usePersistentBottomSheet } from "@/hooks/usePersistentBottomSheet";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
 import type { ShareLinkOptions } from "@/services/backend/sharing";
@@ -232,7 +233,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
   );
   const quickTarget = lastTarget && !isLastTargetDeleted ? lastTarget : null;
 
-  const [track, setTrack] = useState<Child | null>(null);
+  const [track, setTrack] = useLiveSong();
   // Scoped to the open track: this provider sits at the root, and watching the
   // whole downloaded map re-rendered it on every finished download (#205).
   const isDownloaded = useIsTrackAvailableOffline(track?.id ?? "");
@@ -284,7 +285,7 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
       setCtx(nextCtx);
       requestMenuOpen();
     },
-    [requestMenuOpen],
+    [requestMenuOpen, setTrack],
   );
 
   const addToQueue = useCallback(
@@ -337,15 +338,21 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
     [router],
   );
 
-  const showInfo = useCallback((target: Child) => {
-    setTrack(target);
-    setShowInfoModal(true);
-  }, []);
+  const showInfo = useCallback(
+    (target: Child) => {
+      setTrack(target);
+      setShowInfoModal(true);
+    },
+    [setTrack],
+  );
 
-  const rate = useCallback((target: Child) => {
-    setTrack(target);
-    setShowRatingModal(true);
-  }, []);
+  const rate = useCallback(
+    (target: Child) => {
+      setTrack(target);
+      setShowRatingModal(true);
+    },
+    [setTrack],
+  );
 
   const favorite = useCallback(
     (target: Child) => {
@@ -452,9 +459,10 @@ export function TrackActionsProvider({ children }: { children: ReactNode }) {
     track?.albumId,
   );
   const albumReachable = albumDetailCached || albumDownloaded;
-  const artistReachable = useIsDetailCached(
+  const artistDetailCached = useIsDetailCached(
     primaryArtistId ? ["artist", primaryArtistId] : null,
   );
+  const artistReachable = !!primaryArtistId && artistDetailCached;
 
   const handleGoToArtistPress = () => {
     closeMenu();

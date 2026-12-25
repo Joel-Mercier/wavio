@@ -16,9 +16,9 @@ import {
   enqueueOfflineMutation,
   isQueuedResult,
 } from "@/services/offlineMutations/enqueue";
+import { applyOptimistic } from "@/services/offlineMutations/optimistic";
 import { maybeRequestReview } from "@/services/reviewPrompt";
 import type { StarTarget } from "@/stores/offlineMutations";
-import useQueue from "@/stores/queue";
 import { invalidateKeys } from "@/utils/invalidateKeys";
 
 // Star/unstar changes the `starred` field on any cached Child/AlbumID3/ArtistID3,
@@ -97,9 +97,7 @@ export const useSetRating = () => {
     },
     onSuccess: (data, params) => {
       if (isQueuedResult(data)) return;
-      useQueue.getState().updateTrack(params.id, {
-        userRating: params.rating > 0 ? params.rating : undefined,
-      });
+      applyOptimistic(queryClient, { type: "setRating", ...params });
       invalidateKeys(queryClient, RATING_AFFECTED_KEYS);
     },
   });
@@ -169,11 +167,11 @@ const applyStarResult = (
 ) => {
   relayLove(params, starred);
   if (isQueuedResult(data)) return;
-  if (params.id && !params.albumId && !params.artistId) {
-    useQueue.getState().updateTrack(params.id, {
-      starred: starred ? new Date().toISOString() : undefined,
-    });
-  }
+  applyOptimistic(queryClient, {
+    type: "star",
+    target: toStarTarget(params),
+    starred,
+  });
   invalidateKeys(queryClient, STARRED_AFFECTED_KEYS);
   requestAutoDownloadSync();
 };

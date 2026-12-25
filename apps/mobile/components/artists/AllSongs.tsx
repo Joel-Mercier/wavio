@@ -1,8 +1,9 @@
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator } from "react-native";
 import Animated, {
@@ -35,6 +36,7 @@ import { useHasPlayableTracks, useOfflineTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
 import useImageColors from "@/hooks/useImageColors";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
@@ -65,6 +67,8 @@ export default function AllSongs() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const { showErrorToast } = useSettingsToast();
   const { data } = useArtist(id);
   const {
@@ -264,6 +268,7 @@ export default function AllSongs() {
       </AnimatedBox>
       <AnimatedLegendList
         recycleItems
+        ref={listRef}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         contentContainerStyle={{
