@@ -1,7 +1,7 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
@@ -32,6 +32,7 @@ import { VStack } from "@/components/ui/vstack";
 import { useInfiniteSongs } from "@/hooks/backend/useLists";
 import { useHasPlayableTracks, useOfflineTracks } from "@/hooks/offline";
 import { useIsPlaying, usePlayingTrack } from "@/hooks/player";
+import { useCapabilities } from "@/hooks/useCapabilities";
 import useDebounce from "@/hooks/useDebounce";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
@@ -49,12 +50,14 @@ import {
 import useApp from "@/stores/app";
 import { everyTrackHidden } from "@/stores/hiddenTracks";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
-import useQueue, { type QueueSource } from "@/stores/queue";
+import useQueue, { MAX_QUEUE_TRACKS, type QueueSource } from "@/stores/queue";
 import { childToTrack } from "@/utils/childToTrack";
 import { loadingData } from "@/utils/loadingData";
 import { goBackOrHome } from "@/utils/navigation";
+import { randomSeed, sampleWithSeed } from "@/utils/shuffle";
 import {
   DEFAULT_SONG_SORT,
+  downloadedSongSortFields,
   OFFLINE_SONG_SORT_FIELDS,
   SONG_SORT_SPECS,
   type SongSortType,
@@ -78,6 +81,8 @@ export default function AllTracksScreen() {
   ]) as string[];
   const { t } = useTranslation();
   const router = useRouter();
+  const { downloaded } = useLocalSearchParams<{ downloaded?: string }>();
+  const downloadsOnly = downloaded === "1";
   const insets = useSafeAreaInsets();
   const screenBottomPadding = useScreenBottomPadding();
   const musicFolderIds = useCurrentMusicFolderIds();
@@ -113,13 +118,6 @@ export default function AllTracksScreen() {
   // the getSongs implementations), so the control is hidden rather than lying.
   const sortParam = isSearching ? undefined : browseSortParam;
 
-  // Editing the query — or the sort — swaps the result set; without this the
-  // list keeps its old offset and hides the new top rows.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: debouncedQuery and sortParam are triggers: a new result set resets the list to the top
-  useEffect(() => {
-    fastScroll.getList()?.scrollToOffset({ offset: 0, animated: false });
-  }, [debouncedQuery, sortParam, fastScroll.getList]);
-
   const {
     data,
     isLoading: isLoadingServer,
@@ -127,12 +125,10 @@ export default function AllTracksScreen() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useInfiniteSongs({
-    query: debouncedQuery,
-    size: PAGE_SIZE,
-    sort: sortParam,
-    musicFolderIds,
-  });
+  } = useInfiniteSongs(
+    { query: debouncedQuery, size: PAGE_SIZE, sort: sortParam, musicFolderIds },
+    { enabled: !downloadsOnly },
+  );
   const serverSongs = useMemo(
     () => data?.pages.flatMap((page) => page.songs?.song ?? []) ?? [],
     [data],
@@ -142,21 +138,24 @@ export default function AllTracksScreen() {
   // persisted) and the server query is paused — fall back to the downloaded
   // tracks, filtered client-side while searching.
   const isOnline = useIsOnline();
-  const offlineTracks = useOfflineTracks(!isOnline);
-  const offlineFallbackActive = !isOnline && offlineTracks != null;
-  // The fallback holds the whole downloaded library in one array, so there the
-  // same fields sort client-side. Offered on the same backends as online, minus
-  // the ones a downloaded track carries no data for.
+  const capabilities = useCapabilities();
+  const offlineTracks = useOfflineTracks(downloadsOnly || !isOnline);
+  const showDownloads = downloadsOnly || (!isOnline && offlineTracks != null);
+  // Downloads sit in one array, so there the same fields sort client-side,
+  // minus the ones a downloaded track carries no data for. The fallback offers
+  // them on the same backends as online; the downloads view on every backend.
   const offlineSortFields = useMemo(
     () =>
       availableSortFields(
         offlineTracks ?? [],
         SONG_SORT_SPECS,
-        serverSortFields.filter((field) =>
-          OFFLINE_SONG_SORT_FIELDS.includes(field),
-        ),
+        downloadsOnly
+          ? downloadedSongSortFields(capabilities)
+          : serverSortFields.filter((field) =>
+              OFFLINE_SONG_SORT_FIELDS.includes(field),
+            ),
       ),
-    [offlineTracks, serverSortFields],
+    [offlineTracks, downloadsOnly, capabilities, serverSortFields],
   );
   const offlineSort = effectiveSort(
     sort,
@@ -172,7 +171,8 @@ export default function AllTracksScreen() {
     [offlineTracks],
   );
   const songs = useMemo(() => {
-    if (!offlineFallbackActive || !offlineTracks) return serverSongs;
+    if (!showDownloads) return serverSongs;
+    if (!offlineTracks) return [];
     if (isSearching) {
       // A plain substring filter rather than a fuzzy index: offline this list is
       // the whole synced library, and building an index over it would run on
@@ -186,7 +186,7 @@ export default function AllTracksScreen() {
     }
     return sortItems(offlineTracks, offlineSort, SONG_SORT_SPECS);
   }, [
-    offlineFallbackActive,
+    showDownloads,
     serverSongs,
     offlineTracks,
     offlineTrackHaystacks,
@@ -194,20 +194,29 @@ export default function AllTracksScreen() {
     debouncedQuery,
     offlineSort,
   ]);
-  const sortFields = offlineFallbackActive
-    ? offlineSortFields
-    : serverSortFields;
-  const activeSort = offlineFallbackActive ? offlineSort : serverSort;
+  const sortFields = showDownloads ? offlineSortFields : serverSortFields;
+  const activeSort = showDownloads ? offlineSort : serverSort;
   const activeSortField = parseSortType(activeSort).field;
-  const isLoading = isLoadingServer && !offlineFallbackActive;
+
+  // Editing the query — or the sort — swaps the result set; without this the
+  // list keeps its old offset and hides the new top rows.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: debouncedQuery and activeSort are triggers: a new result set resets the list to the top
+  useEffect(() => {
+    fastScroll.getList()?.scrollToOffset({ offset: 0, animated: false });
+  }, [debouncedQuery, activeSort, fastScroll.getList]);
+
+  const isLoading = isLoadingServer && !showDownloads;
   // A stale error from a previous online attempt must not block the offline
   // fallback list.
-  const error = offlineFallbackActive ? null : serverError;
+  const error = showDownloads ? null : serverError;
 
-  const heading = t("app.library.allTracks");
+  const heading = downloadsOnly
+    ? t("app.library.downloadedTracks")
+    : t("app.library.allTracks");
+  const sourceId = downloadsOnly ? "downloads" : undefined;
   const source = useMemo<QueueSource>(
-    () => ({ type: "allTracks", name: heading }),
-    [heading],
+    () => ({ type: "allTracks", id: sourceId, name: heading }),
+    [heading, sourceId],
   );
   const handleTrackPress = useTrackListPress(songs, source);
   const isPlaying = useIsPlaying();
@@ -216,7 +225,8 @@ export default function AllTracksScreen() {
   // apart from any other: the list *is* the whole library, so every playing
   // track is in it. The queue's own source is the exact test.
   const isAllTracksSource = useQueue(
-    (store) => store.source?.type === "allTracks" && !store.source.id,
+    (store) =>
+      store.source?.type === "allTracks" && store.source.id === sourceId,
   );
   const isPlayingFromList = !!playingTrack && isAllTracksSource;
   const hasPlayableTracks = useHasPlayableTracks(songs);
@@ -227,6 +237,16 @@ export default function AllTracksScreen() {
   const buildOrderedWindow = () =>
     orderedLibraryWindow({ sort: sortParam, musicFolderIds });
   const buildRandomWindow = () => randomLibraryWindow({ musicFolderIds });
+  // The queue keeps MAX_QUEUE_TRACKS neighbours of the lead track, so a longer
+  // list is drawn from first or the shuffle never leaves that stretch. The draw
+  // keeps the list's order, which is what turning shuffle off goes back to.
+  const buildShownWindow = () => {
+    if (!shuffle || songs.length <= MAX_QUEUE_TRACKS) return songs;
+    const drawn = new Set(
+      sampleWithSeed(songs, MAX_QUEUE_TRACKS, randomSeed()),
+    );
+    return songs.filter((song) => drawn.has(song));
+  };
 
   const handlePlayPress = async () => {
     if (isPlayingFromList) {
@@ -239,8 +259,8 @@ export default function AllTracksScreen() {
       // Searching, the visible results *are* the list — playing something else
       // would ignore what the user just typed.
       let tracks =
-        isSearching || offlineFallbackActive
-          ? songs
+        isSearching || showDownloads
+          ? buildShownWindow()
           : shuffle
             ? await buildRandomWindow()
             : await buildOrderedWindow();
@@ -250,12 +270,7 @@ export default function AllTracksScreen() {
       // MAX_QUEUE_TRACKS in server order — playNow still shuffles the queue and
       // playTracks still picks a random lead — so falling back to the ordered
       // window costs reach, not shuffling.
-      if (
-        tracks.length === 0 &&
-        shuffle &&
-        !isSearching &&
-        !offlineFallbackActive
-      ) {
+      if (tracks.length === 0 && shuffle && !isSearching && !showDownloads) {
         tracks = await buildOrderedWindow();
       }
       // Whatever the reason, an empty window has to say so: silently returning
@@ -405,7 +420,7 @@ export default function AllTracksScreen() {
           }
           ListEmptyComponent={() => (isLoading ? null : <EmptyDisplay />)}
           ListFooterComponent={
-            isFetchingNextPage ? (
+            !showDownloads && isFetchingNextPage ? (
               <Box className="py-6">
                 <ActivityIndicator color={emerald500} />
               </Box>
@@ -414,7 +429,7 @@ export default function AllTracksScreen() {
           contentContainerStyle={{ paddingBottom: screenBottomPadding }}
           showsVerticalScrollIndicator={false}
           onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) {
+            if (!showDownloads && hasNextPage && !isFetchingNextPage) {
               fetchNextPage();
             }
           }}

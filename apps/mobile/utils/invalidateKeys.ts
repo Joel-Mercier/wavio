@@ -1,15 +1,16 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
 
-export function invalidateKeys(
-  queryClient: QueryClient,
-  queryKeys: readonly (readonly unknown[])[],
-) {
+type QueryKeys = readonly (readonly unknown[])[];
+
+export const matchesAnyKey = (query: Query, queryKeys: QueryKeys) =>
+  queryKeys.some(
+    (key) =>
+      query.queryKey.length >= key.length &&
+      key.every((k, i) => query.queryKey[i] === k),
+  );
+
+export function invalidateKeys(queryClient: QueryClient, queryKeys: QueryKeys) {
   return queryClient.invalidateQueries({
-    predicate: (query) =>
-      queryKeys.some(
-        (key) =>
-          query.queryKey.length >= key.length &&
-          key.every((k, i) => query.queryKey[i] === k),
-      ),
+    predicate: (query) => matchesAnyKey(query, queryKeys),
   });
 }

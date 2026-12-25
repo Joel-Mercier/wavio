@@ -1,4 +1,5 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import { withFeatureGate } from "@/components/FeatureGate";
@@ -9,6 +10,7 @@ import InternetRadioStationListItem, {
 import TabHeaderGradient from "@/components/TabHeaderGradient";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import {
   useScopedRadioFavorites,
   useSyncServerRadioFavorites,
@@ -19,6 +21,8 @@ import type { FavoriteRadioStation } from "@/stores/radioStations";
 function FavoriteInternetRadioStationsScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const favoriteRadioStations = useScopedRadioFavorites();
 
   useSyncServerRadioFavorites();
@@ -29,6 +33,7 @@ function FavoriteInternetRadioStationsScreen() {
       <HomeTabsNav active="internetRadioStationsFavorites" />
       <LegendList
         recycleItems
+        ref={listRef}
         data={favoriteRadioStations}
         renderItem={({
           item,

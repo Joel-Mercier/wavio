@@ -44,6 +44,7 @@ import {
 import { VStack } from "@/components/ui/vstack";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
+import { useWithLikedState } from "@/hooks/useWithLikedState";
 import type { Child } from "@/services/openSubsonic/types";
 import { play as playLocal, startTrackRadio } from "@/services/player";
 import { reconcilePlayHistory } from "@/services/playHistory/reconcile";
@@ -202,9 +203,8 @@ export default function QueueDetail() {
   // History is its own persisted store, not a slice of the queue: playing a new
   // album replaces the queue but must not erase what came before.
   const history = usePlayHistory((state) => state.history);
-  const historyTracks = useMemo(
-    () => history.map(historyEntryToChild),
-    [history],
+  const historyTracks = useWithLikedState(
+    useMemo(() => history.map(historyEntryToChild), [history]),
   );
   const handleHistoryPress = useCallback(
     async (_index: number, track: Child) => {

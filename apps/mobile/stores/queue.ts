@@ -712,15 +712,12 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
 
   updateTrack: (id, patch) => {
     set((state) => {
-      const idx = state.queue.findIndex((t) => t.id === id);
-      if (idx === -1) return state;
-      const nextQueue = state.queue.slice();
-      nextQueue[idx] = {
-        ...nextQueue[idx],
-        ...patch,
-        id: nextQueue[idx].id,
+      if (!state.queue.some((t) => t.id === id)) return state;
+      return {
+        queue: state.queue.map((t) =>
+          t.id === id ? { ...t, ...patch, id } : t,
+        ),
       };
-      return { queue: nextQueue };
     });
   },
 

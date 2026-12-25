@@ -81,6 +81,32 @@ export function offlineTrackToChild(track: OfflineTrack): Child {
     year: track.year,
     genre: track.genre,
     sortName: track.sortName,
+    artistId: track.artistId,
+    artists: track.artists,
+    replayGain: track.replayGain,
+  };
+}
+
+// Completes a downloaded track with what its own record can't hold: `liked`, its
+// entry in the live favorites (a favorite changes after the download), and
+// `album`, whose credits name the artist of a download recorded without one.
+export function withLibraryState(
+  track: Child,
+  liked: Child | undefined,
+  album: OfflineCollection | undefined,
+): Child {
+  const credit =
+    !track.artistId && !liked?.artistId && album
+      ? collectionArtistCredits(album).find(({ name }) => name === track.artist)
+      : undefined;
+  if (!liked && !credit) return track;
+  return {
+    ...track,
+    starred: liked?.starred,
+    userRating: liked?.userRating,
+    artistId: track.artistId ?? liked?.artistId ?? credit?.id,
+    artists: track.artists ?? liked?.artists,
+    replayGain: track.replayGain ?? liked?.replayGain,
   };
 }
 

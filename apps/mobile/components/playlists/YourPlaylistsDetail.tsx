@@ -1,4 +1,5 @@
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
 import ArrowDown from "lucide-react-native/icons/arrow-down";
@@ -24,6 +25,7 @@ import SortOptionsSheet, {
 import { Box } from "@/components/ui/box";
 import { Text } from "@/components/ui/text";
 import { useIsPlaying } from "@/hooks/player";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
@@ -61,6 +63,8 @@ export default function YourPlaylistsDetail() {
   const { t } = useTranslation();
   const { showErrorToast } = useSettingsToast();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const queryClient = useQueryClient();
   const [seed, setSeed] = useState(() => Date.now());
   const offsetY = useSharedValue(0);
@@ -158,6 +162,7 @@ export default function YourPlaylistsDetail() {
       <DetailStickyHeader title={heading} style={headerStyle} />
       <AnimatedLegendList
         recycleItems
+        ref={listRef}
         onScroll={scrollHandler}
         data={isLoading ? loadingData(12) : playlists}
         renderItem={({ item, index }: { item: Playlist; index: number }) =>

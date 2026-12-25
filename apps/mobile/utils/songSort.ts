@@ -76,6 +76,16 @@ export function songSortParam(sort: SongSortType): SongSortType | undefined {
 export const OFFLINE_SONG_SORT_FIELDS: SongSortField[] =
   SONG_SORT_FIELDS.filter((field) => field !== "addedAt");
 
+// The downloaded tracks view never asks the backend for an order, so it sorts
+// even where `songListSorting` is off.
+export function downloadedSongSortFields(
+  capabilities: Pick<BackendCapabilities, "songAlbumArtist">,
+): SongSortField[] {
+  return songSortFields({ ...capabilities, songListSorting: true }).filter(
+    (field) => OFFLINE_SONG_SORT_FIELDS.includes(field),
+  );
+}
+
 export const SONG_SORT_SPECS: SortFieldSpecs<Child, SongSortField> = {
   default: { value: () => undefined, order: true },
   addedAt: { value: () => undefined, order: true },

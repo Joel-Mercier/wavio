@@ -537,6 +537,28 @@ describe("applyCanonicalIdRemap", () => {
     expect(tracks[NEW_SONG].metadata?.legacyId).toBe(OLD_SONG);
   });
 
+  it("remaps a downloaded track's artists", async () => {
+    useOffline.setState({
+      downloadedTracks: {
+        [OLD_SONG]: track(OLD_SONG, {
+          artistId: OLD_SONG_2,
+          artists: [
+            { id: OLD_SONG_2, name: "A" },
+            { id: STABLE_ARTIST, name: "B" },
+          ],
+        }),
+      },
+    });
+    await applyCanonicalIdRemap();
+
+    const remapped = useOffline.getState().downloadedTracks[NEW_SONG];
+    expect(remapped.artistId).toBe(NEW_SONG_2);
+    expect(remapped.artists).toEqual([
+      { id: NEW_SONG_2, name: "A" },
+      { id: STABLE_ARTIST, name: "B" },
+    ]);
+  });
+
   it("remaps collections, their track lists and their artists", async () => {
     useOffline.setState({
       downloadedCollections: {

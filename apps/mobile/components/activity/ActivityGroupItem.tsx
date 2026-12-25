@@ -4,6 +4,7 @@ import ChevronUp from "lucide-react-native/icons/chevron-up";
 import Disc3 from "lucide-react-native/icons/disc-3";
 import ListMusic from "lucide-react-native/icons/list-music";
 import User from "lucide-react-native/icons/user";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
@@ -14,6 +15,7 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
+import { useWithLikedState } from "@/hooks/useWithLikedState";
 import type { Child } from "@/services/openSubsonic/types";
 import type { ActivityEntry, ActivitySource } from "@/stores/activity";
 import type { ActivityGroup } from "@/utils/activityGrouping";
@@ -143,19 +145,26 @@ function ActivityGroupItem({
       </HStack>
       {isExpanded ? (
         <Box className="mt-2 ml-4">
-          {group.entries.map((entry, index) => (
-            <TrackListItem
-              key={entry.trackId}
-              track={entryToChild(entry)}
-              index={index}
-              disableSwipe
-              disableFirstItemMargin
-            />
-          ))}
+          <GroupTracks entries={group.entries} />
         </Box>
       ) : null}
     </Box>
   );
+}
+
+function GroupTracks({ entries }: { entries: ActivityEntry[] }) {
+  const tracks = useWithLikedState(
+    useMemo(() => entries.map(entryToChild), [entries]),
+  );
+  return tracks.map((track, index) => (
+    <TrackListItem
+      key={track.id}
+      track={track}
+      index={index}
+      disableSwipe
+      disableFirstItemMargin
+    />
+  ));
 }
 
 function StackedCover({

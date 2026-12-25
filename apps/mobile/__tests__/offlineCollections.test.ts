@@ -5,6 +5,7 @@ import {
   offlineCollectionToAlbum,
   offlineCollectionToPlaylist,
   offlineTrackToChild,
+  withLibraryState,
 } from "@/services/offline/collections";
 import type { OfflineCollection, OfflineTrack } from "@/stores/offline";
 
@@ -80,6 +81,15 @@ describe("offlineTrackToChild", () => {
     });
   });
 
+  it("carries the artist credits and ReplayGain", () => {
+    const tags = {
+      artistId: "ar1",
+      artists: [{ id: "ar1", name: "Artist" }],
+      replayGain: { trackGain: -9, trackPeak: 0.98 },
+    };
+    expect(offlineTrackToChild(makeTrack("a", tags))).toMatchObject(tags);
+  });
+
   it("carries the tag fields the sort options need", () => {
     const child = offlineTrackToChild(
       makeTrack("a", {
@@ -95,6 +105,56 @@ describe("offlineTrackToChild", () => {
       genre: "Jazz",
       sortName: "Track a, The",
     });
+  });
+});
+
+describe("withLibraryState", () => {
+  const album: OfflineCollection = {
+    id: "al1",
+    kind: "album",
+    name: "Split",
+    songCount: 1,
+    trackIds: ["a"],
+    artist: "Primary",
+    artistId: "ar1",
+    artists: [
+      { id: "ar1", name: "Primary" },
+      { id: "ar2", name: "Featured" },
+    ],
+    savedAt: "2026-06-01T00:00:00.000Z",
+  };
+  const child = (extra: Partial<OfflineTrack> = {}) =>
+    offlineTrackToChild(makeTrack("a", extra));
+  const starred = "2026-06-02T00:00:00.000Z" as unknown as Date;
+
+  it("takes the favorite and rating from the live favorites", () => {
+    const liked = { ...child(), starred, userRating: 4 };
+    expect(withLibraryState(child(), liked, undefined)).toMatchObject({
+      starred,
+      userRating: 4,
+    });
+  });
+
+  it("keeps what the download recorded over the favorites entry", () => {
+    const replayGain = { trackGain: -9 };
+    const liked = { ...child(), starred, artistId: "other", suffix: "flac" };
+    expect(
+      withLibraryState(
+        child({ artistId: "ar1", replayGain, path: "/x/a.mp3" }),
+        liked,
+        undefined,
+      ),
+    ).toMatchObject({ artistId: "ar1", replayGain, suffix: "mp3" });
+  });
+
+  it("names the artist of an older download from its album's credits", () => {
+    const track = child({ artist: "Featured" });
+    expect(withLibraryState(track, undefined, album).artistId).toBe("ar2");
+  });
+
+  it("leaves a track alone when nothing is known about it", () => {
+    const track = child({ artist: "Stranger" });
+    expect(withLibraryState(track, undefined, album)).toBe(track);
   });
 });
 
