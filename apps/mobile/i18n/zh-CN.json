@@ -1720,6 +1720,7 @@
 					"http3StatusCleartext": "HTTP/3 需要一个安全的服务器地址。此服务器使用 http://，所以它保持正常连接。",
 					"http3StatusCustomTls": "HTTP/3 不能与您信任的自签名证书或客户端证书一起使用，所以此服务器保持正常连接。",
 					"http3StatusTlsFallback": "HTTP-3发生了安全连接错误，所以该服务器已经正常连接了几分钟。",
+					"http3StatusMobileNetwork": "HTTP/3 can't be used with this server's private address on your current network, so it stays on a regular connection.",
 					"http3StatusUnavailable": "HTTP/3 在此设备上不可用。",
 					"pendingChangesLabel": "待同步的更改",
 					"pendingChangesAction": "查看",
