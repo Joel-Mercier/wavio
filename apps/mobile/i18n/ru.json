@@ -1852,6 +1852,7 @@
 					"http3StatusCleartext": "HTTP/3 требуется защищённый адрес сервера. Этот сервер использует http://, так что он остается на обычном соединении.",
 					"http3StatusCustomTls": "HTTP/3 не может использоваться с самоподписанным сертификатом, которым вы доверяете, или с клиентским сертификатом, так что этот сервер остается на регулярном соединении.",
 					"http3StatusTlsFallback": "Ошибка безопасного соединения по протоколу HTTP/3, поэтому этот сервер находится на обычном соединении в течение нескольких минут.",
+					"http3StatusMobileNetwork": "HTTP/3 can't be used with this server's private address on your current network, so it stays on a regular connection.",
 					"http3StatusUnavailable": "HTTP/3 не доступен на этом устройстве.",
 					"pendingChangesLabel": "Ожидающие изменения",
 					"pendingChangesAction": "Открыть",
