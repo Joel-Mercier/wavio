@@ -1764,6 +1764,7 @@
 					"http3StatusCleartext": "HTTP/3 precisa de um endereço de servidor seguro. Este servidor usa http://, então ele permanece em uma conexão regular.",
 					"http3StatusCustomTls": "HTTP/3 não pode ser usado com um certificado auto-assinado que você confiável ou com um certificado de cliente, então este servidor permanece em uma conexão regular.",
 					"http3StatusTlsFallback": "Um erro de conexão segura aconteceu sobre HTTP/3, então este servidor está em uma conexão regular por alguns minutos.",
+					"http3StatusMobileNetwork": "HTTP/3 can't be used with this server's private address on your current network, so it stays on a regular connection.",
 					"http3StatusUnavailable": "HTTP/3 não está disponível neste dispositivo.",
 					"pendingChangesLabel": "Alterações pendentes",
 					"pendingChangesAction": "Visualizar",
