@@ -1780,6 +1780,7 @@
 					"http3StatusCleartext": "HTTP/3 needs a secure server address. This server uses http://, so it stays on a regular connection.",
 					"http3StatusCustomTls": "HTTP/3 can't be used with a self-signed certificate you trusted or with a client certificate, so this server stays on a regular connection.",
 					"http3StatusTlsFallback": "A secure connection error happened over HTTP/3, so this server is on a regular connection for a few minutes.",
+					"http3StatusMobileNetwork": "HTTP/3 can't be used with this server's private address on your current network, so it stays on a regular connection.",
 					"http3StatusUnavailable": "HTTP/3 isn't available on this device.",
 					"pendingChangesLabel": "Pending changes",
 					"pendingChangesDescription_one": "{{count}} change made offline waiting to sync",

@@ -13,6 +13,7 @@ export type Http3Status =
   | "cleartext"
   | "customTls"
   | "tlsFallback"
+  | "mobileNetwork"
   | "unavailable";
 
 /**
@@ -43,6 +44,7 @@ export function http3StatusForUrl(url: string): Http3Status | null {
   if (host?.blocker === "custom-tls") return "customTls";
   if (engine !== "ready") return null;
   if (host?.blocker === "tls-fallback") return "tlsFallback";
+  if (host?.blocker === "nat64") return "mobileNetwork";
   if (!host?.protocol) return null;
   return host.protocol === "h3" ? "active" : "inactive";
 }

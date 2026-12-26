@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.facebook.react.modules.network.OkHttpClientFactory
 import com.facebook.react.modules.network.OkHttpClientProvider
+import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.HostnameVerifier
@@ -49,6 +50,7 @@ object HttpStack {
   fun install(application: Application) {
     if (this.application != null) return
     Http3Settings.init(application)
+    Nat64Dns.init(application)
     OkHttpClientProvider.setOkHttpClientFactory(HttpStackFactory)
     clearCachedClient()
     this.application = application
@@ -68,6 +70,9 @@ object HttpStack {
   fun addTransportVeto(key: String, veto: TransportVeto) {
     vetoes[key] = veto
   }
+
+  /** Resolves [host] as every client here does, for code that opens its own socket. */
+  fun resolve(host: String): List<InetAddress> = Nat64Dns.lookup(host)
 
   /** Forget hosts sent back to OkHttp after a Cronet TLS failure. */
   fun clearPinnedHosts() = TransportPolicy.clearPinned()
@@ -141,6 +146,7 @@ internal object HttpStackFactory : OkHttpClientFactory {
         .sslSocketFactory(tls.sslSocketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
     }
+    builder.dns(Nat64Dns)
     builder.addInterceptor(TransportRouter)
     return builder.build().also { HttpStack.onClientBuilt() }
   }

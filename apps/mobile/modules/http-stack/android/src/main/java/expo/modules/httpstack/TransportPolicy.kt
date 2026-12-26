@@ -11,6 +11,7 @@ internal enum class Route { OKHTTP, CRONET }
 internal enum class HostBlocker(val wire: String) {
   CUSTOM_TLS("custom-tls"),
   TLS_FALLBACK("tls-fallback"),
+  NAT64("nat64"),
 }
 
 internal object TransportPolicy {
@@ -35,6 +36,7 @@ internal object TransportPolicy {
     return when {
       vetoed(Request.Builder().url(url).build(), vetoes) -> HostBlocker.CUSTOM_TLS
       isPinned(host) -> HostBlocker.TLS_FALLBACK
+      Nat64Dns.isKeptOffCronet(host) -> HostBlocker.NAT64
       else -> null
     }
   }

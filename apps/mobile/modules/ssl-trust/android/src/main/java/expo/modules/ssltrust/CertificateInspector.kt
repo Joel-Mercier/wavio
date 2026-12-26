@@ -1,6 +1,10 @@
 package expo.modules.ssltrust
 
+import expo.modules.httpstack.HttpStack
+import java.io.IOException
+import java.net.InetSocketAddress
 import java.net.URI
+import java.net.UnknownHostException
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
@@ -17,6 +21,7 @@ import javax.net.ssl.X509TrustManager
  */
 object CertificateInspector {
   private const val HANDSHAKE_TIMEOUT_MS = 8000
+  private const val MAX_ADDRESSES = 2
 
   fun inspect(url: String): Map<String, Any?> {
     val uri = URI(url)
@@ -33,10 +38,26 @@ object CertificateInspector {
     val context = SSLContext.getInstance("TLS")
     context.init(null, arrayOf<TrustManager>(acceptAll), SecureRandom())
 
+    var failure: IOException? = null
+    for (address in HttpStack.resolve(host).take(MAX_ADDRESSES)) {
+      try {
+        return inspect(context, host, InetSocketAddress(address, port))
+      } catch (e: IOException) {
+        failure = e
+      }
+    }
+    throw failure ?: UnknownHostException(host)
+  }
+
+  private fun inspect(
+    context: SSLContext,
+    host: String,
+    address: InetSocketAddress,
+  ): Map<String, Any?> {
     val socket = context.socketFactory.createSocket() as SSLSocket
     try {
       socket.soTimeout = HANDSHAKE_TIMEOUT_MS
-      socket.connect(java.net.InetSocketAddress(host, port), HANDSHAKE_TIMEOUT_MS)
+      socket.connect(address, HANDSHAKE_TIMEOUT_MS)
       socket.startHandshake()
       val leaf = socket.session.peerCertificates.firstOrNull() as? X509Certificate
         ?: throw IllegalStateException("server presented no X509 certificate")

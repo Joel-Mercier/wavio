@@ -36,7 +36,7 @@ import { useAppBase } from "@/stores/app";
 
 const host = (
   protocol: string | null,
-  blocker: "custom-tls" | "tls-fallback" | null = null,
+  blocker: "custom-tls" | "tls-fallback" | "nat64" | null = null,
 ) => ({ protocol, blocker });
 
 beforeEach(() => {
@@ -128,6 +128,14 @@ describe("http3StatusForUrl", () => {
     mockGetEngineState.mockReturnValue("ready");
     mockGetHostTransport.mockReturnValue(host("h2", "tls-fallback"));
     expect(http3StatusForUrl("https://music.example.com")).toBe("tlsFallback");
+  });
+
+  it("explains a private address kept on OkHttp behind an invented IPv6 one", () => {
+    mockGetEngineState.mockReturnValue("ready");
+    mockGetHostTransport.mockReturnValue(host("h2", "nat64"));
+    expect(http3StatusForUrl("https://music.example.com")).toBe(
+      "mobileNetwork",
+    );
   });
 
   it("is unavailable when the engine couldn't be built", () => {

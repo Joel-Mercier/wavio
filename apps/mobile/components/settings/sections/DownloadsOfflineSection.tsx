@@ -291,6 +291,7 @@ const HTTP3_STATUS_KEYS: Record<Http3Status, string> = {
   cleartext: "app.settings.offlineSettings.http3StatusCleartext",
   customTls: "app.settings.offlineSettings.http3StatusCustomTls",
   tlsFallback: "app.settings.offlineSettings.http3StatusTlsFallback",
+  mobileNetwork: "app.settings.offlineSettings.http3StatusMobileNetwork",
   unavailable: "app.settings.offlineSettings.http3StatusUnavailable",
 };
 
