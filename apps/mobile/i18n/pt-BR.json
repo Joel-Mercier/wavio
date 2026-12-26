@@ -86,6 +86,7 @@
 				"allAlbums": "Todos os álbuns",
 				"allArtists": "Todos os artistas",
 				"allTracks": "Todas as faixas",
+				"downloadedTracks": "Faixas baixadas",
 				"allAlbumsSubtitle": "Álbuns",
 				"allArtistsSubtitle": "Artistas",
 				"emptyHint": "Sua biblioteca mostra apenas o que você marcou como favorito (álbuns, artistas, podcasts, estações de rádio), suas playlists e seus downloads. Toque no coração ao lado de um item e ele aparecerá aqui.",
@@ -925,6 +926,10 @@
 						"title": "Android Auto",
 						"description": "Guias, linhas iniciais, botões do reprodutor"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Iniciar música quando seu carro ou fone de ouvido conectarem-se"
+					},
 					"library": {
 						"title": "Biblioteca musical",
 						"description": "Faça uma varredura na sua biblioteca e veja seu status"
@@ -973,6 +978,60 @@
 						"title": "Ajuda e Feedback",
 						"description": "Relatar um bug, sugerir um recurso ou fazer uma pergunta"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Reproduzir quando um dispositivo se conectar",
+					"enabledDescription": "Inicia a reprodução quando um dos dispositivos selecionados abaixo se conecta, mesmo com Wavio fechado. Não funciona após uma força parar.",
+					"permissionNotice": "Wavio precisa da permissão de dispositivos próximos para listar seus dispositivos emparelhados e saber quando eles se conectam.",
+					"permissionLabel": "Dispositivos próximos",
+					"permissionDescription": "Permitir nas configurações do Wavio",
+					"batteryLabel": "Otimização da bateria",
+					"batteryDescription": "Android pode bloquear a reprodução automática enquanto Wavio é otimizado para bateria. Defina Wavio para \"Não otimizar\" ou \"Irestrito\".",
+					"openAction": "Abrir",
+					"devicesTitle": "Dispositivos pareados",
+					"noDevices": "Não há dispositivos Bluetooth emparelhados. Pareie um nas configurações de Bluetooth do Android primeiro.",
+					"deviceOff": "Não usado para reprodução automática",
+					"options": "Opções",
+					"actionTitle": "O que jogar",
+					"actions": {
+						"queue": "Retomar a fila",
+						"random": "Mistura aleatória",
+						"playlist": "Uma playlist",
+						"radio": "Uma estação de rádio"
+					},
+					"actionDescriptions": {
+						"queue": "Pega para cima onde você parou",
+						"random": "Uma seleção aleatória da sua biblioteca",
+						"playlist": "Sempre inicia a mesma playlist",
+						"radio": "Inicia uma de suas estações favoritas"
+					},
+					"playlistLabel": "Lista de reprodução",
+					"playlistDescription": "Apenas no servidor do qual vem em qualquer outro, a fila retoma",
+					"radioLabel": "Guarnição",
+					"radioDescription": "Uma das suas estações favoritas",
+					"chooseTarget": "Escolha",
+					"delayLabel": "Atraso",
+					"delayDescription": "Espere antes de jogar, por unidades na cabeça que levam um momento para estarem prontas",
+					"volumeLabel": "Volume",
+					"volumeDescription": "Definir o volume de mídia quando este dispositivo for conectado",
+					"volumeUnchanged": "Como está",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Insistir se o dispositivo pausar",
+					"insistDescription": "Reinicia a reprodução, até duas vezes, se o dispositivo pausá-lo logo após a conexão. Pausa você se faz nunca ser substituído.",
+					"testLabel": "teste",
+					"testDescription": "Executa a reprodução automática para este dispositivo agora. Conecte-o primeiro.",
+					"testAction": "Teste agora",
+					"notification": {
+						"channel": "Reprodução automática do Bluetooth",
+						"resumingTitle": "Retomando reprodução",
+						"connectedTo": "Conectado a {{name}}",
+						"waitingForCall": "Aguardando a chamada terminar",
+						"promptChannel": "Toque para reproduzir",
+						"promptTitle": "{{name}} conectado",
+						"promptText": "Toque para começar a reprodução"
+					},
+					"delayValue_one": "{{count}} s",
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "Conecte serviços externos para enriquecer sua biblioteca e descobrir músicas nela.",
@@ -1669,7 +1728,9 @@
 					"downloadsWifiOnlyLabel": "Baixar somente por Wi-Fi",
 					"downloadsWifiOnlyDescription": "Pause a fila de downloads quando estiver usando a rede móvel. A descarga será retomada automaticamente assim que o Wi-Fi voltar.",
 					"streamOverLossyDownloadsLabel": "Fluxo sem perdas com Wi-Fi",
-					"streamOverLossyDownloadsDescription": "Quando um download é uma cópia compactada de uma faixa sem perdas, jogue o original do servidor em vez de uma rede Wi-Fi ilimitada. Só se aplica quando a qualidade de áudio do Wi-Fi e o formato de transmissão deixam o original intocado. Os downloads ainda são reproduzidos offline e em dados móveis.",
+					"streamOverLossyDownloadsDescription": "Quando um download é uma cópia compactada de uma faixa sem perdas, jogue o original do servidor em vez de uma rede Wi-Fi ilimitada. Só se aplica quando sua qualidade de áudio Wi-Fi e formato de streaming deixam o original intocado. Os downloads ainda são executados offline, e nos dados móveis, a menos que você os permita abaixo.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Também em dados móveis",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Transmita o original sem perdas em dados móveis e em redes Wi-Fi limitadas, quando a qualidade do áudio e o formato de streaming para essa conexão deixá-lo intacto. Arquivos sem perdas são grandes: uma hora de música de qualidade em CD usa cerca de 300 a 600 MB de dados e muito mais.",
 					"trackCacheLabel": "Carregar antecipadamente as próximas faixas",
 					"trackCacheDescription": "Baixe discretamente as próximas faixas da fila para que a reprodução continue mesmo com recepção instável. Essas cópias são temporárias e são substituídas à medida que você ouve — não são downloads salvos.",
 					"trackCacheCountLabel": "Faixas a serem pré-carregadas",
@@ -1703,6 +1764,7 @@
 					"http3StatusCleartext": "HTTP/3 precisa de um endereço de servidor seguro. Este servidor usa http://, então ele permanece em uma conexão regular.",
 					"http3StatusCustomTls": "HTTP/3 não pode ser usado com um certificado auto-assinado que você confiável ou com um certificado de cliente, então este servidor permanece em uma conexão regular.",
 					"http3StatusTlsFallback": "Um erro de conexão segura aconteceu sobre HTTP/3, então este servidor está em uma conexão regular por alguns minutos.",
+					"http3StatusMobileNetwork": "HTTP/3 não pode ser usado com o endereço privado deste servidor na sua rede atual, então ele permanece em uma conexão regular.",
 					"http3StatusUnavailable": "HTTP/3 não está disponível neste dispositivo.",
 					"pendingChangesLabel": "Alterações pendentes",
 					"pendingChangesAction": "Visualizar",

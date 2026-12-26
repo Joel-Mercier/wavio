@@ -267,7 +267,7 @@
 						"text": ", sólo mientras grabas un clip con Búsqueda grabando, para que tu servidor de AudioMuse-AI pueda identificar la canción que se reproduce a tu alrededor. Nada se registra en ningún otro momento, y el clip se borra de su teléfono tan pronto como la búsqueda termine."
 					},
 					"wakeLock": {
-						"label": "Wake lock",
+						"label": "Despertar",
 						"text": "para que el sistema no suspenda la reproducción ni la descarga a través de un medio camino."
 					},
 					"vibration": {

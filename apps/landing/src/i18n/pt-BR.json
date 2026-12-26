@@ -267,7 +267,7 @@
 						"text": ", apenas enquanto você grava um trecho com “Pesquisar por gravação”, para que seu servidor AudioMuse-AI possa identificar a música que está tocando ao seu redor. Nada é gravado em nenhum outro momento, e o trecho é excluído do seu celular assim que a pesquisa termina."
 					},
 					"wakeLock": {
-						"label": "Wake lock",
+						"label": "Acordar o bloqueio",
 						"text": "para que o sistema não suspenda a reprodução ou um download no meio."
 					},
 					"vibration": {
