@@ -1,6 +1,7 @@
 import type { Href } from "expo-router";
 import Archive from "lucide-react-native/icons/archive";
 import AudioLines from "lucide-react-native/icons/audio-lines";
+import Bluetooth from "lucide-react-native/icons/bluetooth";
 import Car from "lucide-react-native/icons/car";
 import CloudDownload from "lucide-react-native/icons/cloud-download";
 import Download from "lucide-react-native/icons/download";
@@ -46,6 +47,7 @@ const MENU_ENTRIES: {
   { key: "library", icon: Library },
   { key: "downloads", icon: Download, hideWhenFilesOnDevice: true },
   { key: "appearance", icon: Palette },
+  { key: "bluetooth", icon: Bluetooth, androidOnly: true },
   { key: "podcasts", icon: Podcast, requiresFeature: "podcasts" },
   { key: "radio", icon: Radio, requiresFeature: "internetRadio" },
   { key: "storage", icon: HardDrive },

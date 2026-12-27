@@ -213,9 +213,10 @@ export default function PlayerSheets({
     playingTrack?.albumId,
   );
   const albumReachable = albumDetailCached || albumDownloaded;
-  const artistReachable = useIsDetailCached(
+  const artistDetailCached = useIsDetailCached(
     primaryArtistId ? ["artist", primaryArtistId] : null,
   );
+  const artistReachable = !!primaryArtistId && artistDetailCached;
 
   const handleSetBookmarkPress = () => {
     actionsSheetRef.current?.dismiss();

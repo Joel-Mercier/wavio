@@ -183,6 +183,7 @@ export interface Child {
     fallbackGain?: number;
   };
   artists?: { id: string; name: string }[];
+  albumArtists?: { id: string; name: string }[];
   name?: string;
   musicBrainzId?: string;
   sortName?: string;

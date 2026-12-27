@@ -37,4 +37,5 @@ dependencies {
   // cronet-embedded: it bundles ~8 MB of native code.
   implementation "com.google.net.cronet:cronet-okhttp:0.1.2"
   implementation "com.google.android.gms:play-services-cronet:18.1.1"
+  testImplementation 'junit:junit:4.13.2'
 }

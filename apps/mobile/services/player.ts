@@ -62,6 +62,7 @@ import {
   getIsOnline,
   getServerReachable,
   probeServer,
+  subscribeConnectionType,
   subscribeEffectiveOnline,
   subscribeRouteSwap,
   subscribeUnmeteredNetwork,
@@ -81,8 +82,10 @@ import type {
 } from "@/services/openSubsonic/types";
 import {
   clearInterruption,
+  forgetPosition,
   hasInterruption,
   interruptionSawOutage,
+  lastKnownPosition,
   manualResumePosition,
   noteConnectionLost,
   noteInterruption,
@@ -184,7 +187,7 @@ import useQueue, {
   type QueueTrack,
   resolveSourceShuffle,
 } from "@/stores/queue";
-import { resolveOfflineTrackArtwork } from "@/utils/artwork";
+import { queueTrackArtwork } from "@/utils/artwork";
 import {
   locateInBook,
   nextChapterStart,
@@ -950,7 +953,7 @@ function resolveTrackUrl(
     !mustStreamOverOffline(track.id) &&
     downloadedFileIsReadable(downloaded.path);
   // A lossy copy of a lossless track gives way to the original on unmetered
-  // Wi-Fi. Skip the prefetch cache too: its copy may have been fetched on
+  // Wi-Fi (and on mobile data when allowed). Skip the prefetch cache too: its copy may have been fetched on
   // cellular settings.
   const streamOverDownload =
     !opts?.keepDownload &&
@@ -1099,25 +1102,6 @@ function toLockScreenMetadata(track: QueueTrack, artworkUrl?: string) {
   };
 }
 
-// The cover for the OS controls, resolved the way the UI resolves it
-// (hooks/useTrackArtwork) rather than read off the track. `track.artwork` is
-// baked at enqueue time by childToTrack, so offline it is a server URL that
-// can't be fetched — and it names the *track's* cover id, which nothing else in
-// the app ever requests, so neither the mirror below nor expo-image is holding
-// it. Offline this hands back the file:// the library sync cached instead.
-function lockScreenArtworkUrl(track: QueueTrack): string | undefined {
-  if (getIsEffectivelyOnline()) return track.artwork || undefined;
-  const { artworkCache, artworkAliases, downloadedCollections } =
-    useOffline.getState();
-  return (
-    resolveOfflineTrackArtwork(track, {
-      artworkCache,
-      artworkAliases,
-      downloadedCollections,
-    }) || undefined
-  );
-}
-
 // Mirror the cover locally and hand the OS controls the file, replacing whatever
 // artwork the initial metadata carried. See services/lockScreenArtwork.ts for
 // why the native fetch can't be authenticated. A cover the mirror can't get is
@@ -1157,7 +1141,7 @@ function nativeCanFetchArtwork(url: string): boolean {
 
 function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
   lockScreenTrackId = track.id;
-  const artwork = lockScreenArtworkUrl(track);
+  const artwork = queueTrackArtwork(track);
   const remoteArtwork = isRemoteArtwork(artwork) ? artwork : undefined;
   const localArtwork = artwork && /^file:/i.test(artwork) ? artwork : undefined;
   const cached = cachedArtworkUri(remoteArtwork, { verify: true });
@@ -1215,7 +1199,7 @@ function warmNextLockScreenArtwork() {
     nextIndex == null || nextIndex === currentIndex ? null : queue[nextIndex];
   if (!next || next.id === warmedNextTrackId) return;
   warmedNextTrackId = next.id;
-  void ensureArtworkCached(lockScreenArtworkUrl(next));
+  void ensureArtworkCached(queueTrackArtwork(next));
 }
 
 function clearLockScreen(p: AudioPlayer) {
@@ -1356,6 +1340,7 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   positionTrackId = null;
+  forgetPosition();
   clearInterruption();
   if (!track) {
     player.pause();
@@ -1940,12 +1925,22 @@ function handlePlaybackStatus(status: AudioStatus) {
       // signal, and `hasTranscodeRetried` already guarantees the next one falls
       // through to the report path rather than looping.
       lastReportedPlaybackError = null;
+      // A track that broke mid-play carries on from where it stopped instead
+      // of starting over (issue #353).
+      const stoppedAt =
+        positionTrackId === current.id ? lastKnownPosition(current.id) : null;
       reportBreadcrumb("player", "transcode-fallback", {
         trackId: current.id,
         error: status.error,
         wasOffline: resolved.isOffline,
+        stoppedAt,
       });
-      loadTrack(current, true);
+      if (stoppedAt) {
+        reloadAt(current, stoppedAt);
+        if (playingBeforeError) player.play();
+      } else {
+        loadTrack(current, true);
+      }
       noteDropped();
       return;
     }
@@ -2682,13 +2677,18 @@ export function reevaluateLoadedSource() {
 export function startLoadedSourceWatch(): () => void {
   const unsubscribers = [
     subscribeUnmeteredNetwork(reevaluateLoadedSource),
+    subscribeConnectionType(() => reevaluateLoadedSource()),
     subscribeEffectiveOnline(reevaluateLoadedSource),
     subscribeEffectiveOnline(resumeAfterOutage),
     useAppBase.subscribe((state, prev) => {
       if (
         state.streamOverLossyDownloads !== prev.streamOverLossyDownloads ||
+        state.streamOverLossyDownloadsOnMobileData !==
+          prev.streamOverLossyDownloadsOnMobileData ||
         state.streamingFormat !== prev.streamingFormat ||
-        state.maxBitRate !== prev.maxBitRate
+        state.maxBitRate !== prev.maxBitRate ||
+        state.cellularStreamingFormat !== prev.cellularStreamingFormat ||
+        state.cellularMaxBitRate !== prev.cellularMaxBitRate
       )
         reevaluateLoadedSource();
     }),

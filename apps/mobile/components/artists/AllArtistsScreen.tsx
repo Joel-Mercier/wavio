@@ -29,6 +29,7 @@ import { Text } from "@/components/ui/text";
 import { useArtists } from "@/hooks/backend/useBrowsing";
 import { useOfflineArtists } from "@/hooks/offline";
 import useDebounce from "@/hooks/useDebounce";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import type { ArtistID3, IndexID3 } from "@/services/openSubsonic/types";
 import { buildArtistIndex, hasCJK } from "@/services/pinyinIndex";
@@ -74,6 +75,7 @@ export default function AllArtistsScreen() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const debounce = useDebounce(150);
   const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const [currentSectionIdx, setCurrentSectionIdx] = useState(0);
   const pinnedSectionRef = useRef(false);
   const bottomSheetSortModalRef = useRef<BottomSheetModal>(null);

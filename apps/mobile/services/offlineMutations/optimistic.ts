@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { offlineTrackToChild } from "@/services/offline/collections";
 import type {
   AlbumID3,
   AlbumWithSongsID3,
@@ -7,9 +8,10 @@ import type {
   Child,
   Playlist,
   PlaylistWithSongs,
-  SearchResult3,
   Starred2,
 } from "@/services/openSubsonic/types";
+import { annotateSong, findCachedSong } from "@/services/songAnnotations";
+import useOffline from "@/stores/offline";
 import type { OfflineAction } from "@/stores/offlineMutations";
 import usePlaylistsStore from "@/stores/playlists";
 import useQueue from "@/stores/queue";
@@ -19,7 +21,6 @@ type ArtistData = { artist: ArtistWithAlbumsID3 };
 type PlaylistData = { playlist: PlaylistWithSongs };
 type PlaylistsData = { playlists: { playlist?: Playlist[] } };
 type Starred2Data = { starred2: Starred2 };
-type Search3Data = { searchResult3: SearchResult3 };
 
 // Server dates arrive as ISO strings at runtime despite the `Date` typings.
 const now = () => new Date().toISOString() as unknown as Date;
@@ -28,31 +29,8 @@ export function findChildInCaches(
   queryClient: QueryClient,
   id: string,
 ): Child | undefined {
-  const scan = (children?: Child[]) => children?.find((c) => c.id === id);
-  for (const [, data] of queryClient.getQueriesData<AlbumData>({
-    queryKey: ["album"],
-  })) {
-    const match = scan(data?.album?.song);
-    if (match) return match;
-  }
-  for (const [, data] of queryClient.getQueriesData<PlaylistData>({
-    queryKey: ["playlist"],
-  })) {
-    const match = scan(data?.playlist?.entry);
-    if (match) return match;
-  }
-  for (const [, data] of queryClient.getQueriesData<Starred2Data>({
-    queryKey: ["starred2"],
-  })) {
-    const match = scan(data?.starred2?.song);
-    if (match) return match;
-  }
-  for (const [, data] of queryClient.getQueriesData<Search3Data>({
-    queryKey: ["search3"],
-  })) {
-    const match = scan(data?.searchResult3?.song);
-    if (match) return match;
-  }
+  const cached = findCachedSong(queryClient, id);
+  if (cached) return cached;
   const track = useQueue.getState().queue.find((t) => t.id === id);
   if (track) {
     return {
@@ -68,61 +46,9 @@ export function findChildInCaches(
       starred: track.starred,
     };
   }
-  return undefined;
+  const downloaded = useOffline.getState().downloadedTracks[id];
+  return downloaded ? offlineTrackToChild(downloaded) : undefined;
 }
-
-const patchChildren = (
-  children: Child[] | undefined,
-  id: string,
-  patch: Partial<Child>,
-): Child[] | undefined =>
-  children?.some((c) => c.id === id)
-    ? children.map((c) => (c.id === id ? { ...c, ...patch } : c))
-    : children;
-
-const patchSongEverywhere = (
-  queryClient: QueryClient,
-  id: string,
-  patch: Partial<Child>,
-) => {
-  queryClient.setQueriesData<AlbumData>({ queryKey: ["album"] }, (data) =>
-    data?.album?.song
-      ? {
-          ...data,
-          album: {
-            ...data.album,
-            song: patchChildren(data.album.song, id, patch),
-          },
-        }
-      : data,
-  );
-  queryClient.setQueriesData<PlaylistData>(
-    { queryKey: ["playlist"] },
-    (data) =>
-      data?.playlist?.entry
-        ? {
-            ...data,
-            playlist: {
-              ...data.playlist,
-              entry: patchChildren(data.playlist.entry, id, patch),
-            },
-          }
-        : data,
-  );
-  queryClient.setQueriesData<Starred2Data>(
-    { queryKey: ["starred2"] },
-    (data) =>
-      data?.starred2?.song
-        ? {
-            ...data,
-            starred2: {
-              ...data.starred2,
-              song: patchChildren(data.starred2.song, id, patch),
-            },
-          }
-        : data,
-  );
-};
 
 const patchStarred2 = (
   queryClient: QueryClient,
@@ -144,7 +70,7 @@ const applyStar = (
   switch (target.kind) {
     case "song": {
       useQueue.getState().updateTrack(target.id, { starred: stamp });
-      patchSongEverywhere(queryClient, target.id, { starred: stamp });
+      annotateSong(queryClient, target.id, { starred: stamp });
       if (starred) {
         const child = findChildInCaches(queryClient, target.id);
         if (child) {
@@ -237,7 +163,7 @@ const applySetRating = (
   rating: number,
 ) => {
   const userRating = rating > 0 ? rating : undefined;
-  patchSongEverywhere(queryClient, id, { userRating });
+  annotateSong(queryClient, id, { userRating });
   useQueue.getState().updateTrack(id, { userRating });
   queryClient.setQueriesData<AlbumData>({ queryKey: ["album", id] }, (data) =>
     data?.album ? { ...data, album: { ...data.album, userRating } } : data,

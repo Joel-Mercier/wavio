@@ -235,7 +235,7 @@ export default function ShareListItem({ share }: { share: Share }) {
         placement: "top",
         duration: TOAST_DURATION.default,
         render: () => (
-          <Toast action="success">
+          <Toast action="error">
             <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
             <ToastDescription>
               {t("app.shared.shareUrlErrorMessage")}

@@ -39,7 +39,10 @@ internal object TransportRouter : Interceptor {
     var request = chain.request()
     var followUps = 0
     while (true) {
-      if (TransportPolicy.decide(request, HttpStack.vetoes.values) == Route.OKHTTP) {
+      if (
+        TransportPolicy.decide(request, HttpStack.vetoes.values) == Route.OKHTTP ||
+        Nat64Dns.mustResolve(request.url.host)
+      ) {
         return proceedOnOkHttp(chain, request, true)
       }
       val response = proceedOnCronet(chain, steps, request)

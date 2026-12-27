@@ -53,8 +53,8 @@ APK installs need an extra step to show up in Android Auto (see below), so the P
 <!-- store-status:start -->
 | Channel | Latest version |
 | --- | --- |
-| [Google Play Store](https://play.google.com/store/apps/details?id=com.jmercier.wavio) | 1.5.0 |
-| [GitHub releases](https://github.com/Joel-Mercier/wavio/releases/latest) | 1.5.0 |
+| [Google Play Store](https://play.google.com/store/apps/details?id=com.jmercier.wavio) | 1.6.0 |
+| [GitHub releases](https://github.com/Joel-Mercier/wavio/releases/latest) | 1.6.0 |
 <!-- store-status:end -->
 
 The Play Store version is usually a release or two behind GitHub. Every Play Store submission goes through Google's review process, which can usually take two weeks, whereas a GitHub release is published as soon as the APKs are built. If you want the newest features and fixes as early as possible, grab the APK from the releases page; if you'd rather have Android Auto working out of the box, stick with the Play Store.
@@ -117,6 +117,7 @@ Android Auto doesn't detect Wavio automatically if you installed the app via APK
 - Android homescreen widgets
 - Android Auto support
 - Android launcher shortcuts
+- Bluetooth auto-play (Android): start your queue, a playlist, a random mix or a radio station when a chosen headset, speaker or car connects, with a per-device delay and volume. Android 15 doesn't let apps start audio from the background on their own, so there Wavio shows a "Tap to play" notification instead
 - Navidrome smart playlists support
 - Remote playback options like Navidrome/Opensubsonic jukebox mode, Chromecast and uPnP/DLNA
 - Backup and restore, custom automatic backups

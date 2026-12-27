@@ -31,6 +31,7 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { drainOfflineMutations } from "@/services/offlineMutations/replay";
 import { invalidatePlayCountQueries } from "@/services/playCountQueries";
+import { SONG_QUERY_KEYS } from "@/services/songAnnotations";
 import useApp from "@/stores/app";
 import useOfflineMutations, {
   type OfflineAction,
@@ -48,9 +49,9 @@ const PLAYLIST_AFFECTED_KEYS = [["playlist"], ["playlists"]] as const;
 const keysForAction = (action: OfflineAction) => {
   switch (action.type) {
     case "star":
-      return STARRED_AFFECTED_KEYS;
+      return [...STARRED_AFFECTED_KEYS, ...SONG_QUERY_KEYS];
     case "setRating":
-      return RATING_AFFECTED_KEYS;
+      return [...RATING_AFFECTED_KEYS, ...SONG_QUERY_KEYS];
     case "scrobble":
       return [];
     default:

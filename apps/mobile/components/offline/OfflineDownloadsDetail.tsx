@@ -52,6 +52,7 @@ import {
 } from "@/hooks/offline";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import useDebounce from "@/hooks/useDebounce";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import useApp from "@/stores/app";
 import { niceBytes } from "@/utils/fileSize";
@@ -97,6 +98,7 @@ export default function OfflineDownloadsDetail() {
 
   const bottomSheetSortModalRef = useRef<BottomSheetModal>(null);
   const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [clearProgress, setClearProgress] = useState<{

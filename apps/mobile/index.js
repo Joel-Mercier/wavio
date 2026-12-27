@@ -2,6 +2,9 @@ import "expo-router/entry";
 // Answers the OS's daily auto-backup slot. Wired here because the slot can boot
 // the JS runtime with no UI, the same way a car does.
 import { startAutoBackupScheduler } from "./services/autoBackup";
+// Starts playback when a chosen Bluetooth device connects. Native boots JS for
+// it with no UI at all, so like the car session it can't wait for a screen.
+import { startBluetoothResume } from "./services/bluetoothResume/session";
 // Wires Android Auto / CarPlay outside of React, so a headless boot (Android
 // Auto binding the media service with the app closed) still answers taps.
 // Guarded: this runs during entry-module evaluation, where an uncaught throw
@@ -42,6 +45,12 @@ try {
   startCarAutoSession();
 } catch (e) {
   console.warn("[carauto] failed to start session", e);
+}
+
+try {
+  startBluetoothResume();
+} catch (e) {
+  console.warn("[bluetooth] failed to start auto-play", e);
 }
 
 try {

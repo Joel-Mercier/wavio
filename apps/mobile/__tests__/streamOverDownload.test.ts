@@ -35,10 +35,14 @@ jest.mock("@/stores/auth", () => ({
   currentAuthScope: () => "scope",
 }));
 
-const network = { unmetered: true, online: true };
+const network = { unmetered: true, online: true, cellular: false };
 jest.mock("@/services/network", () => ({
   getIsUnmeteredNetwork: () => network.unmetered,
   getIsEffectivelyOnline: () => network.online,
+  getEffectiveMaxBitRate: (wifi: number | null, cellular: number | null) =>
+    network.cellular ? (cellular ?? wifi) : wifi,
+  getEffectiveStreamingFormat: (wifi: string, cellular: string) =>
+    network.cellular && cellular !== "same" ? cellular : wifi,
 }));
 
 import {
@@ -176,6 +180,7 @@ type Connection = "wifi unmetered" | "wifi metered" | "cellular" | "offline";
 const applyConnection = (connection: Connection) => {
   network.unmetered = connection === "wifi unmetered";
   network.online = connection !== "offline";
+  network.cellular = connection === "cellular";
 };
 
 describe("shouldStreamOverDownload", () => {
@@ -183,9 +188,11 @@ describe("shouldStreamOverDownload", () => {
     authState.serverType = "navidrome";
     network.unmetered = true;
     network.online = true;
+    network.cellular = false;
     __resetDecodeFallbacks();
     useAppBase.setState({
       streamOverLossyDownloads: true,
+      streamOverLossyDownloadsOnMobileData: false,
       streamingFormat: "raw",
       maxBitRate: null,
       cellularStreamingFormat: "same",
@@ -244,6 +251,41 @@ describe("shouldStreamOverDownload", () => {
       cellularMaxBitRate: 96,
     });
     expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(true);
+  });
+
+  describe("with mobile data allowed", () => {
+    beforeEach(() => {
+      useAppBase.setState({ streamOverLossyDownloadsOnMobileData: true });
+    });
+
+    it.each<[Connection, boolean]>([
+      ["wifi unmetered", true],
+      ["wifi metered", true],
+      ["cellular", true],
+      ["offline", false],
+    ])("%s -> streams: %s", (connection, expected) => {
+      applyConnection(connection);
+      expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(expected);
+    });
+
+    it("needs the main setting on too", () => {
+      applyConnection("cellular");
+      useAppBase.setState({ streamOverLossyDownloads: false });
+      expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+    });
+
+    it("reads the mobile data quality settings on cellular", () => {
+      applyConnection("cellular");
+      useAppBase.setState({ cellularStreamingFormat: "opus" });
+      expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+      useAppBase.setState({
+        cellularStreamingFormat: "same",
+        cellularMaxBitRate: 320,
+      });
+      expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(false);
+      useAppBase.setState({ cellularMaxBitRate: null });
+      expect(shouldStreamOverDownload("t1", offlineTrack())).toBe(true);
+    });
   });
 
   it("keeps the download after a stream failure sent the track back", () => {

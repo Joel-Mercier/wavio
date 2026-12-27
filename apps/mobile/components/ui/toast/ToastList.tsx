@@ -1,14 +1,23 @@
 import { Overlay } from "@gluestack-ui/core/overlay/creator";
 import { useKeyboardBottomInset } from "@gluestack-ui/utils/hooks";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
 import { Animated, type StyleProp, View, type ViewStyle } from "react-native";
 import {
   initialWindowMetrics,
   SafeAreaProvider,
   SafeAreaView,
 } from "react-native-safe-area-context";
-import { exitToast, type ToastPlacement, useToastStore } from "./store";
+import { SwipeToDismiss } from "./SwipeToDismiss";
+import {
+  exitToast,
+  type ToastPlacement,
+  type ToastTiming,
+  useToast,
+  useToastStore,
+} from "./store";
+
+export const ToastTimingContext = createContext<ToastTiming | null>(null);
 
 const ANIMATION_DURATION = 150;
 const ENTER_OFFSET = 24;
@@ -69,7 +78,9 @@ export function ToastList() {
                       : undefined
                   }
                 >
-                  {toast.component}
+                  <ToastTimingContext value={toast.timing}>
+                    {toast.component}
+                  </ToastTimingContext>
                 </AnimatedToastView>
               </SafeAreaView>
             </SafeAreaProvider>
@@ -100,6 +111,7 @@ function AnimatedToastView({
   const [translateY] = useState(
     () => new Animated.Value(visible ? 0 : hiddenOffset),
   );
+  const toast = useToast();
   const previousVisible = useRef<boolean | null>(null);
 
   useEffect(() => {
@@ -133,7 +145,15 @@ function AnimatedToastView({
         containerStyle,
       ]}
     >
-      <View style={{ bottom: bottomInset }}>{children}</View>
+      <View style={{ bottom: bottomInset }}>
+        <SwipeToDismiss
+          towards={isBottom(placement) ? "bottom" : "top"}
+          visible={visible}
+          onDismiss={() => toast.close(id)}
+        >
+          {children}
+        </SwipeToDismiss>
+      </View>
     </Animated.View>
   );
 }

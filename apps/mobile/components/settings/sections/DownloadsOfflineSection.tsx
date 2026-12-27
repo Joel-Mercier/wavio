@@ -291,6 +291,7 @@ const HTTP3_STATUS_KEYS: Record<Http3Status, string> = {
   cleartext: "app.settings.offlineSettings.http3StatusCleartext",
   customTls: "app.settings.offlineSettings.http3StatusCustomTls",
   tlsFallback: "app.settings.offlineSettings.http3StatusTlsFallback",
+  mobileNetwork: "app.settings.offlineSettings.http3StatusMobileNetwork",
   unavailable: "app.settings.offlineSettings.http3StatusUnavailable",
 };
 
@@ -336,6 +337,12 @@ export default function DownloadsOfflineSection() {
   );
   const setStreamOverLossyDownloads = useApp(
     (store) => store.setStreamOverLossyDownloads,
+  );
+  const streamOverLossyDownloadsOnMobileData = useApp(
+    (store) => store.streamOverLossyDownloadsOnMobileData,
+  );
+  const setStreamOverLossyDownloadsOnMobileData = useApp(
+    (store) => store.setStreamOverLossyDownloadsOnMobileData,
   );
   const autoSignOutOnServerUnreachable = useApp(
     (store) => store.autoSignOutOnServerUnreachable,
@@ -690,6 +697,18 @@ export default function DownloadsOfflineSection() {
             )}
             value={streamOverLossyDownloads}
             onToggle={(value) => setStreamOverLossyDownloads(value)}
+          />
+        )}
+        {capabilities.streamOverLossyDownload && streamOverLossyDownloads && (
+          <SettingsToggleRow
+            label={t(
+              "app.settings.offlineSettings.streamOverLossyDownloadsOnMobileDataLabel",
+            )}
+            description={t(
+              "app.settings.offlineSettings.streamOverLossyDownloadsOnMobileDataDescription",
+            )}
+            value={streamOverLossyDownloadsOnMobileData}
+            onToggle={(value) => setStreamOverLossyDownloadsOnMobileData(value)}
           />
         )}
         {/* Same gate as the extended-offline row: the on-device library's tracks

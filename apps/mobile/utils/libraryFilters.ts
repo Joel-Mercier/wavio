@@ -10,3 +10,12 @@ export function visibleLibraryFilters<T extends LibraryFilter>(
     (f) => (f !== "podcasts" && f !== "radioStations") || visible[f],
   );
 }
+
+// Downloaded tracks belong to no bucket, so their row leaves as soon as one is
+// selected.
+export function showsDownloadedTracks(
+  filter: readonly LibraryFilter[],
+  hasDownloadedTracks: boolean,
+): boolean {
+  return hasDownloadedTracks && filter.every((f) => f === "downloaded");
+}

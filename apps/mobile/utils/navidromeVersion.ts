@@ -31,6 +31,9 @@ export const V062_MIN_VERSION: SemVer = [0, 62, 0];
 // v0.64.0 added the per-playlist `refreshDelay` criteria key (navidrome#5790),
 // which pins how long a smart playlist keeps its evaluated track list.
 export const V064_MIN_VERSION: SemVer = [0, 64, 0];
+// v0.56.0 added the native API's `artists_id` song filter (album artist or
+// track artist). Older servers drop the unknown filter and list every song.
+export const ARTISTS_ID_FILTER_MIN_VERSION: SemVer = [0, 56, 0];
 
 export function supportsSmartPlaylists(
   raw: string | null | undefined,
@@ -58,4 +61,10 @@ export function supportsTagPresenceOperators(
 
 export function supportsRefreshDelay(raw: string | null | undefined): boolean {
   return gte(parseServerVersion(raw), V064_MIN_VERSION);
+}
+
+export function supportsArtistsIdFilter(
+  raw: string | null | undefined,
+): boolean {
+  return gte(parseServerVersion(raw), ARTISTS_ID_FILTER_MIN_VERSION);
 }

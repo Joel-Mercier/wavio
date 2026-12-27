@@ -664,6 +664,17 @@ describe("queue store - updateTrack", () => {
     expect(get().queue.map((t) => t.id)).toEqual(["t1", "t2"]);
   });
 
+  test("patches every copy of a track queued more than once", () => {
+    const [t1, t2] = makeTracks(2);
+    get().setQueue([t1, t2, t1], 0);
+    get().updateTrack("t1", { userRating: 4 } as Partial<TestTrack>);
+    expect(get().queue).toMatchObject([
+      { id: "t1", userRating: 4 },
+      { id: "t2" },
+      { id: "t1", userRating: 4 },
+    ]);
+  });
+
   test("is a no-op when id does not exist", () => {
     get().setQueue(makeTracks(2), 0);
     const before = get().queue;

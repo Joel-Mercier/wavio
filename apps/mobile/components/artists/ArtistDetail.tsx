@@ -75,6 +75,7 @@ import {
   useArtist,
   useArtistAppearances,
   useArtistInfo2,
+  useArtistSongCount,
   useTopSongs,
 } from "@/hooks/backend/useBrowsing";
 import { useStarred2 } from "@/hooks/backend/useLists";
@@ -187,14 +188,20 @@ export default function ArtistDetail() {
     error: topSongsError,
   } = useTopSongs(data?.artist?.name ?? "", { count: 10, id });
   const musicFolderIds = useCurrentMusicFolderIds();
-  // Summed from the discography rather than fetched: the all-songs list itself
-  // costs one request per album, which the artist screen shouldn't pay just to
-  // label a link.
   const albums = useMemo(() => data?.artist?.album ?? [], [data?.artist]);
-  const allSongsCount = useMemo(
+  const songCountQuery = useArtistSongCount(id);
+  const serverSongCount = songCountQuery.data ?? 0;
+  // The Subsonic all-songs list costs one request per album, too much just to
+  // label a link, so it gets the discography sum instead.
+  const discographySongCount = useMemo(
     () => albums.reduce((total, album) => total + (album.songCount ?? 0), 0),
     [albums],
   );
+  const awaitingSongCount =
+    songCountQuery.isPending && songCountQuery.fetchStatus === "fetching";
+  const allSongsCount = awaitingSongCount
+    ? 0
+    : (songCountQuery.data ?? discographySongCount);
   const { data: appearancesData } = useArtistAppearances(id, {
     name: data?.artist?.name,
     musicFolderIds,
@@ -935,7 +942,7 @@ export default function ArtistDetail() {
                 </Center>
               )}
             </VStack>
-            {albums.length > 0 && (
+            {(albums.length > 0 || serverSongCount > 0) && (
               <VStack className="px-6 pb-6 bg-black">
                 <FadeOutScaleDown
                   href={{

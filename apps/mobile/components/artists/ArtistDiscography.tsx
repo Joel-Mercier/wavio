@@ -11,6 +11,7 @@ import ErrorDisplay from "@/components/ErrorDisplay";
 import { Box } from "@/components/ui/box";
 import { useArtist } from "@/hooks/backend/useBrowsing";
 import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import type { AlbumID3 } from "@/services/openSubsonic/types";
 import useApp from "@/stores/app";
@@ -46,6 +47,7 @@ export default function ArtistDiscography() {
   const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
   const { data, isLoading, error } = useArtist(id);
   const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const [releaseTypeFilter, setReleaseTypeFilter] = useState<string[]>([]);
   const albums = data?.artist?.album;
   const filterOptions = useMemo(

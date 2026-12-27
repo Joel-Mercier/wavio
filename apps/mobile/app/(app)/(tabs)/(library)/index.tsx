@@ -69,6 +69,7 @@ import {
 import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import useLibraryPicker from "@/hooks/useLibraryPicker";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
 import {
@@ -95,7 +96,10 @@ import useAuth from "@/stores/auth";
 import { useCurrentMusicFolderIds } from "@/stores/musicFolders";
 import usePodcasts from "@/stores/podcasts";
 import { COVER_GRID, gridColumnCount } from "@/utils/grid";
-import { visibleLibraryFilters } from "@/utils/libraryFilters";
+import {
+  showsDownloadedTracks,
+  visibleLibraryFilters,
+} from "@/utils/libraryFilters";
 import {
   availableLibrarySortFields,
   DEFAULT_LIBRARY_SORT,
@@ -198,6 +202,7 @@ export default function LibraryScreen() {
   const libraryPicker = useLibraryPicker();
   const filterScrollRef = useRef<ScrollViewInstance>(null);
   const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const musicFolderIds = useCurrentMusicFolderIds();
   const isOnline = useIsOnline();
   const queryClient = useQueryClient();
@@ -257,14 +262,17 @@ export default function LibraryScreen() {
     router.navigate("/(app)/(tabs)/(library)/search");
   };
 
+  const isLoading = isLoadingPlaylists || isLoadingStarred;
+
   const { data, sortFields, activeSort } = useMemo(() => {
     const hasServerData = Boolean(
       starredData?.starred2 || playlistsData?.playlists,
     );
-    // Online with nothing loaded yet → null so the skeleton placeholders show.
+    // Online with nothing loaded yet → null while the skeleton placeholders show.
+    // Once both lists have failed we keep going, for the rows that need no server.
     // Offline we keep going so saved collections (and podcasts/radio from local
     // stores) still render even without a cached server list.
-    if (!hasServerData && isOnline) {
+    if (!hasServerData && isOnline && isLoading) {
       return {
         data: null,
         sortFields: availableLibrarySortFields([], sortSpecs),
@@ -295,6 +303,11 @@ export default function LibraryScreen() {
       id: "all-tracks",
       name: "All tracks",
       isAllTracks: true,
+    };
+    const downloadedTracksItem = {
+      id: "downloaded-tracks",
+      name: "Downloaded tracks",
+      isDownloadedTracks: true,
     };
 
     // Offline only: merge saved collections into their bucket so downloaded
@@ -437,6 +450,9 @@ export default function LibraryScreen() {
     const sorted = sortItems(entries, activeSort, sortSpecs).map(
       (entry) => entry.row,
     );
+    const rows = showsDownloadedTracks(filter, hasDownloadedTracks)
+      ? [downloadedTracksItem, ...sorted]
+      : sorted;
     // Pin Favorites + the "all albums/artists/tracks" browse entries at the top of the
     // unfiltered library so the sort never scatters them into the list. Offline
     // they stay pinned as long as downloads can back the browse screens
@@ -455,13 +471,13 @@ export default function LibraryScreen() {
           allArtistsItem,
           allAlbumsItem,
           allTracksItem,
-          ...sorted,
+          ...rows,
         ],
         sortFields,
         activeSort,
       };
     }
-    return { data: sorted, sortFields, activeSort };
+    return { data: rows, sortFields, activeSort };
   }, [
     starredData,
     playlistsData,
@@ -474,6 +490,7 @@ export default function LibraryScreen() {
     favoriteRadioStations,
     musicFoldersData,
     isOnline,
+    isLoading,
     downloadedCollections,
     hasDownloadedTracks,
     queryClient,
@@ -493,7 +510,6 @@ export default function LibraryScreen() {
     setSort(next);
   };
 
-  const isLoading = isLoadingPlaylists || isLoadingStarred;
   // A connectivity-class failure (server unreachable / gateway 5xx) is not a
   // fatal error here: fall through to the list so the offline-merged content
   // (downloaded collections, local favorites) — or the empty state — shows

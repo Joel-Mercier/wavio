@@ -194,6 +194,7 @@ export const getArtistSongs = async (
   return fakeEnvelope({
     artistSongs: { song },
     nextCursor: hasMore ? next : undefined,
+    total: rsp.TotalRecordCount ?? undefined,
   });
 };
 

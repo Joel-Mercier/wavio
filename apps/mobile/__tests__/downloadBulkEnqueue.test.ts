@@ -242,6 +242,43 @@ describe("downloadTracks", () => {
     expect(state().getDownloadedTrack("b")?.source).toBe("user");
   });
 
+  const tags = {
+    artistId: "ar1",
+    artists: [{ id: "ar1", name: "Artist" }],
+    replayGain: { trackGain: -9 },
+  };
+
+  it("records the artist credits and ReplayGain", async () => {
+    const { offlineDownloadService, state } = importService();
+    const { release } = holdDownloads();
+    const done = offlineDownloadService.downloadTracks([
+      { ...makeChild("a"), ...tags },
+    ]);
+    await jest.advanceTimersByTimeAsync(0);
+    release.get("a")?.();
+    await commitWindow();
+    await done;
+    expect(state().getDownloadedTrack("a")).toMatchObject(tags);
+  });
+
+  it("fills them in on an older download once, keeping its owner", () => {
+    const { offlineDownloadService, state } = importService();
+    state().addDownloadedTracks([makeOfflineTrack("a", "user")]);
+    const listed = [{ ...makeChild("a"), ...tags }];
+
+    offlineDownloadService.enqueueTracks(listed, "auto");
+    expect(state().getDownloadedTrack("a")).toMatchObject({
+      ...tags,
+      source: "user",
+    });
+
+    const filled = state().downloadedTracks;
+    offlineDownloadService.enqueueTracks(listed, "auto");
+    offlineDownloadService.enqueueTracks([makeChild("a")], "auto");
+    expect(state().downloadedTracks).toBe(filled);
+    expect(mockDownload).not.toHaveBeenCalled();
+  });
+
   it("promotes a queued auto download to user-owned", () => {
     const { offlineDownloadService, state } = importService();
     holdDownloads();

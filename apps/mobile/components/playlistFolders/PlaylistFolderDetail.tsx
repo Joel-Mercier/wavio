@@ -2,7 +2,7 @@ import {
   type BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
-import { LegendList } from "@legendapp/list/react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import EllipsisVertical from "lucide-react-native/icons/ellipsis-vertical";
@@ -29,6 +29,7 @@ import { usePlaylists } from "@/hooks/backend/usePlaylists";
 import { useDownloadedCollections } from "@/hooks/offline";
 import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { usePlaylistFolderOptions } from "@/hooks/usePlaylistFolderOptions";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import type { Playlist } from "@/services/openSubsonic/types";
@@ -67,6 +68,8 @@ export default function PlaylistFolderDetail() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const { key: paramKey } = useLocalSearchParams<{ key: string }>();
   const isOnline = useIsOnline();
   const downloadedCollections = useDownloadedCollections();
@@ -204,6 +207,7 @@ export default function PlaylistFolderDetail() {
       {error && !folder && <ErrorDisplay error={error} />}
       <LegendList
         recycleItems
+        ref={listRef}
         key={`playlist-folder-${layout}-${gridColumns}`}
         data={
           isLoading

@@ -31,6 +31,7 @@ import { isNotFoundError } from "@/services/notFound";
 import { requestAutoDownloadSync } from "@/services/offline/autoDownloadTrigger";
 import { revertQueueMirror } from "@/services/offlineMutations/optimistic";
 import { invalidatePlayCountQueries } from "@/services/playCountQueries";
+import { SONG_QUERY_KEYS } from "@/services/songAnnotations";
 import { useAuthBase } from "@/stores/auth";
 import { isIdMigrationFrozen } from "@/stores/librarySync";
 import useOfflineMutations, {
@@ -310,6 +311,7 @@ export async function drainOfflineMutations(): Promise<void> {
     ...(processed.star || dropped > 0 ? STARRED_AFFECTED_KEYS : []),
     ...(processed.rating || dropped > 0 ? RATING_AFFECTED_KEYS : []),
     ...(processed.playlist || dropped > 0 ? PLAYLIST_AFFECTED_KEYS : []),
+    ...(dropped > 0 ? SONG_QUERY_KEYS : []),
   ];
   if (keys.length > 0) {
     invalidateKeys(queryClient, keys);

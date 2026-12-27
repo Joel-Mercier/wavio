@@ -1,6 +1,6 @@
-import { LegendList } from "@legendapp/list/react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import type { Href } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import EmptyDisplay from "@/components/EmptyDisplay";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
@@ -18,6 +18,7 @@ import { Text } from "@/components/ui/text";
 import { useGetPodcasts } from "@/hooks/backend/usePodcasts";
 import { useInfiniteLatestPodcastEpisodes } from "@/hooks/taddyPodcasts/usePodcasts";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import {
   useScopedPodcastFavorites,
   useSyncServerPodcastFavorites,
@@ -48,6 +49,8 @@ function favoriteToChannel(fav: FavoritePodcast): PodcastChannel {
 function FavoritePodcastsScreen() {
   const { t } = useTranslation();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const capabilities = useCapabilities();
   const taddyPodcastApiKey = usePodcasts((store) => store.taddyPodcastsApiKey);
   const taddyPodcastUserId = usePodcasts((store) => store.taddyPodcastsUserId);
@@ -153,6 +156,7 @@ function FavoritePodcastsScreen() {
       {podcastsEnabled || capabilities.podcasts ? (
         <LegendList
           recycleItems
+          ref={listRef}
           data={isLoading ? loadingData(16) : feedItems}
           renderItem={({
             item,

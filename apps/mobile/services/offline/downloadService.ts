@@ -36,6 +36,7 @@ import {
 } from "@/services/offline/downloadDestination";
 import { albumSegments, exportFileName } from "@/services/offline/fileNaming";
 import { reconcileDownloads } from "@/services/offline/missingDownloads";
+import { serverTags, withServerTags } from "@/services/offline/serverTags";
 import { ensureFreshAccessToken } from "@/services/oidc/session";
 import { requestHeadersForUrl } from "@/services/serverHeaders";
 import { useAppBase } from "@/stores/app";
@@ -372,17 +373,18 @@ export class OfflineDownloadService {
   }
 
   // Queues whatever isn't on disk yet and returns the tracks now waiting in the
-  // queue, in one write each for the queue, the progress map and any source
-  // promotion. A higher-ranked owner takes over what a lower one fetched or
-  // queued (an explicit save of an automatic download, an automatic download of
-  // something the library sync holds), so it survives the lower one letting go.
+  // queue, in one write each for the queue, the progress map and the tracks
+  // already on disk (source promotions, missing tags). A higher-ranked owner
+  // takes over what a lower one fetched or queued (an explicit save of an
+  // automatic download, an automatic download of something the library sync
+  // holds), so it survives the lower one letting go.
   private stageTracks(tracks: Child[], source: OfflineSource): Child[] {
     const offlineStore = useOffline.getState();
     const queuedById = new Map(
       offlineStore.downloadQueue.map((t) => [t.id, t] as const),
     );
     const seen = new Set<string>();
-    const promotedDownloads: OfflineTrack[] = [];
+    const updatedDownloads: OfflineTrack[] = [];
     const promotedQueued: string[] = [];
     const additions: QueuedTrack[] = [];
     const pending: DownloadProgress[] = [];
@@ -393,8 +395,11 @@ export class OfflineDownloadService {
       seen.add(track.id);
       const downloaded = offlineStore.downloadedTracks[track.id];
       if (downloaded) {
+        const tagged = withServerTags(downloaded, track);
         if (outranks(source, downloaded.source)) {
-          promotedDownloads.push({ ...downloaded, source });
+          updatedDownloads.push({ ...tagged, source });
+        } else if (tagged !== downloaded) {
+          updatedDownloads.push(tagged);
         }
         continue;
       }
@@ -413,7 +418,7 @@ export class OfflineDownloadService {
       pending.push({ trackId: track.id, status: "pending", progress: 0 });
     }
 
-    offlineStore.addDownloadedTracks(promotedDownloads);
+    offlineStore.addDownloadedTracks(updatedDownloads);
     offlineStore.setQueuedTracksSource(promotedQueued, source);
     offlineStore.addManyToDownloadQueue(additions);
     offlineStore.setManyDownloadProgress(pending);
@@ -954,6 +959,7 @@ export class OfflineDownloadService {
       year: track.year,
       genre: track.genre?.trim() || track.genres?.[0]?.name,
       sortName: track.sortName,
+      ...serverTags(track),
       sourceSuffix: track.suffix,
       sourceBitRate: track.bitRate,
       sourceSamplingRate: track.samplingRate,

@@ -1,7 +1,8 @@
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWindowDimensions } from "react-native";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/hooks/backend/useLists";
 import { useIsPlaying } from "@/hooks/player";
 import { useAlbumScreenLayout } from "@/hooks/useAlbumScreenLayout";
+import { useKeepListInBounds } from "@/hooks/useKeepListInBounds";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { useSourceShuffle } from "@/hooks/useSourceShuffle";
@@ -55,6 +57,8 @@ export default function HomeSectionDetail() {
   const { t } = useTranslation();
   const { showErrorToast } = useSettingsToast();
   const screenBottomPadding = useScreenBottomPadding();
+  const listRef = useRef<LegendListRef>(null);
+  useKeepListInBounds(listRef);
   const queryClient = useQueryClient();
   const { type } = useLocalSearchParams<{
     type: AlbumListType | "leastPlayed";
@@ -170,6 +174,7 @@ export default function HomeSectionDetail() {
       <DetailStickyHeader title={heading} style={headerStyle} />
       <AnimatedLegendList
         recycleItems
+        ref={listRef}
         key={`home-section-${layout}-${gridColumns}`}
         onScroll={scrollHandler}
         data={isLoading ? loadingData(12) : albums}

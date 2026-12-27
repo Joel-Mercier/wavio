@@ -16,6 +16,7 @@ import { useAuthBase } from "@/stores/auth";
 import { carAutoSettings, useCarAutoBase } from "@/stores/carAuto";
 import useOffline from "@/stores/offline";
 import useQueue, { type QueueTrack } from "@/stores/queue";
+import { queueTrackArtwork } from "@/utils/artwork";
 import { isLibraryTrack, isSpokenWordTrack } from "@/utils/trackSource";
 import {
   CarAutoBridge,
@@ -41,7 +42,7 @@ export function trackToNowPlaying(track: QueueTrack): NowPlayingPayload {
     title: track.title || undefined,
     artist: track.artist || undefined,
     album: track.album || undefined,
-    artworkUrl: track.artwork || undefined,
+    artworkUrl: queueTrackArtwork(track),
     durationMs: Math.round((track.duration ?? 0) * 1000),
     artistMediaId: artistId
       ? encodeMediaId({ kind: "artist", id: artistId })
@@ -217,9 +218,17 @@ export function startPlaybackMirror() {
   useAuthBase.subscribe((state, prev) => {
     if (state.isAuthenticated !== prev.isAuthenticated) pushError();
   });
-  subscribeEffectiveOnline(() => pushError());
+  subscribeEffectiveOnline(() => {
+    pushError();
+    pushNowPlaying();
+    pushQueue();
+  });
   useOffline.subscribe((state, prev) => {
-    if (state.downloadedTracks === prev.downloadedTracks) return;
+    const coversChanged =
+      state.artworkCache !== prev.artworkCache && !getIsEffectivelyOnline();
+    if (state.downloadedTracks === prev.downloadedTracks && !coversChanged) {
+      return;
+    }
     pushNowPlaying();
     pushQueue();
   });

@@ -1,6 +1,9 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["expo.modules.carauto.CarAutoModule"]
+    "modules": [
+      "expo.modules.carauto.CarAutoModule",
+      "expo.modules.carauto.BluetoothResumeModule"
+    ]
   }
 }

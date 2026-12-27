@@ -11,8 +11,8 @@ export type HttpProtocol = "h3" | "h2" | "http/1.1" | "http/1.0" | string;
 
 export type EngineState = "idle" | "starting" | "ready" | "failed";
 
-/** Why a host stays off Cronet: a trusted self-signed or client certificate, or a recent TLS failure. */
-export type HostBlocker = "custom-tls" | "tls-fallback";
+/** Why a host stays off Cronet: a trusted self-signed or client certificate, a recent TLS failure, or a private address the network hides behind an invented IPv6 one. */
+export type HostBlocker = "custom-tls" | "tls-fallback" | "nat64";
 
 export type HostTransport = {
   protocol: HttpProtocol | null;

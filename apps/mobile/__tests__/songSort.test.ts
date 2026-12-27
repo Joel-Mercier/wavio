@@ -1,5 +1,6 @@
 import {
   DEFAULT_SONG_SORT,
+  downloadedSongSortFields,
   OFFLINE_SONG_SORT_FIELDS,
   SONG_SORT_FIELDS,
   songSortFields,
@@ -48,6 +49,20 @@ describe("OFFLINE_SONG_SORT_FIELDS", () => {
   it("drops addedAt and keeps the rest", () => {
     expect(OFFLINE_SONG_SORT_FIELDS).toEqual(
       SONG_SORT_FIELDS.filter((field) => field !== "addedAt"),
+    );
+  });
+});
+
+describe("downloadedSongSortFields", () => {
+  it("offers every offline sort", () => {
+    expect(downloadedSongSortFields({ songAlbumArtist: true })).toEqual(
+      OFFLINE_SONG_SORT_FIELDS,
+    );
+  });
+
+  it("drops the album-artist sort where it would repeat the artist one", () => {
+    expect(downloadedSongSortFields({ songAlbumArtist: false })).toEqual(
+      OFFLINE_SONG_SORT_FIELDS.filter((field) => field !== "albumArtist"),
     );
   });
 });

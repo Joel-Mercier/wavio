@@ -30,7 +30,12 @@ import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
 import { Input, InputField, InputIcon, InputSlot } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { Toast, ToastDescription, useToast } from "@/components/ui/toast";
+import {
+  Toast,
+  ToastDescription,
+  ToastTitle,
+  useToast,
+} from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
 import { usePlaylists, useUpdatePlaylist } from "@/hooks/backend/usePlaylists";
 import useDebounce from "@/hooks/useDebounce";
@@ -187,6 +192,7 @@ export default function AddToPlaylistDetail() {
         duration: TOAST_DURATION.default,
         render: () => (
           <Toast action="error">
+            <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
             <ToastDescription>
               {added.length > 0 && failedNames.length > 0
                 ? t("app.playlists.addTrackPartialErrorMessage", {
@@ -211,6 +217,7 @@ export default function AddToPlaylistDetail() {
       duration: TOAST_DURATION.default,
       render: () => (
         <Toast action="success">
+          <ToastTitle>{t("app.shared.toastSuccessTitle")}</ToastTitle>
           <ToastDescription>
             {t("app.playlists.addTrackSuccessMessage", {
               count: trackIds.length,

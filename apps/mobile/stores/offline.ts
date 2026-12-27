@@ -50,6 +50,12 @@ export type OfflineTrack = {
   year?: number;
   genre?: string;
   sortName?: string;
+  // What blocked artists, "Go to artist" and ReplayGain read. Absent on
+  // downloads made before they were recorded, until a sync or a save lists the
+  // track again (services/offline/serverTags.ts).
+  artistId?: string;
+  artists?: { id: string; name: string }[];
+  replayGain?: Child["replayGain"];
   // What the server said the source file was, captured when the download ran.
   // The saved file's own format and size live in `path`/`size`; these are the
   // only record of what it was made *from*, so a 320 kbps download of a FLAC

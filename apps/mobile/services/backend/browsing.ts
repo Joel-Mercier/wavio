@@ -4,6 +4,7 @@ import * as L from "@/services/local/browsing";
 import * as N from "@/services/navidrome/genres";
 import * as NS from "@/services/navidrome/songs";
 import * as S from "@/services/openSubsonic/browsing";
+import type { Child } from "@/services/openSubsonic/types";
 
 export const getMusicFolders = dispatch(
   S.getMusicFolders,
@@ -23,7 +24,15 @@ export const getArtistAppearances = dispatch(
 // Subsonic pages the getAlbum fan-out by album. The native API answers 401
 // without the session captured at login, hence isNavidromeNative.
 type ArtistSongsPage = { cursor?: number; size?: number };
-const subsonicGetArtistSongs = (id: string, page?: ArtistSongsPage) =>
+type ArtistSongsResult = {
+  artistSongs: { song: Child[] };
+  nextCursor?: number;
+  total?: number;
+};
+const subsonicGetArtistSongs = (
+  id: string,
+  page?: ArtistSongsPage,
+): Promise<ArtistSongsResult> =>
   isNavidromeNative()
     ? NS.getArtistSongs(id, page)
     : S.getArtistSongs(id, page);
@@ -31,6 +40,17 @@ export const getArtistSongs = dispatch(
   subsonicGetArtistSongs,
   J.getArtistSongs,
   L.getArtistSongs,
+);
+// The server's own count of the artist's songs, from a one-row page. Null where
+// no total is reported: the Subsonic fan-out has to load every album to know.
+export const getArtistSongCount = dispatch(
+  async (id: string): Promise<number | null> =>
+    isNavidromeNative()
+      ? ((await NS.getArtistSongs(id, { size: 1 })).total ?? null)
+      : null,
+  async (id: string): Promise<number | null> =>
+    (await J.getArtistSongs(id, { size: 1 })).total ?? null,
+  async (_id: string): Promise<number | null> => null,
 );
 export const getArtistInfo = dispatch(S.getArtistInfo, J.getArtistInfo);
 export const getArtistInfo2 = dispatch(S.getArtistInfo2, J.getArtistInfo2);

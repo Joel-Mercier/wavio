@@ -1,5 +1,7 @@
 import { getCapabilities } from "@/services/backend/capabilities";
 import {
+  getEffectiveMaxBitRate,
+  getEffectiveStreamingFormat,
   getIsEffectivelyOnline,
   getIsUnmeteredNetwork,
 } from "@/services/network";
@@ -33,15 +35,15 @@ export type DownloadQuality = {
   sourceBitRate: number | undefined;
 };
 
-/** The Wi-Fi streaming settings. */
+/** The streaming settings of the network in use. */
 export type StreamSettings = {
   format: StreamFormat;
   maxBitRate: number | null;
 };
 
 /**
- * Whether the download is a lossy copy of a lossless source that the Wi-Fi
- * stream would deliver untouched. False if anything is unknown.
+ * Whether the download is a lossy copy of a lossless source that the stream
+ * would deliver untouched. False if anything is unknown.
  */
 export function streamBeatsDownload(
   download: DownloadQuality,
@@ -94,9 +96,19 @@ export function shouldStreamOverDownload(
     mustStreamOverOffline(trackId)
   )
     return false;
-  if (!getIsUnmeteredNetwork() || !getIsEffectivelyOnline()) return false;
+  if (!getIsEffectivelyOnline()) return false;
+  if (getIsUnmeteredNetwork()) {
+    return streamBeatsDownload(downloadQuality(downloaded), {
+      format: app.streamingFormat,
+      maxBitRate: app.maxBitRate,
+    });
+  }
+  if (!app.streamOverLossyDownloadsOnMobileData) return false;
   return streamBeatsDownload(downloadQuality(downloaded), {
-    format: app.streamingFormat,
-    maxBitRate: app.maxBitRate,
+    format: getEffectiveStreamingFormat(
+      app.streamingFormat,
+      app.cellularStreamingFormat,
+    ),
+    maxBitRate: getEffectiveMaxBitRate(app.maxBitRate, app.cellularMaxBitRate),
   });
 }

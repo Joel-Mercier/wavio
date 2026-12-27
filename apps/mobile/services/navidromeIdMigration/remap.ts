@@ -114,6 +114,8 @@ function collectIds(): Set<string> {
   for (const [key, track] of Object.entries(offline.downloadedTracks)) {
     add(key);
     add(track.id);
+    add(track.artistId);
+    for (const artist of track.artists ?? []) add(artist.id);
     addArtwork(track.coverArt);
   }
   for (const [key, collection] of Object.entries(
@@ -300,6 +302,11 @@ function applyRemap(remap: Remap): void {
         {
           ...track,
           id,
+          artistId: remapOptional(track.artistId, remap),
+          artists: track.artists?.map((artist) => ({
+            ...artist,
+            id: remap(artist.id),
+          })),
           coverArt: remapArtworkId(track.coverArt, remap),
           // `path` is an absolute file URI and stays valid: the filename embeds
           // the old id but nothing ever reads it back out. Record the legacy id
