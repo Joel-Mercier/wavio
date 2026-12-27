@@ -267,7 +267,7 @@
 						"text": ", solo mentre registri una clip con «Cerca per registrazione», così che il tuo server AudioMuse-AI possa identificare il brano in riproduzione intorno a te. In nessun altro momento viene registrato nulla, e la clip viene eliminata dal telefono non appena la ricerca termina."
 					},
 					"wakeLock": {
-						"label": "Wake lock",
+						"label": "Sveglia blocco",
 						"text": "perché il sistema non sospenda la riproduzione o un download a metà."
 					},
 					"vibration": {

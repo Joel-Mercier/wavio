@@ -271,7 +271,7 @@
 						"text": "pour que le système ne suspende pas la lecture ou un téléchargement en cours."
 					},
 					"vibration": {
-						"label": "Vibration",
+						"label": "Vibrations",
 						"text": "pour un retour haptique subtil sur certaines commandes."
 					},
 					"installPackages": {

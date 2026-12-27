@@ -86,6 +86,7 @@
 				"allAlbums": "Wszystkie albumy",
 				"allArtists": "Wszyscy artyści",
 				"allTracks": "Wszystkie utwory",
+				"downloadedTracks": "Pobrane utwory",
 				"allAlbumsSubtitle": "Albumy",
 				"allArtistsSubtitle": "Artyści",
 				"emptyHint": "Twoja biblioteka pokazuje tylko polubione (albumy, artyści, podcasty, stacje radiowe), playlisty i pobierania. Dotknij serca na czymś i pojawi się tutaj.",
@@ -959,6 +960,10 @@
 						"title": "Android Auto",
 						"description": "Zakładki, rzędy domowe, przyciski gracza"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Uruchom muzykę po podłączeniu samochodu lub słuchawek"
+					},
 					"library": {
 						"title": "Biblioteka muzyki",
 						"description": "Zeskanuj swoją bibliotekę i zobacz jej status"
@@ -1007,6 +1012,62 @@
 						"title": "Pomoc i opinie",
 						"description": "Zgłoś błąd, zasugerowaj funkcję lub zadaj pytanie"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Odtwarzaj po podłączeniu urządzenia",
+					"enabledDescription": "Uruchamia odtwarzanie, gdy jedno z poniższych urządzeń zostanie połączone, nawet gdy Wavio zostanie zamknięte. Nie działa po zatrzymaniu siły.",
+					"permissionNotice": "Wavio potrzebuje uprawnień w pobliżu urządzeń, aby wyświetlić listę sparowanych urządzeń i wiedzieć kiedy się łączą.",
+					"permissionLabel": "Pobliskie urządzenia",
+					"permissionDescription": "Zezwól na to w ustawieniach aplikacji Wavio",
+					"batteryLabel": "Optymalizacja baterii",
+					"batteryDescription": "Android może blokować automatyczne odtwarzanie, gdy Wavio jest zoptymalizowany pod względem baterii. Ustaw Wavio na \"Nie optymalizuj\" lub \"Nieograniczony\".",
+					"openAction": "Otwórz",
+					"devicesTitle": "Sparowane urządzenia",
+					"noDevices": "Brak sparowanych urządzeń Bluetooth. Sparuj je w ustawieniach Bluetooth Android.",
+					"deviceOff": "Nie używane do automatycznego odtwarzania",
+					"options": "Opcje",
+					"actionTitle": "Co grać",
+					"actions": {
+						"queue": "Wznów kolejkę",
+						"random": "Losowa mieszanka",
+						"playlist": "Lista odtwarzania",
+						"radio": "Stacja radiowa"
+					},
+					"actionDescriptions": {
+						"queue": "Odbiera miejsce, w którym opuściłeś",
+						"random": "Losowy wybór z twojej biblioteki",
+						"playlist": "Zawsze uruchamia tę samą playlistę",
+						"radio": "Uruchamia jedną z twoich ulubionych stacji"
+					},
+					"playlistLabel": "Lista odtwarzania",
+					"playlistDescription": "Tylko na serwerze z którego pochodzi; w każdym innym przypadku kolejka wznawia się",
+					"radioLabel": "Stacja",
+					"radioDescription": "Jedna z twoich ulubionych stacji",
+					"chooseTarget": "Wybierz",
+					"delayLabel": "Opóźnienie",
+					"delayDescription": "Poczekaj przed grą, aby jednostki głowy, które potrzebują chwili, były gotowe",
+					"volumeLabel": "Objętość",
+					"volumeDescription": "Ustaw głośność multimediów po podłączeniu tego urządzenia",
+					"volumeUnchanged": "Tak jak",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Insist, jeśli urządzenie wstrzymuje",
+					"insistDescription": "Ponownie uruchamia odtwarzanie, aż do dwukrotności, jeśli urządzenie wstrzymuje się zaraz po połączeniu. Pauzuj, że sam sam nie jest nadpisany.",
+					"testLabel": "Badanie",
+					"testDescription": "Uruchamia teraz automatyczne odtwarzanie dla tego urządzenia. Połącz je najpierw.",
+					"testAction": "Testuj teraz",
+					"notification": {
+						"channel": "Automatyczne odtwarzanie Bluetooth",
+						"resumingTitle": "Wznawianie odtwarzania",
+						"connectedTo": "Połączono z {{name}}",
+						"waitingForCall": "Oczekiwanie na zakończenie połączenia",
+						"promptChannel": "Dotknij, aby zagrać",
+						"promptTitle": "{{name}} połączony",
+						"promptText": "Dotknij, aby rozpocząć odtwarzanie"
+					},
+					"delayValue_one": "{{count}} s",
+					"delayValue_few": "{{count}} s",
+					"delayValue_many": "{{count}} s",
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "Połącz zewnętrzne usługi, aby wzbogacić swoją bibliotekę i odkryj w niej muzykę.",
@@ -1755,7 +1816,9 @@
 					"downloadsWifiOnlyLabel": "Pobierz tylko przez Wi-Fi",
 					"downloadsWifiOnlyDescription": "Wstrzymaj kolejkę pobierania podczas połączenia komórkowego. Wznów automatycznie po powrocie Wi-Fi.",
 					"streamOverLossyDownloadsLabel": "Strumień stracony przez Wi-Fi",
-					"streamOverLossyDownloadsDescription": "Kiedy pobieranie jest skompresowaną kopią straconego utworu, odtwórz oryginał z serwera na nieliczonym Wi-Fi. Ma zastosowanie tylko wtedy, gdy Twój format transmisji audio Wi-Fi i strumieniowej pozostawia oryginalny bez zmian. Pobieranie nadal odtwarza w trybie offline i na danych mobilnych.",
+					"streamOverLossyDownloadsDescription": "Kiedy pobieranie jest skompresowaną kopią straconego utworu, odtwórz oryginał z serwera na nieliczonym Wi-Fi. Ma zastosowanie tylko wtedy, gdy jakość i format strumieniowania Wi-Fi pozostawia oryginalne bez zmian. Pobieranie nadal gra w trybie offline i na danych mobilnych, chyba że zezwolisz na to poniżej.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Także na danych mobilnych",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Strumieniuj bezstratny oryginał również na danych mobilnych i przeliczonych WiFi, gdy jakość dźwięku i format strumieniowania dla tego połączenia pozostają bez zmian. Bezstratne pliki są duże: jedna godzina muzyki o jakości CD używa od 300 do 600 MB danych i dużo więcej.",
 					"trackCacheLabel": "Przeciągnij nadchodzące utwory",
 					"trackCacheDescription": "Ostrożnie pobierz następne utwory w kolejce, więc odtwarzanie ciągle przebiega przez patchliwe odbiór. Te kopie są tymczasowe i są zastępowane podczas słuchania — nie są zapisywane pobierania.",
 					"trackCacheCountLabel": "Utwory do preferowania",
@@ -1789,6 +1852,7 @@
 					"http3StatusCleartext": "HTTP/3 wymaga bezpiecznego adresu serwera. Ten serwer używa http://, więc pozostaje na zwykłym połączeniu.",
 					"http3StatusCustomTls": "HTTP/3 nie może być używany z zaufanym przez Ciebie certyfikatem lub certyfikatem klienta, więc ten serwer pozostaje na zwykłym połączeniu.",
 					"http3StatusTlsFallback": "Wystąpił błąd bezpiecznego połączenia przez HTTP/3, więc ten serwer jest podłączony do normalnego połączenia przez kilka minut.",
+					"http3StatusMobileNetwork": "HTTP/3 nie może być używany z prywatnym adresem tego serwera w Twojej bieżącej sieci, więc pozostaje on na zwykłym połączeniu.",
 					"http3StatusUnavailable": "HTTP/3 nie jest dostępny na tym urządzeniu.",
 					"pendingChangesLabel": "Oczekujące zmiany",
 					"pendingChangesAction": "Widok",

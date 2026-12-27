@@ -267,7 +267,7 @@
 						"text": ", nur während Sie einen Clip mit Suche durch Aufnahme aufnehmen, so dass Ihr AudioMuse-AI-Server den Song identifizieren kann, der um Sie herum spielt. Nichts wird zu einem anderen Zeitpunkt aufgezeichnet und der Clip wird von Ihrem Telefon gelöscht, sobald die Suche beendet ist."
 					},
 					"wakeLock": {
-						"label": "Wake lock",
+						"label": "Wecksperre",
 						"text": "so dass das System die Wiedergabe oder den Download nicht auf dem Durchgang unterbricht."
 					},
 					"vibration": {

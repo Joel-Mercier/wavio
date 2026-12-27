@@ -86,6 +86,7 @@
 				"allAlbums": "全部专辑",
 				"allArtists": "全部艺人",
 				"allTracks": "所有曲目",
+				"downloadedTracks": "下载的曲目",
 				"allAlbumsSubtitle": "专辑",
 				"allArtistsSubtitle": "艺人",
 				"emptyHint": "您的库中仅显示您已标记为收藏的内容（专辑、艺人、播客、电台）、您的播放列表以及已下载的内容。点击某项内容上的爱心图标，它就会出现在这里。",
@@ -908,6 +909,10 @@
 						"title": "Android Auto",
 						"description": "标签、主行、播放器按钮"
 					},
+					"bluetooth": {
+						"title": "蓝牙",
+						"description": "当你的汽车或耳机连接时开始音乐"
+					},
 					"library": {
 						"title": "音乐库",
 						"description": "扫描您的书库并查看其状态"
@@ -956,6 +961,59 @@
 						"title": "帮助与反馈",
 						"description": "报告一个错误，建议一个功能或提出一个问题"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "当设备连接时播放",
+					"enabledDescription": "当下面选择的设备之一连接时开始回放，即使与Wavio关闭。强制停止后不起作用。",
+					"permissionNotice": "Wavio 需要附近设备权限来列出您已配对的设备，并知道它们何时连接。",
+					"permissionLabel": "附近设备",
+					"permissionDescription": "在 Wavio 应用设置中允许它",
+					"batteryLabel": "电池优化",
+					"batteryDescription": "当Wavio被电池优化时，安卓系统可以阻止自动播放。设置Wavio为“不优化”或“无限制”。",
+					"openAction": "打开",
+					"devicesTitle": "配对设备",
+					"noDevices": "没有配对的蓝牙设备。请先在 Android 的蓝牙设置中配置。",
+					"deviceOff": "未用于自动播放",
+					"options": "备选方案",
+					"actionTitle": "游戏内容",
+					"actions": {
+						"queue": "恢复队列",
+						"random": "随机组合",
+						"playlist": "播放列表",
+						"radio": "无线电站"
+					},
+					"actionDescriptions": {
+						"queue": "选择你离开的地方",
+						"random": "从您的知识库中随机选择",
+						"playlist": "总是开始相同的播放列表",
+						"radio": "启动您最喜欢的站点之一。"
+					},
+					"playlistLabel": "歌单",
+					"playlistDescription": "只有在服务器上它来自；在任何其它地方，队列恢复",
+					"radioLabel": "车站",
+					"radioDescription": "您最喜欢的站点之一",
+					"chooseTarget": "选择",
+					"delayLabel": "延迟",
+					"delayDescription": "等待播放，等待需要一定时间才能准备好的磁头",
+					"volumeLabel": "音量",
+					"volumeDescription": "在此设备连接时设置媒体音量",
+					"volumeUnchanged": "像是",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "如果设备已暂停，则反射状态",
+					"insistDescription": "重启播放，如果设备在连接后马上暂停播放，最多可重启两次。暂停您使自己永远不会被覆盖。",
+					"testLabel": "测试",
+					"testDescription": "现在运行此设备的自动播放。请先连接它。",
+					"testAction": "现在测试",
+					"notification": {
+						"channel": "蓝牙自动播放",
+						"resumingTitle": "恢复播放",
+						"connectedTo": "Connected to {{name}}",
+						"waitingForCall": "等待呼叫结束",
+						"promptChannel": "点击播放",
+						"promptTitle": "{{name}} connected",
+						"promptText": "点击开始播放"
+					},
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "连接外部服务，丰富您的音乐库，并在其中发现音乐。",
@@ -1626,7 +1684,9 @@
 					"downloadsWifiOnlyLabel": "仅通过 Wi-Fi 下载",
 					"downloadsWifiOnlyDescription": "使用移动网络时暂停下载，Wi-Fi 连接后恢复下载。",
 					"streamOverLossyDownloadsLabel": "Wi-Fi 上没有流量的流",
-					"streamOverLossyDownloadsDescription": "当下载是无损轨道的压缩拷贝时，在未计量的 Wi-Fi下播放服务器原件。 只有当您的 Wi-Fi 音频质量和流媒体格式留下原始未触摸时才能应用。下载仍然离线并在移动数据上播放。",
+					"streamOverLossyDownloadsDescription": "当下载是无损轨道的压缩拷贝时，在未计量的 Wi-Fi下播放服务器原件。 只有当您的 Wi-Fi 音频质量和流媒体格式未触摸时才适用。 下载仍然离线并在移动数据上播放，除非您允许在下方。",
+					"streamOverLossyDownloadsOnMobileDataLabel": "也在移动数据中",
+					"streamOverLossyDownloadsOnMobileDataDescription": "当连接的音频质量和流媒体格式未触摸时，也会流出移动数据和计量的Wi-Fi上的无损原始数据。 无损文件数量庞大：一个小时的CD-quality 音乐使用了大约300-600 MB 的数据，甚至更多。",
 					"trackCacheLabel": "预加载后续曲目",
 					"trackCacheDescription": "在队列中静默下载接下来的几首曲目，以便在信号不稳定的情况下播放仍能继续。这些副本是临时性的，会在您收听时被替换——它们并非已保存的下载内容。",
 					"trackCacheCountLabel": "需预取的曲目",
@@ -1660,6 +1720,7 @@
 					"http3StatusCleartext": "HTTP/3 需要一个安全的服务器地址。此服务器使用 http://，所以它保持正常连接。",
 					"http3StatusCustomTls": "HTTP/3 不能与您信任的自签名证书或客户端证书一起使用，所以此服务器保持正常连接。",
 					"http3StatusTlsFallback": "HTTP-3发生了安全连接错误，所以该服务器已经正常连接了几分钟。",
+					"http3StatusMobileNetwork": "无法在当前网络上使用此服务器的私密地址，所以它保持正常连接。",
 					"http3StatusUnavailable": "HTTP/3 在此设备上不可用。",
 					"pendingChangesLabel": "待同步的更改",
 					"pendingChangesAction": "查看",

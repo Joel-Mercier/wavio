@@ -86,6 +86,7 @@
 				"allAlbums": "Alle Alben",
 				"allArtists": "Alle Künstler",
 				"allTracks": "Alle Titel",
+				"downloadedTracks": "Heruntergeladene Titel",
 				"allAlbumsSubtitle": "Alben",
 				"allArtistsSubtitle": "Interpreten",
 				"emptyHint": "In deiner Bibliothek werden nur die von dir als Favoriten markierten Einträge (Alben, Interpreten, Podcasts, Radiosender), deine Wiedergabelisten und deine Downloads angezeigt. Tippe auf das Herz-Symbol bei einem Eintrag, und er wird hier angezeigt.",
@@ -925,6 +926,10 @@
 						"title": "Android Auto",
 						"description": "Tabs, Home-Zeilen, Player-Tasten"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Musik starten, wenn Ihr Auto oder Kopfhörer sich verbinden"
+					},
 					"library": {
 						"title": "Musikbibliothek",
 						"description": "Durchsuchen Sie Ihre Bibliothek und zeigen Sie deren Status an"
@@ -973,6 +978,60 @@
 						"title": "Hilfe & Feedback",
 						"description": "Melde einen Bug, schlage ein Feature vor oder stelle eine Frage"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Wiedergeben, wenn ein Gerät verbunden ist",
+					"enabledDescription": "Startet die Wiedergabe, wenn sich eines der unten gewählten Geräte verbindet, auch wenn Wavio geschlossen ist. Funktioniert nicht nach dem Stoppen der Kraft.",
+					"permissionNotice": "Wavio benötigt die Berechtigung für Geräte in der Nähe, um Ihre gekoppelten Geräte aufzulisten und zu wissen, wann sie sich verbinden.",
+					"permissionLabel": "Geräte in der Nähe",
+					"permissionDescription": "In den Wavio-App-Einstellungen erlauben",
+					"batteryLabel": "Batterieoptimierung",
+					"batteryDescription": "Android kann die automatische Wiedergabe blockieren, während Wavio batterieoptimiert ist. Setzen Sie Wavio auf \"Nicht optimieren\" oder \"Unbeschränkt\".",
+					"openAction": "Öffnen",
+					"devicesTitle": "Verbundene Geräte",
+					"noDevices": "Keine Bluetooth-Geräte gekoppelt. Verbinden Sie zuerst eines in den Android-Bluetooth-Einstellungen.",
+					"deviceOff": "Nicht für Auto-Abspielen verwendet",
+					"options": "Optionen",
+					"actionTitle": "Was zu spielen ist",
+					"actions": {
+						"queue": "Warteschlange fortsetzen",
+						"random": "Zufälliger Mix",
+						"playlist": "Eine Playlist",
+						"radio": "Ein Radiosender"
+					},
+					"actionDescriptions": {
+						"queue": "Abholt dort, wo du aufgehört hast",
+						"random": "Eine zufällige Auswahl aus Ihrer Bibliothek",
+						"playlist": "Startet immer die gleiche Playlist",
+						"radio": "Startet eine Ihrer Lieblingssender"
+					},
+					"playlistLabel": "Wiedergabeliste",
+					"playlistDescription": "Nur auf dem Server, von dem er kommt; auf jedem anderen Fall wird die Warteschlange fortgesetzt",
+					"radioLabel": "Station",
+					"radioDescription": "Eine Ihrer Lieblingssender",
+					"chooseTarget": "Wählen Sie",
+					"delayLabel": "Verzögerung",
+					"delayDescription": "Warte vor dem Spielen, auf Kopfeinheiten, die einen Moment dauern, um bereit zu sein",
+					"volumeLabel": "Lautstärke",
+					"volumeDescription": "Medienlautstärke bei Verbindung dieses Geräts festlegen",
+					"volumeUnchanged": "Wie",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Bestehe wenn das Gerät pausiert",
+					"insistDescription": "Startet die Wiedergabe bis zu zwei Mal neu, wenn das Gerät es direkt nach der Verbindung pausiert. Pausiert, dass Sie sich selbst nicht überschreiben.",
+					"testLabel": "Testen",
+					"testDescription": "Führt die automatische Wiedergabe für dieses Gerät aus. Verbinde es zuerst.",
+					"testAction": "Jetzt testen",
+					"notification": {
+						"channel": "Bluetooth Auto-Abspielen",
+						"resumingTitle": "Wiedergabe fortsetzen",
+						"connectedTo": "Mit {{name}} verbunden",
+						"waitingForCall": "Warte auf Ende des Anrufs",
+						"promptChannel": "Zum Abspielen tippen",
+						"promptTitle": "{{name}} verbunden",
+						"promptText": "Tippen, um Wiedergabe zu starten"
+					},
+					"delayValue_one": "{{count}} s",
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "Verbinden Sie externe Dienste, um Ihre Bibliothek zu erweitern und darin Musik zu entdecken.",
@@ -1669,7 +1728,9 @@
 					"downloadsWifiOnlyLabel": "Nur über WLAN herunterladen",
 					"downloadsWifiOnlyDescription": "Die Download-Warteschlange wird bei Nutzung des Mobilfunknetzes angehalten. Sie wird automatisch fortgesetzt, sobald wieder eine WLAN-Verbindung besteht.",
 					"streamOverLossyDownloadsLabel": "Streame verlustfrei bei Wi-Fi",
-					"streamOverLossyDownloadsDescription": "Wenn ein Download eine komprimierte Kopie eines verlustfreien Titels ist, spielen Sie das Original vom Server stattdessen auf unbemetertem Wi-Fi. Gilt nur, wenn Ihre Wi-Fi-Audioqualität und das Streaming-Format das Original unberührt lassen. Downloads spielen weiterhin offline und auf mobilen Daten ab.",
+					"streamOverLossyDownloadsDescription": "Wenn ein Download eine komprimierte Kopie eines verlustfreien Titels ist, spielen Sie das Original vom Server stattdessen auf unbemetertem Wi-Fi. Gilt nur, wenn Ihre Audioqualität und das Streaming-Format das Original unberührt lassen. Downloads spielen noch offline und auf mobilen Daten ab, es sei denn, Sie erlauben es unten.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Auch auf mobilen Daten",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Streamen Sie das verlustfreie Original auch auf mobile Daten und nutzen Sie Wi-Fi, wenn die Audioqualität und das Streaming-Format für diese Verbindung sie nicht berühren. Die verlustfreien Dateien sind groß: Eine Stunde Musik in CD-Qualität verbraucht etwa 300 bis 600 MB an Daten und Hi-res viel mehr.",
 					"trackCacheLabel": "Anstehende Titel vorab laden",
 					"trackCacheDescription": "Laden Sie die nächsten Titel in der Warteschlange im Hintergrund herunter, damit die Wiedergabe auch bei unregelmäßigem Empfang weiterläuft. Diese Kopien sind nur vorübergehend und werden während des Abspielens ersetzt – es handelt sich nicht um gespeicherte Downloads.",
 					"trackCacheCountLabel": "Zu ladende Titel",
@@ -1703,6 +1764,7 @@
 					"http3StatusCleartext": "HTTP/3 benötigt eine sichere Server-Adresse. Dieser Server verwendet http://, so dass er auf einer regulären Verbindung bleibt.",
 					"http3StatusCustomTls": "HTTP/3 kann nicht mit einem selbstsignierten Zertifikat verwendet werden, dem Sie vertrauen, oder mit einem Client-Zertifikat, so dass dieser Server auf einer regulären Verbindung bleibt.",
 					"http3StatusTlsFallback": "Ein sicherer Verbindungsfehler ist über HTTP/3 aufgetreten, daher ist dieser Server für ein paar Minuten auf einer regulären Verbindung.",
+					"http3StatusMobileNetwork": "HTTP/3 kann nicht mit der privaten Adresse dieses Servers in Ihrem aktuellen Netzwerk verwendet werden, so dass er auf einer regulären Verbindung bleibt.",
 					"http3StatusUnavailable": "HTTP/3 ist auf diesem Gerät nicht verfügbar.",
 					"pendingChangesLabel": "Ausstehende Änderungen",
 					"pendingChangesAction": "Anzeigen",

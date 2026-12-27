@@ -86,6 +86,7 @@
 				"allAlbums": "Tous les albums",
 				"allArtists": "Tous les artistes",
 				"allTracks": "Toutes les pistes",
+				"downloadedTracks": "Titres téléchargés",
 				"allAlbumsSubtitle": "Albums",
 				"allArtistsSubtitle": "Artistes",
 				"emptyHint": "Votre bibliothèque n'affiche que les éléments que vous avez ajoutés à vos favoris (albums, artistes, podcasts, stations de radio), vos playlists et vos téléchargements. Appuyez sur le cœur à côté d'un élément pour qu'il apparaisse ici.",
@@ -925,6 +926,10 @@
 						"title": "Android Auto",
 						"description": "Onglets, rangées d'accueil, boutons de lecture"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Lancer la musique dès que votre voiture ou vos écouteurs se connectent"
+					},
 					"library": {
 						"title": "Bibliothèque musicale",
 						"description": "Analyser votre bibliothèque et consulter son état"
@@ -973,6 +978,60 @@
 						"title": "Aide et retours",
 						"description": "Signaler un bug, proposer une fonctionnalité ou poser une question"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Lancer la lecture lorsqu'un appareil se connecte",
+					"enabledDescription": "Lance la lecture dès qu'un des appareils sélectionnés ci-dessous se connecte, même si l'application Wavio est fermée. Ne fonctionne pas après un arrêt forcé.",
+					"permissionNotice": "Wavio a besoin de l'autorisation « Appareils à proximité » pour afficher la liste de vos appareils appairés et savoir quand ils se connectent.",
+					"permissionLabel": "Appareils à proximité",
+					"permissionDescription": "Autoriser dans les paramètres de l'application Wavio",
+					"batteryLabel": "Optimisation de la batterie",
+					"batteryDescription": "Android peut bloquer la lecture automatique, tandis que Wavio est optimisé pour économiser la batterie. Réglez Wavio sur « Ne pas optimiser » ou « Sans restriction ».",
+					"openAction": "Ouvrir",
+					"devicesTitle": "Appareils associés",
+					"noDevices": "Aucun appareil Bluetooth associé. Associez-en un dans les paramètres Bluetooth d'Android.",
+					"deviceOff": "Non utilisé pour la lecture automatique",
+					"options": "Options",
+					"actionTitle": "Quoi jouer",
+					"actions": {
+						"queue": "Reprendre la file d'attente",
+						"random": "Mix aléatoire",
+						"playlist": "Une playlist",
+						"radio": "Une station de radio"
+					},
+					"actionDescriptions": {
+						"queue": "Reprend là où vous vous êtes arrêté",
+						"random": "Une sélection aléatoire issue de votre bibliothèque",
+						"playlist": "Lance toujours la même playlist",
+						"radio": "Lance l'une de vos stations préférées"
+					},
+					"playlistLabel": "Playlist",
+					"playlistDescription": "Uniquement sur le serveur d'origine ; sur tout autre serveur, la file d'attente reprend son cours",
+					"radioLabel": "Station de radio",
+					"radioDescription": "Une de vos stations préférées",
+					"chooseTarget": "Choisissez",
+					"delayLabel": "Délai",
+					"delayDescription": "Attendre avant de lancer la lecture si votre autoradio met un peu de temps à se mettre en marche",
+					"volumeLabel": "Volume",
+					"volumeDescription": "Définir le volume des médias lorsque cet appareil se connecte",
+					"volumeUnchanged": "Par défaut",
+					"volumeValue": "{{percent}} %",
+					"insistLabel": "Insister si l'appareil se met en pause",
+					"insistDescription": "Redémarre la lecture, jusqu'à deux fois, si l'appareil le met en pause juste après la connexion. Les pauses que vous faites ne sont jamais remplacées.",
+					"testLabel": "Tester",
+					"testDescription": "Exécute la lecture automatique pour cet appareil maintenant. Connectez-le d'abord.",
+					"testAction": "Tester maintenant",
+					"notification": {
+						"channel": "Lecture automatique Bluetooth",
+						"resumingTitle": "Reprise de la lecture",
+						"connectedTo": "Connecté à {{name}}",
+						"waitingForCall": "En attente de la fin de l'appel",
+						"promptChannel": "Appuyer pour lire",
+						"promptTitle": "{{name}} connecté",
+						"promptText": "Appuyez pour lancer la lecture"
+					},
+					"delayValue_one": "{{count}} s",
+					"delayValue_other": "{{count}} s"
 				},
 				"integrations": {
 					"description": "Connectez des services externes pour enrichir votre bibliothèque et y découvrir de la musique.",
@@ -1670,6 +1729,8 @@
 					"downloadsWifiOnlyDescription": "Met en pause la file de téléchargement en données mobiles. Reprend automatiquement dès le retour du Wi-Fi.",
 					"streamOverLossyDownloadsLabel": "Écoutez de la musique sans perte via le Wi-Fi",
 					"streamOverLossyDownloadsDescription": "Lorsqu'un fichier téléchargé est une copie compressée d'un morceau sans perte, écoutez plutôt la version originale depuis le serveur lorsque vous êtes connecté à un réseau Wi-Fi illimité. Cela ne s'applique que si la qualité audio de votre connexion Wi-Fi et le format de streaming ne modifient pas la version originale. Les fichiers téléchargés peuvent toujours être écoutés hors ligne et via les données mobiles.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Également sur les données mobiles",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Vous pouvez également écouter la version originale sans perte via les données mobiles et le Wi-Fi à volume limité, à condition que la qualité audio et le format de diffusion de cette connexion ne l'altèrent pas. Les fichiers sans perte sont volumineux : une heure de musique en qualité CD occupe environ 300 à 600 Mo de données, et la haute résolution encore bien plus.",
 					"trackCacheLabel": "Précharger les pistes à venir",
 					"trackCacheDescription": "Télécharge silencieusement les prochaines pistes de la file d'attente afin que la lecture se poursuive même en cas de réception instable. Ces copies sont temporaires et sont remplacées au fur et à mesure que vous écoutez ; il ne s'agit pas de téléchargements enregistrés.",
 					"trackCacheCountLabel": "Pistes à précharger",
@@ -1703,6 +1764,7 @@
 					"http3StatusCleartext": "HTTP/3 nécessite une adresse de serveur sécurisée. Ce serveur utilise le protocole http:// ; il reste donc sur une connexion standard.",
 					"http3StatusCustomTls": "HTTP/3 ne peut pas être utilisé avec un certificat autosigné que vous avez ajouté à vos certificats de confiance ni avec un certificat client ; ce serveur utilise donc une connexion standard.",
 					"http3StatusTlsFallback": "Une erreur de connexion sécurisée s'est produite via HTTP/3 ; ce serveur utilise donc une connexion standard pendant quelques minutes.",
+					"http3StatusMobileNetwork": "HTTP/3 ne peut pas être utilisé avec l'adresse privée de ce serveur sur votre réseau actuel ; la connexion reste donc standard.",
 					"http3StatusUnavailable": "HTTP/3 n'est pas disponible sur cet appareil.",
 					"pendingChangesLabel": "Modifications en attente",
 					"pendingChangesAction": "Voir",

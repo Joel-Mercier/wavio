@@ -86,6 +86,7 @@
 				"allAlbums": "Tutti gli album",
 				"allArtists": "Tutti gli artisti",
 				"allTracks": "Tutti i brani",
+				"downloadedTracks": "Brani scaricati",
 				"allAlbumsSubtitle": "Album",
 				"allArtistsSubtitle": "Artisti",
 				"emptyHint": "La tua libreria mostra solo i contenuti che hai aggiunto ai preferiti (album, artisti, podcast, stazioni radio), le tue playlist e i tuoi download. Tocca il cuoricino su un contenuto e questo apparirà qui.",
@@ -925,6 +926,10 @@
 						"title": "Android Auto",
 						"description": "Schede, righe iniziali, pulsanti del giocatore"
 					},
+					"bluetooth": {
+						"title": "Bluetooth",
+						"description": "Avvia musica quando l'auto o le cuffie si connettono"
+					},
 					"library": {
 						"title": "Libreria musicale",
 						"description": "Scansiona la tua libreria e visualizza lo stato"
@@ -973,6 +978,60 @@
 						"title": "Aiuto & feedback",
 						"description": "Segnala un bug, suggerisci una funzionalità o fai una domanda"
 					}
+				},
+				"bluetoothResume": {
+					"enabledLabel": "Riproduci quando un dispositivo si connette",
+					"enabledDescription": "Avvia la riproduzione quando uno dei dispositivi scelti qui sotto si connette, anche con Wavio chiuso. Non funziona dopo un arresto forzato.",
+					"permissionNotice": "Wavio ha bisogno dell'autorizzazione dei dispositivi nelle vicinanze per elencare i tuoi dispositivi accoppiati e sapere quando si collegano.",
+					"permissionLabel": "Dispositivi nelle vicinanze",
+					"permissionDescription": "Consenti nelle impostazioni dell'app di Wavia",
+					"batteryLabel": "Ottimizzazione batteria",
+					"batteryDescription": "Android può bloccare la riproduzione automatica mentre Wavio è ottimizzato per la batteria. Impostare Wavio su \"Non ottimizzare\" o \"Unlimitted\".",
+					"openAction": "Apri",
+					"devicesTitle": "Dispositivi accoppiati",
+					"noDevices": "Nessun dispositivo Bluetooth accoppiato. Copiare uno nelle impostazioni Bluetooth di Android prima.",
+					"deviceOff": "Non utilizzato per la riproduzione automatica",
+					"options": "Opzioni",
+					"actionTitle": "Cosa giocare",
+					"actions": {
+						"queue": "Riprendi la coda",
+						"random": "Miscela casuale",
+						"playlist": "Una playlist",
+						"radio": "Una stazione radio"
+					},
+					"actionDescriptions": {
+						"queue": "Raccoglie da dove hai lasciato",
+						"random": "Una selezione casuale dalla tua biblioteca",
+						"playlist": "Avvia sempre la stessa scaletta",
+						"radio": "Inizia una delle tue stazioni preferite"
+					},
+					"playlistLabel": "Playlist",
+					"playlistDescription": "Solo sul server da cui proviene; su qualsiasi altro, la coda riprende",
+					"radioLabel": "Stazione",
+					"radioDescription": "Una delle tue stazioni preferite",
+					"chooseTarget": "Scegli",
+					"delayLabel": "Ritardo",
+					"delayDescription": "Attendere prima di giocare, per le unità di testa che richiedono un momento per essere pronti",
+					"volumeLabel": "Volume",
+					"volumeDescription": "Imposta il volume multimediale quando questo dispositivo si connette",
+					"volumeUnchanged": "Come è",
+					"volumeValue": "{{percent}}%",
+					"insistLabel": "Insistere se il dispositivo si ferma",
+					"insistDescription": "Riavvia la riproduzione, fino a due volte, se il dispositivo lo interrompe subito dopo la connessione. Le pause ti fanno mai essere sovrascritte.",
+					"testLabel": "Prova",
+					"testDescription": "Esegue la riproduzione automatica per questo dispositivo ora. Collegalo prima.",
+					"testAction": "Prova ora",
+					"notification": {
+						"channel": "Riproduzione automatica Bluetooth",
+						"resumingTitle": "Ripresa riproduzione",
+						"connectedTo": "Connesso a {{name}}",
+						"waitingForCall": "In attesa della fine della chiamata",
+						"promptChannel": "Tocca per riprodurre",
+						"promptTitle": "{{name}} connesso",
+						"promptText": "Tocca per iniziare la riproduzione"
+					},
+					"delayValue_one": "{{count}}",
+					"delayValue_other": "{{count}}"
 				},
 				"integrations": {
 					"description": "Collega servizi esterni per arricchire la tua libreria e scoprire nuova musica al suo interno.",
@@ -1669,7 +1728,9 @@
 					"downloadsWifiOnlyLabel": "Scarica solo tramite Wi-Fi",
 					"downloadsWifiOnlyDescription": "Metti in pausa la coda di download quando sei connesso alla rete mobile. La riproduzione riprende automaticamente quando torna la connessione Wi-Fi.",
 					"streamOverLossyDownloadsLabel": "Stream senza perdita su Wi-Fi",
-					"streamOverLossyDownloadsDescription": "Quando un download è una copia compressa di una traccia senza perdita, riproduci l'originale dal server invece su Wi-Fi non misurato. Si applica solo quando la qualità audio Wi-Fi e il formato di streaming lasciano inalterato l'originale. I download continuano a giocare offline e sui dati mobili.",
+					"streamOverLossyDownloadsDescription": "Quando un download è una copia compressa di una traccia senza perdita, riproduci l'originale dal server invece su Wi-Fi non misurato. Si applica solo quando la qualità audio Wi-Fi e il formato di streaming lasciano inalterato l'originale. Scaricamenti riproduci ancora offline, e sui dati mobili a meno che non lo consenti di seguito.",
+					"streamOverLossyDownloadsOnMobileDataLabel": "Anche su dati mobili",
+					"streamOverLossyDownloadsOnMobileDataDescription": "Trasmetti in streaming l'originale senza perdita sui dati mobili e anche il Wi-Fi misurato, quando la qualità audio e il formato di streaming per quella connessione lo lasciano intatto. I file senza perdita sono grandi: un'ora di musica di qualità CD utilizza circa 300-600 MB di dati, e hi-res molto di più.",
 					"trackCacheLabel": "Carica in anticipo i brani successivi",
 					"trackCacheDescription": "Scarica in background i brani successivi nella coda, in modo che la riproduzione continui anche in caso di ricezione instabile. Queste copie sono temporanee e vengono sostituite man mano che ascolti: non si tratta di download salvati.",
 					"trackCacheCountLabel": "Tracce da precaricare",
@@ -1703,6 +1764,7 @@
 					"http3StatusCleartext": "HTTP/3 ha bisogno di un indirizzo server sicuro. Questo server utilizza http://, quindi rimane su una connessione regolare.",
 					"http3StatusCustomTls": "HTTP/3 non può essere utilizzato con un certificato autofirmato che ti è attendibile o con un certificato client, quindi questo server rimane su una connessione regolare.",
 					"http3StatusTlsFallback": "Si è verificato un errore di connessione sicuro su HTTP/3, quindi questo server è su una connessione regolare per alcuni minuti.",
+					"http3StatusMobileNetwork": "HTTP/3 non può essere utilizzato con l'indirizzo privato di questo server sulla rete corrente, quindi rimane su una connessione regolare.",
 					"http3StatusUnavailable": "HTTP/3 non è disponibile su questo dispositivo.",
 					"pendingChangesLabel": "Modifiche in sospeso",
 					"pendingChangesAction": "Visualizza",
