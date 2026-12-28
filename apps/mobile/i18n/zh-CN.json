@@ -113,6 +113,8 @@
 				"songPathDescription": "从一首歌到另一首歌，一步一个脚印，缓缓前行",
 				"smartPlaylistTitle": "智能歌单",
 				"smartPlaylistDescription": "创建按规则自动更新的歌单",
+				"queueStyleTitle": "Queue style",
+				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
 				"internetRadioStationTitle": "网络电台",
 				"internetRadioStationDescription": "创建可在本应用播放的网络电台",
 				"podcastChannelTitle": "播客频道",
@@ -1959,6 +1961,7 @@
 					"title": "播放设置",
 					"endlessPlaybackLabel": "无限播放",
 					"endlessPlaybackDescription": "队列播完后自动添加相似曲目，保持音乐持续播放。",
+					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
 					"playerAudioQualityLabel": "播放器中的音质",
 					"playerAudioQualityDescription": "在“正在播放”屏幕上显示当前曲目的源格式、比特率和采样率，包括服务器正在对其进行转码时的情况。",
 					"playerRatingLabel": "播放器中的星级评分",
@@ -2336,6 +2339,60 @@
 				"endsAround": "排队尾端位于 {{time}} 附近 · {{remaining}} 剩余",
 				"sleepStopsAt": "睡眠定时器将在剩余时间 {{time}} · {{remaining}} 时停止播放",
 				"sleepStopsAround": "睡眠定时器将在剩余时间约为 {{time}} · {{remaining}} 时停止播放"
+			},
+			"queueStyle": {
+				"title": "Queue style",
+				"toggleLabel": "Use a queue style",
+				"action": "风格",
+				"buttonOff": "Queue style, off",
+				"buttonActive": "Queue style, on: {{style}}",
+				"buttonPaused": "Queue style, on but paused: {{style}}",
+				"addedLabel": "Added by your queue style",
+				"status": {
+					"off": "Off. Endless playback and radio add similar songs.",
+					"end": "Adding songs when the queue ends.",
+					"notMusic": "Paused: only works while music is playing.",
+					"offline": "Paused: needs a connection to your server.",
+					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
+					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
+					"repeatOne": "Paused while a song is on repeat.",
+					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
+					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
+					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat.",
+					"between_other": "Adding {{count}} songs between yours.",
+					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
+				},
+				"styles": {
+					"similar": {
+						"label": "Similar",
+						"description": "Songs that go well with the one playing"
+					},
+					"sameArtist": {
+						"label": "Same artist",
+						"description": "More songs by the artist playing"
+					},
+					"sameDecade": {
+						"label": "Same decade",
+						"description": "Songs from the same years, in the same genre first",
+						"unavailable": "Your server can't pick songs by year"
+					},
+					"eclectic": {
+						"label": "Eclectic",
+						"description": "Less obvious picks, from a different artist each time"
+					},
+					"path": {
+						"label": "Smooth path",
+						"description": "Songs that lead gradually from one of yours to the next",
+						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Where to add songs",
+				"betweenLabel": "Between your songs",
+				"betweenDescription": "How many to add after each of your songs",
+				"betweenJukebox": "Not available while playing on the jukebox",
+				"betweenOff": "关闭",
+				"endLabel": "When the queue ends",
+				"endDescription": "Keep the music playing. This is the Endless playback setting."
 			},
 			"fileDeletion": {
 				"dangerZone": "危险行动",
