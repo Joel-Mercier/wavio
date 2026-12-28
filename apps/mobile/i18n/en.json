@@ -113,6 +113,8 @@
 				"songPathDescription": "Travel gradually from one song to another, one small step at a time",
 				"smartPlaylistTitle": "Smart playlist",
 				"smartPlaylistDescription": "Create a playlist that auto-updates based on rules",
+				"queueStyleTitle": "Queue style",
+				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
 				"internetRadioStationTitle": "Internet radio station",
 				"internetRadioStationDescription": "Create an internet radio station you can stream from the app",
 				"podcastChannelTitle": "Podcast channel",
@@ -2020,6 +2022,7 @@
 					"title": "Playback",
 					"endlessPlaybackLabel": "Endless playback",
 					"endlessPlaybackDescription": "When the queue ends, automatically add similar tracks to keep the music playing.",
+					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
 					"playerAudioQualityLabel": "Audio quality in player",
 					"playerAudioQualityDescription": "Show the source format, bitrate and sample rate of the current track on the now playing screen, including when the server is transcoding it.",
 					"playerRatingLabel": "Star rating in player",
@@ -2404,6 +2407,62 @@
 				"endsAround": "Queue ends around {{time}} · {{remaining}} left",
 				"sleepStopsAt": "Sleep timer stops playback at {{time}} · {{remaining}} left",
 				"sleepStopsAround": "Sleep timer stops playback around {{time}} · {{remaining}} left"
+			},
+			"queueStyle": {
+				"title": "Queue style",
+				"toggleLabel": "Use a queue style",
+				"action": "Style",
+				"buttonOff": "Queue style, off",
+				"buttonActive": "Queue style, on: {{style}}",
+				"buttonPaused": "Queue style, on but paused: {{style}}",
+				"addedLabel": "Added by your queue style",
+				"status": {
+					"off": "Off. Endless playback and radio add similar songs.",
+					"between_one": "Adding {{count}} song between yours.",
+					"between_other": "Adding {{count}} songs between yours.",
+					"betweenAndEnd_one": "Adding {{count}} song between yours, and more when the queue ends.",
+					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends.",
+					"end": "Adding songs when the queue ends.",
+					"notMusic": "Paused: only works while music is playing.",
+					"offline": "Paused: needs a connection to your server.",
+					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
+					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
+					"repeatOne": "Paused while a song is on repeat.",
+					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
+					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
+					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat."
+				},
+				"styles": {
+					"similar": {
+						"label": "Similar",
+						"description": "Songs that go well with the one playing"
+					},
+					"sameArtist": {
+						"label": "Same artist",
+						"description": "More songs by the artist playing"
+					},
+					"sameDecade": {
+						"label": "Same decade",
+						"description": "Songs from the same years, in the same genre first",
+						"unavailable": "Your server can't pick songs by year"
+					},
+					"eclectic": {
+						"label": "Eclectic",
+						"description": "Less obvious picks, from a different artist each time"
+					},
+					"path": {
+						"label": "Smooth path",
+						"description": "Songs that lead gradually from one of yours to the next",
+						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Where to add songs",
+				"betweenLabel": "Between your songs",
+				"betweenDescription": "How many to add after each of your songs",
+				"betweenJukebox": "Not available while playing on the jukebox",
+				"betweenOff": "Off",
+				"endLabel": "When the queue ends",
+				"endDescription": "Keep the music playing. This is the Endless playback setting."
 			},
 			"fileDeletion": {
 				"dangerZone": "Dangerous actions",

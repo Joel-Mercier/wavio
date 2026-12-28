@@ -9,6 +9,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -171,6 +172,7 @@ function DraggableList<T>({
   bottomInset = 0,
   onSort,
   renderItem,
+  keyExtractor,
   drawDistance,
   maintainVisibleContentPosition,
   scrollEnabled,
@@ -243,13 +245,19 @@ function DraggableList<T>({
     isDropping.value = false;
   }, [drag, activeIndex, insertIndex, hiddenSlot, isDropping]);
 
+  const heldKey = useRef<string | null>(null);
+  const heldIndex = () =>
+    data.findIndex((row, i) => keyExtractor(row, i) === heldKey.current);
+
   const beginDrag = useStableCallback((index: number) => {
     const item = data[index];
     if (item === undefined) {
+      heldKey.current = null;
       activeIndex.value = -1;
       insertIndex.value = -1;
       return;
     }
+    heldKey.current = keyExtractor(item, index);
     activeIndex.value = index;
     // Hiding the in-list row before its overlay exists would leave a one-frame
     // hole where the row is simply gone.
@@ -258,7 +266,25 @@ function DraggableList<T>({
     setDrag({ index, item });
   });
 
-  const commitDrag = useStableCallback((fromIndex: number, toIndex: number) => {
+  // Rows can come and go while one is held: the queue moves on by itself.
+  const followHeldRow = useStableCallback(() => {
+    const index = heldIndex();
+    if (index === -1) {
+      heldKey.current = null;
+      autoScrollVelocity.value = 0;
+      setDrag(null);
+      return;
+    }
+    activeIndex.value = index;
+    hiddenSlot.value = index;
+  });
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `data` is the trigger
+  useLayoutEffect(() => {
+    if (heldKey.current !== null) followHeldRow();
+  }, [data, followHeldRow]);
+
+  const commitDrag = useStableCallback((toIndex: number) => {
     dragPosition.value = 0;
     autoScrollVelocity.value = 0;
     // Also cleared by the effect below, but that only runs when `drag` actually
@@ -266,8 +292,11 @@ function DraggableList<T>({
     // guard latched and block every later drop.
     isDropping.value = false;
     setDrag(null);
+    const from = heldKey.current === null ? -1 : heldIndex();
+    heldKey.current = null;
+    if (from === -1) return;
     const target = Math.min(toIndex, Math.max(0, data.length - 1));
-    if (fromIndex !== target) onSort?.(fromIndex, target);
+    if (from !== target) onSort?.(from, target);
   });
 
   const isDragging = drag !== null;
@@ -278,7 +307,6 @@ function DraggableList<T>({
     "worklet";
     if (activeIndex.value < 0 || isDropping.value) return;
     isDropping.value = true;
-    const fromIndex = activeIndex.value;
     const toIndex = Math.min(
       maxIndex.value,
       Math.max(0, Math.round(insertIndex.value)),
@@ -294,7 +322,7 @@ function DraggableList<T>({
       { duration: DROP_ANIMATION_DURATION },
       () => {
         "worklet";
-        scheduleOnRN(commitDrag, fromIndex, toIndex);
+        scheduleOnRN(commitDrag, toIndex);
       },
     );
   }, [
@@ -593,6 +621,7 @@ function DraggableList<T>({
             {...listProps}
             ref={listRef}
             data={data}
+            keyExtractor={keyExtractor}
             renderItem={renderListItem}
             recycleItems
             getFixedItemSize={getFixedItemSize}

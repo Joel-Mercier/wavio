@@ -32,6 +32,16 @@ jest.mock("@/stores/queue", () => ({
   default: { getState: () => ({ queue: mockQueue }) },
 }));
 
+jest.mock("@/services/errorReporting", () => ({ reportError: jest.fn() }));
+const mockFetchStyledSongs = jest.fn();
+let mockStyle: string | null = null;
+jest.mock("@/services/queueStyle/candidates", () => ({
+  fetchStyledSongs: (...args: unknown[]) => mockFetchStyledSongs(...args),
+}));
+jest.mock("@/services/queueStyle/current", () => ({
+  currentQueueStyle: () => mockStyle,
+}));
+
 jest.mock("@/utils/childToTrack", () => ({
   childToTrack: (child: { id: string }) => child,
 }));
@@ -55,6 +65,63 @@ beforeEach(() => {
   mockQueue = [];
   mockOutsideSelection = new Set();
   mockUnrecommended = new Set();
+  mockStyle = null;
+  mockFetchStyledSongs.mockReset().mockResolvedValue([]);
+});
+
+describe("fetchEndlessExtension with a queue style", () => {
+  it.each([null, "similar", "path"])(
+    "keeps extending with similar songs when the style is %s",
+    async (style) => {
+      mockStyle = style;
+      mockFetchSimilarSongs.mockResolvedValue([{ id: "s1" }]);
+
+      await expect(fetchEndlessExtension(seed({}))).resolves.toEqual([
+        { id: "s1", autoQueued: true },
+      ]);
+      expect(mockFetchStyledSongs).not.toHaveBeenCalled();
+    },
+  );
+
+  it("extends in the style picked", async () => {
+    mockStyle = "sameDecade";
+    mockQueue = [{ id: "t1" }];
+    mockFetchStyledSongs.mockResolvedValue([{ id: "d1" }]);
+
+    await expect(fetchEndlessExtension(seed({}))).resolves.toEqual([
+      { id: "d1", autoQueued: true, pickedStyle: "sameDecade" },
+    ]);
+    expect(mockFetchStyledSongs).toHaveBeenCalledWith(
+      "sameDecade",
+      expect.objectContaining({ queue: mockQueue, at: 1 }),
+    );
+    expect(mockFetchSimilarSongs).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["has nothing left", () => mockFetchStyledSongs.mockResolvedValue([])],
+    ["fails", () => mockFetchStyledSongs.mockRejectedValue(new Error("x"))],
+  ])("falls back to similar songs when the style %s", async (_, arrange) => {
+    mockStyle = "sameArtist";
+    arrange();
+    mockFetchSimilarSongs.mockResolvedValue([{ id: "s1" }]);
+
+    await expect(fetchEndlessExtension(seed({}))).resolves.toEqual([
+      { id: "s1", autoQueued: true, pickedStyle: "sameArtist" },
+    ]);
+  });
+
+  it("starts over in a style picked while it was loading", async () => {
+    mockFetchSimilarSongs.mockImplementationOnce(async () => {
+      mockStyle = "sameDecade";
+      return [{ id: "s1" }];
+    });
+    mockFetchStyledSongs.mockResolvedValue([{ id: "d1" }]);
+
+    await expect(fetchEndlessExtension(seed({}))).resolves.toEqual([
+      { id: "d1", autoQueued: true, pickedStyle: "sameDecade" },
+    ]);
+  });
 });
 
 describe("fetchEndlessExtension", () => {

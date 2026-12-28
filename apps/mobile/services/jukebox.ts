@@ -26,6 +26,7 @@ import {
   restoreServerQueue,
   takeOverFromRemote,
 } from "@/services/player";
+import { holdMixing } from "@/services/queueStyle/hold";
 import { useSleepTimer } from "@/services/sleepTimer";
 import useJukebox from "@/stores/jukebox";
 import useQueue, { type QueueTrack } from "@/stores/queue";
@@ -387,6 +388,17 @@ async function selectTrack(index: number, offset: number, autoplay: boolean) {
 }
 
 export async function activate(opts: ActivateOptions): Promise<void> {
+  // The server is handed the queue as it is now; a song added while it answers
+  // would never reach it.
+  const release = holdMixing();
+  try {
+    await startSession(opts);
+  } finally {
+    release();
+  }
+}
+
+async function startSession(opts: ActivateOptions): Promise<void> {
   // A status read while the jukebox was idle (opening the output sheet) is
   // about whatever the server last played, not the track being handed over.
   baseKey = null;

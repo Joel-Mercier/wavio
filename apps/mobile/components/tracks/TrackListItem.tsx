@@ -32,6 +32,7 @@ import AnimatedHeart from "@/components/AnimatedHeart";
 import DownloadedBadge from "@/components/DownloadedBadge";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
+import MixedInBadge from "@/components/queue/MixedInBadge";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -109,6 +110,8 @@ interface TrackListItemProps {
   handleRemoveFromPlaylist?: (index: string) => void;
   // Set by the Queue screen, where the row's position is its queue index.
   queueIndex?: number;
+  // Added by the queue style rather than by the listener.
+  mixedIn?: boolean;
   className?: string;
   onPlayCallback?: () => void;
   showCoverArt?: boolean;
@@ -131,6 +134,7 @@ function TrackListItem({
   showIndex = false,
   handleRemoveFromPlaylist,
   queueIndex,
+  mixedIn = false,
   className,
   onPlayCallback,
   showCoverArt = true,
@@ -359,6 +363,7 @@ function TrackListItem({
                 <EyeOff size={14} color={gray300} />
               </Box>
             )}
+            {mixedIn && <MixedInBadge className="mr-2" />}
             {isTrackDownloaded && <DownloadedBadge className="mr-2" />}
             {track.explicitStatus === "explicit" && (
               <Box className="flex items-center justify-center rounded-sm bg-primary-100 px-1 py-0.5 mr-2">

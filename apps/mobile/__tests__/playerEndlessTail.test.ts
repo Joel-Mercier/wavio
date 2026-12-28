@@ -99,6 +99,10 @@ jest.mock("@/services/endlessRadio", () => ({
   fetchEndlessExtension: (...args: unknown[]) =>
     mockFetchEndlessExtension(...args),
 }));
+const mockMaybeMixBetween = jest.fn();
+jest.mock("@/services/queueStyle/mixBetween", () => ({
+  maybeMixBetween: (...args: unknown[]) => mockMaybeMixBetween(...args),
+}));
 let mockConnectionType = "wifi";
 jest.mock("@/services/network", () => ({
   getConnectionType: () => mockConnectionType,
@@ -219,6 +223,25 @@ beforeEach(() => {
     shuffle: false,
     originalOrderIds: null,
     source: null,
+  });
+});
+
+describe("queue style between songs", () => {
+  test("follows this device's playback, not a paused one", () => {
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: false, currentTime: 12, duration: 240 });
+    expect(mockMaybeMixBetween).not.toHaveBeenCalled();
+    emitStatus({ playing: true, currentTime: 12, duration: 240 });
+    expect(mockMaybeMixBetween).toHaveBeenCalledWith(12);
+  });
+
+  test("follows the receiver while casting, not the parked engine", () => {
+    playTracks([song("a"), song("b")], 0);
+    remoteUpdate({ active: true, playing: true, currentTime: 30 });
+    expect(mockMaybeMixBetween).toHaveBeenLastCalledWith(30);
+    mockMaybeMixBetween.mockClear();
+    emitStatus({ playing: true, currentTime: 99, duration: 240 });
+    expect(mockMaybeMixBetween).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,7 @@
-import { useServerExtensionsBase } from "@/stores/serverExtensions";
+import {
+  mayHaveExtension,
+  useServerExtensionsBase,
+} from "@/stores/serverExtensions";
 
 describe("serverExtensions store", () => {
   beforeEach(() => {
@@ -37,5 +40,15 @@ describe("serverExtensions store", () => {
     expect(
       useServerExtensionsBase.getState().hasExtension("playbackReport"),
     ).toBe(false);
+  });
+
+  it("can't rule an extension out before the server answered", () => {
+    const may = () =>
+      mayHaveExtension(useServerExtensionsBase.getState(), "sonicSimilarity");
+    expect(may()).toBe(true);
+    useServerExtensionsBase.getState().setExtensions([]);
+    expect(may()).toBe(false);
+    useServerExtensionsBase.getState().reset();
+    expect(may()).toBe(true);
   });
 });

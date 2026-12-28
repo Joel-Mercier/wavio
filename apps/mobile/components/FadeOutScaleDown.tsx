@@ -19,6 +19,9 @@ interface FadeOutScaleDownProps {
   disabled?: boolean;
   disabledOpacity?: number;
   testID?: string;
+  accessibilityLabel?: string;
+  accessibilityRole?: ComponentProps<typeof Pressable>["accessibilityRole"];
+  accessibilityState?: ComponentProps<typeof Pressable>["accessibilityState"];
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -38,6 +41,9 @@ const FadeOutScaleDown = React.forwardRef<
       disabled = false,
       disabledOpacity = 0.6,
       testID,
+      accessibilityLabel,
+      accessibilityRole,
+      accessibilityState,
     },
     ref,
   ) => {
@@ -96,6 +102,9 @@ const FadeOutScaleDown = React.forwardRef<
       <AnimatedPressable
         ref={ref}
         testID={testID}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
         onPress={handlePress}
         onLongPress={onLongPress}
         onPressIn={handlePressIn}

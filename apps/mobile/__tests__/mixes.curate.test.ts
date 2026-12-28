@@ -1,3 +1,4 @@
+import { localArtistId } from "@/services/local/keys";
 import {
   adaptiveArtistCap,
   curateMix,
@@ -204,5 +205,25 @@ describe("adaptiveArtistCap", () => {
         { floor: 2, ceiling: 5 },
       ),
     ).toBe(4);
+  });
+});
+
+describe("local library artists", () => {
+  const local = (name: string, albumArtist: string) =>
+    track(name, {
+      artists: [{ id: localArtistId(albumArtist), name }],
+    });
+
+  it("knows an artist whatever the file's album artist says", () => {
+    expect(mixArtistKey(local("Bicep", "bicep feat. clara la san"))).toBe(
+      mixArtistKey(local("Bicep", "bicep")),
+    );
+  });
+
+  it("tells the artists of a compilation apart", () => {
+    const pool = ["A", "B", "C"].map((name) => local(name, "various artists"));
+    expect(
+      curateMix(pool, { ...options, maxPerArtist: 1 }, mulberry32(1)),
+    ).toHaveLength(3);
   });
 });

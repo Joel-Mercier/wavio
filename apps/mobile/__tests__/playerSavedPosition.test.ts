@@ -254,6 +254,21 @@ describe("restoring the server's queue (issue #290)", () => {
     restoreServerQueue([song("c"), song("d")], 0, 0);
     expect(useQueue.getState().source).toBeNull();
   });
+
+  test("still knows which songs a queue style added on this device", () => {
+    useQueue.setState({
+      queue: [
+        song("a"),
+        { ...song("m"), autoQueued: true, mixedIn: true },
+        song("b"),
+      ],
+      currentIndex: 0,
+    });
+    restoreServerQueue([song("m"), song("b"), song("c")], 0, 0);
+    const { queue } = useQueue.getState();
+    expect(queue[0]).toMatchObject({ autoQueued: true, mixedIn: true });
+    expect(queue[1].mixedIn).toBeUndefined();
+  });
 });
 
 describe("starting a track over", () => {

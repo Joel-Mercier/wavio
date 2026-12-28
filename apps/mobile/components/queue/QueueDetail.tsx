@@ -8,6 +8,7 @@ import ListOrdered from "lucide-react-native/icons/list-ordered";
 import ListPlus from "lucide-react-native/icons/list-plus";
 import Timer from "lucide-react-native/icons/timer";
 import Trash from "lucide-react-native/icons/trash";
+import Turntable from "lucide-react-native/icons/turntable";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +16,10 @@ import { Uniwind } from "uniwind";
 import DraggableList from "@/components/DraggableList";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import FastScroller, { useFastScroll } from "@/components/FastScroller";
+import {
+  openQueueStyleSheet,
+  useQueueStyleButtonLabel,
+} from "@/components/player/QueueStyleSheet";
 import { openSleepTimerSheet } from "@/components/player/SleepTimerSheet";
 import CreatePlaylistFromQueueDialog from "@/components/queue/CreatePlaylistFromQueueDialog";
 import QueueEditLaneDivider from "@/components/queue/QueueEditLaneDivider";
@@ -43,18 +48,31 @@ import {
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
 import { useQueueRemovalToast } from "@/hooks/useQueueRemovalToast";
+import { useQueueStyleState } from "@/hooks/useQueueStyle";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import { useWithLikedState } from "@/hooks/useWithLikedState";
 import type { Child } from "@/services/openSubsonic/types";
 import { play as playLocal, startTrackRadio } from "@/services/player";
 import { reconcilePlayHistory } from "@/services/playHistory/reconcile";
+import { holdMixing } from "@/services/queueStyle/hold";
 import { isSleepTimerActive, useSleepTimer } from "@/services/sleepTimer";
 import useApp from "@/stores/app";
 import { everyTrackHidden } from "@/stores/hiddenTracks";
 import usePlayHistory, { type PlayHistoryEntry } from "@/stores/playHistory";
-import useQueue, { manualLaneEnd, type QueueTrack } from "@/stores/queue";
+import useQueue, {
+  claimMixedIn,
+  manualLaneEnd,
+  type QueueTrack,
+} from "@/stores/queue";
 import { childToTrack, trackToChild } from "@/utils/childToTrack";
 import { goBackOrHome } from "@/utils/navigation";
+import {
+  type EditRow,
+  editedQueue,
+  followQueue,
+  type QueueEdit,
+  startQueueEdit,
+} from "@/utils/queueEdit";
 import { cn } from "@/utils/tailwind";
 import { TOAST_DURATION } from "@/utils/toastDuration";
 import { isSpokenWordTrack } from "@/utils/trackSource";
@@ -63,18 +81,7 @@ import { ScrollView } from "../ui/scroll-view";
 const QUEUE_EDIT_ITEM_HEIGHT = 70;
 
 const noop = () => {};
-
-// Rows carry a uid assigned once on entering edit mode: a positional key would
-// change for every row between the two positions on each drop (throwing away
-// the list's recycled rows), and the queue can hold the same track twice, so
-// the track id alone is not unique either. The lane boundary is a row of its
-// own so the split stays visible while dragging and moving a track across it
-// is what changes its lane, rather than a silent demotion on Done.
-type EditRow =
-  | { kind: "track"; uid: string; track: QueueTrack }
-  | { kind: "divider"; uid: "divider" };
-
-const LANE_DIVIDER: EditRow = { kind: "divider", uid: "divider" };
+const NO_ROWS: EditRow[] = [];
 
 type QueueRow =
   | { kind: "header"; key: string; label: string }
@@ -117,12 +124,14 @@ export default function QueueDetail() {
   const [activeTab, setActiveTab] = useState<"queue" | "recentlyPlayed">(
     "queue",
   );
-  const [editMode, setEditMode] = useState(false);
-  const [localOrder, setLocalOrder] = useState<EditRow[]>([]);
+  const [edit, setEdit] = useState<QueueEdit | null>(null);
+  const editMode = edit !== null;
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
 
   const sleepActive = useSleepTimer(isSleepTimerActive);
+  const { active: queueStyleActive } = useQueueStyleState();
+  const queueStyleLabel = useQueueStyleButtonLabel();
 
   const tracks = useMemo(() => queue.map(trackToChild), [queue]);
   // The rows already *are* the queue: jump to the tapped index rather than
@@ -237,52 +246,31 @@ export default function QueueDetail() {
     void reconcilePlayHistory();
   }, [activeTab]);
 
+  // Songs turning up between the rows being reordered would get in the way.
+  useEffect(() => (editMode ? holdMixing() : undefined), [editMode]);
+
+  useEffect(() => {
+    if (!editMode) return;
+    const follow = () =>
+      setEdit((prev) => prev && followQueue(prev, useQueue.getState()));
+    follow();
+    return useQueue.subscribe(follow);
+  }, [editMode]);
+
   // Auto-exit edit mode when queue empties.
   useEffect(() => {
-    if (queue.length === 0 && editMode) {
-      setEditMode(false);
-      setLocalOrder([]);
-    }
+    if (queue.length === 0 && editMode) setEdit(null);
   }, [queue.length, editMode]);
 
   // Only the tracks after the current one are reorderable; the played history
   // and the currently playing track keep their position.
-  const handleEnterEdit = () => {
-    const rows: EditRow[] = queue.slice(upcomingStart).map((track, index) => ({
-      kind: "track",
-      uid: `${track.id}:${index}`,
-      track,
-    }));
-    if (hasLane) rows.splice(laneEnd - upcomingStart, 0, LANE_DIVIDER);
-    setLocalOrder(rows);
-    setEditMode(true);
-  };
+  const handleEnterEdit = () => setEdit(startQueueEdit(useQueue.getState()));
 
-  // Everything above the divider is the lane, everything below is context.
   const handleExitEdit = () => {
-    const before = hasCurrent ? queue.slice(0, currentIndex) : [];
-    const head = currentTrack ? [currentTrack] : [];
-    const dividerAt = localOrder.findIndex((row) => row.kind === "divider");
-    const upcoming: QueueTrack[] = [];
-    localOrder.forEach((row, index) => {
-      if (row.kind !== "track") return;
-      const inLane = index < dividerAt;
-      if (inLane === Boolean(row.track.queuedManually)) {
-        upcoming.push(row.track);
-        return;
-      }
-      const { queuedManually: _, ...track } = row.track;
-      upcoming.push(inLane ? { ...track, queuedManually: true } : track);
-    });
-    const nextQueue = [...before, ...head, ...upcoming];
-    const orderChanged =
-      nextQueue.length !== queue.length ||
-      nextQueue.some((t, i) => t !== queue[i]);
-    if (orderChanged) {
-      setQueue(nextQueue, hasCurrent ? currentIndex : (currentIndex ?? 0));
-    }
-    setEditMode(false);
-    setLocalOrder([]);
+    const state = useQueue.getState();
+    const nextQueue = edit && editedQueue(edit, state);
+    if (nextQueue) setQueue(nextQueue, state.currentIndex ?? 0);
+    setEdit(null);
   };
 
   const handleTabPress = (index: number) => {
@@ -293,19 +281,26 @@ export default function QueueDetail() {
   };
 
   const handleListSort = (fromIndex: number, toIndex: number) => {
-    setLocalOrder((prev) => {
-      const copy = prev.slice();
-      const [item] = copy.splice(fromIndex, 1);
-      if (item) copy.splice(toIndex, 0, item);
-      return copy;
+    setEdit((prev) => {
+      if (!prev) return prev;
+      const rows = prev.rows.slice();
+      const [item] = rows.splice(fromIndex, 1);
+      if (item?.kind === "track") {
+        rows.splice(toIndex, 0, { ...item, track: claimMixedIn(item.track) });
+      } else if (item) rows.splice(toIndex, 0, item);
+      return { ...prev, rows };
     });
   };
 
   const handleRemoveFromQueue = (uid: string) => {
-    setLocalOrder((prev) => prev.filter((row) => row.uid !== uid));
+    setEdit(
+      (prev) =>
+        prev && { ...prev, rows: prev.rows.filter((row) => row.uid !== uid) },
+    );
   };
 
-  const hasDivider = localOrder.some((row) => row.kind === "divider");
+  const editRows = edit?.rows ?? NO_ROWS;
+  const hasDivider = editRows.some((row) => row.kind === "divider");
 
   // Rendered as the list header so the pinned track scrolls away with the rows.
   const editHeader = useMemo(() => {
@@ -326,7 +321,7 @@ export default function QueueDetail() {
           onRemovePress={noop}
           pinned
         />
-        {localOrder.length > 0 && (
+        {editRows.length > 0 && (
           <Heading
             size="sm"
             className="text-gray-300 mt-6 mb-2"
@@ -337,7 +332,7 @@ export default function QueueDetail() {
         )}
       </>
     );
-  }, [currentTrack, localOrder.length, hasDivider, contextLabel, t]);
+  }, [currentTrack, editRows.length, hasDivider, contextLabel, t]);
 
   // The Trash action follows the active tab: each list owns its own clear.
   const isHistoryTab = activeTab === "recentlyPlayed";
@@ -454,6 +449,21 @@ export default function QueueDetail() {
                   </Text>
                 </HStack>
               </FadeOutScaleDown>
+              <FadeOutScaleDown
+                testID="queue-style-button"
+                onPress={openQueueStyleSheet}
+                accessibilityLabel={queueStyleLabel}
+              >
+                <HStack className="items-center gap-x-2">
+                  <Turntable
+                    size={16}
+                    color={queueStyleActive ? emerald500 : iconActiveColor}
+                  />
+                  <Text className="text-white font-bold">
+                    {t("app.queueStyle.action")}
+                  </Text>
+                </HStack>
+              </FadeOutScaleDown>
               <FadeOutScaleDown onPress={handleSleepTimerPress}>
                 <HStack className="items-center gap-x-2">
                   <Timer
@@ -542,7 +552,7 @@ export default function QueueDetail() {
             </VStack>
           ) : editMode ? (
             <DraggableList
-              data={localOrder}
+              data={editRows}
               keyExtractor={(item) => item.uid}
               itemHeight={QUEUE_EDIT_ITEM_HEIGHT}
               onSort={handleListSort}
@@ -610,6 +620,7 @@ export default function QueueDetail() {
                       track={tracks[item.index]}
                       index={item.index}
                       queueIndex={item.index}
+                      mixedIn={item.track.mixedIn}
                       onSwipeRemove={
                         item.index > (currentIndex ?? -1)
                           ? handleSwipeRemove

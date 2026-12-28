@@ -42,6 +42,11 @@ import PlaybackSlider from "@/components/player/PlaybackSlider";
 import PlayerBookmarks from "@/components/player/PlayerBookmarks";
 import PlayerSheets from "@/components/player/PlayerSheets";
 import PodcastSeekButton from "@/components/player/PodcastSeekButton";
+import QueueStyleIcon from "@/components/player/QueueStyleIcon";
+import {
+  openQueueStyleSheet,
+  useQueueStyleButtonLabel,
+} from "@/components/player/QueueStyleSheet";
 import RepeatToggle from "@/components/RepeatToggle";
 import ShuffleToggle from "@/components/ShuffleToggle";
 import StarRating from "@/components/StarRating";
@@ -230,6 +235,7 @@ export default function PlayerScreen() {
     : !isPodcast || features.podcasts;
   const artistOpensScreen = !isPodcast || features.podcasts;
   const isSpokenWord = isSpokenWordTrack(playingTrack);
+  const queueStyleLabel = useQueueStyleButtonLabel();
   const podcastSeries = isPodcast ? playingTrack?.podcastSeries : null;
   const showSource = !!source && !isSpokenWord && !isRadio;
   const audiobookChapter = useAudiobookChapterPlaying();
@@ -1086,6 +1092,16 @@ export default function PlayerScreen() {
                         <Box className="bg-emerald-500 rounded-full size-1" />
                       </Box>
                     )}
+                  </FadeOut>
+                )}
+                {!isRadio && !isSpokenWord && (
+                  <FadeOut
+                    testID="player-queue-style-button"
+                    hitSlop={ICON_HIT_SLOP}
+                    onPress={openQueueStyleSheet}
+                    accessibilityLabel={queueStyleLabel}
+                  >
+                    <QueueStyleIcon />
                   </FadeOut>
                 )}
                 <FadeOut

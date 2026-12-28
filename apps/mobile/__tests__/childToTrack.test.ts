@@ -68,6 +68,7 @@ describe("trackToChild", () => {
         artists: [{ id: "ar1", name: "Artist" }],
         albumId: "al1",
         track: 6,
+        year: 1998,
         musicBrainzId: "mbid",
         replayGain: { trackGain: -10.38, albumGain: -11.2, trackPeak: 0.98 },
       }),

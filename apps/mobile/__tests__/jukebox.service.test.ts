@@ -112,6 +112,7 @@ import {
 } from "@/services/jukebox";
 import type { JukeboxStatus } from "@/services/openSubsonic/types";
 import { activeRemoteTarget } from "@/services/playback/remoteTarget";
+import { isMixingHeld } from "@/services/queueStyle/hold";
 import useJukebox from "@/stores/jukebox";
 
 const status = (currentIndex: number): { jukeboxStatus: JukeboxStatus } => ({
@@ -398,6 +399,20 @@ describe("jukebox service - activate", () => {
     expect(mockStopJukebox).not.toHaveBeenCalled();
     await deactivate();
     jest.useRealTimers();
+  });
+
+  test("adds no songs to the queue while the server takes it over", async () => {
+    mockQueueState.queue = [{ id: "a" }];
+    mockQueueState.currentIndex = 0;
+    const handover = activate({ position: 0, autoplay: true });
+    expect(isMixingHeld()).toBe(true);
+    await handover;
+    expect(isMixingHeld()).toBe(false);
+    await deactivate();
+
+    mockSkipJukebox.mockRejectedValueOnce(new Error("network"));
+    await expect(activate({ position: 0, autoplay: true })).rejects.toThrow();
+    expect(isMixingHeld()).toBe(false);
   });
 
   test("starts the track without a reseek when there is no saved position", async () => {

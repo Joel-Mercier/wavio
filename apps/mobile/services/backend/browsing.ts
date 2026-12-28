@@ -84,6 +84,7 @@ export const getSonicSimilarTracks = dispatch(
   S.getSonicSimilarTracks,
   J.getSonicSimilarTracks,
 );
+export const findSonicPath = dispatch(S.findSonicPath, J.findSonicPath);
 export const getSong = dispatch(S.getSong, J.getSong, L.getSong);
 export const getSongsByIds = dispatch(
   S.getSongsByIds,

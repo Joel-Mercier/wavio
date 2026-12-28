@@ -155,6 +155,23 @@ export const getSonicSimilarTracks = async (
   });
 };
 
+// Same top-level `sonicMatch` array as above. `count` includes both ends.
+export const findSonicPath = async (
+  startSongId: string,
+  endSongId: string,
+  { count }: { count?: number },
+) => {
+  const rsp = await subsonicRequest<{ sonicMatch?: SonicMatch[] }>(
+    "/rest/findSonicPath",
+    { startSongId, endSongId, count },
+    {},
+    { notFoundIsExpected: true },
+  );
+  return okEnvelope<{ sonicPath: SonicSimilarTracks }>({
+    sonicPath: { sonicMatch: rsp.sonicMatch ?? [] },
+  });
+};
+
 export const getSong = async (id: string) =>
   subsonicRequest<{ song: Child }>("/rest/getSong", { id });
 

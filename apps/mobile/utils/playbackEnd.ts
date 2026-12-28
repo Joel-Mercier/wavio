@@ -17,6 +17,9 @@ export type PlaybackEndInput = {
   cycleReordered: boolean;
   // More tracks of unknown length follow `upcoming` (endless playback).
   openEnded: boolean;
+  // Songs will be added between the tracks in `upcoming` (a queue style), so
+  // only the current track's end is certain.
+  insertsSongs?: boolean;
   // Sleep-timer deadline (ms epoch).
   until: number | null;
   // Let the track playing at the deadline finish instead of stopping mid-song.
@@ -53,9 +56,10 @@ export function projectPlaybackEnd(
 
   const cycleKnown = upcoming.reduce<number>((sum, d) => sum + (d ?? 0), 0);
   const cycles = input.cycle && cycleKnown > 0;
+  const inserts = !!input.insertsSongs && upcoming.length > 0;
 
   if (until == null) {
-    if (input.cycle || input.openEnded) return null;
+    if (input.cycle || input.openEnded || inserts) return null;
     return {
       at: now + (currentRemaining + cycleKnown) * 1000,
       approximate: upcoming.some((d) => d == null),
@@ -71,6 +75,7 @@ export function projectPlaybackEnd(
   let approximate = false;
   if (t >= until) return crossing(t, approximate);
 
+  approximate = inserts;
   let pass = 0;
   do {
     if (pass > 0 && input.cycleReordered) approximate = true;
@@ -85,7 +90,7 @@ export function projectPlaybackEnd(
     pass += 1;
   } while (cycles);
 
-  if (input.openEnded || input.cycle) {
+  if (input.openEnded || input.cycle || inserts) {
     return { at: until, approximate: finishTrack };
   }
   return { at: t, approximate };

@@ -10,13 +10,16 @@ import { useServerExtensionsBase } from "@/stores/serverExtensions";
 // reset on server switch in app/(app)/_layout.tsx.
 export default function ServerExtensionsSync() {
   const isOnline = useIsOnline();
-  const { data } = useGetOpenSubsonicExtensions();
+  const { data, isError } = useGetOpenSubsonicExtensions();
   const extensions = data?.openSubsonicExtensions;
 
   useEffect(() => {
-    if (!isOnline || !extensions) return;
-    useServerExtensionsBase.getState().setExtensions(extensions);
-  }, [isOnline, extensions]);
+    if (!isOnline) return;
+    // A server that doesn't know the endpoint has none.
+    if (extensions)
+      useServerExtensionsBase.getState().setExtensions(extensions);
+    else if (isError) useServerExtensionsBase.getState().setExtensions([]);
+  }, [isOnline, extensions, isError]);
 
   return null;
 }

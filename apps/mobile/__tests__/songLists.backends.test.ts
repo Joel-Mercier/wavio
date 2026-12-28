@@ -80,6 +80,7 @@ jest.mock("@/services/jellyfin/mappers", () => ({
 }));
 
 import { DYNAMIC_CAPABILITY_ENDPOINTS } from "@/services/backend/capabilities";
+import { findSonicPath as jellyfinFindSonicPath } from "@/services/jellyfin/browsing";
 import {
   getRandomSongs as jellyfinGetRandomSongs,
   getSongsByGenre as jellyfinGetSongsByGenre,
@@ -88,7 +89,10 @@ import {
   getRandomSongs as localGetRandomSongs,
   getSongsByGenre as localGetSongsByGenre,
 } from "@/services/local/lists";
-import { getSonicSimilarTracks as subsonicGetSonicSimilarTracks } from "@/services/openSubsonic/browsing";
+import {
+  findSonicPath as subsonicFindSonicPath,
+  getSonicSimilarTracks as subsonicGetSonicSimilarTracks,
+} from "@/services/openSubsonic/browsing";
 import {
   getRandomSongs as subsonicGetRandomSongs,
   getSongsByGenre as subsonicGetSongsByGenre,
@@ -180,6 +184,50 @@ describe("subsonic getSonicSimilarTracks", () => {
     const rsp = await subsonicGetSonicSimilarTracks("song-1", {});
 
     expect(rsp.sonicSimilarTracks.sonicMatch).toEqual([]);
+  });
+});
+
+describe("findSonicPath", () => {
+  it("reads the path in order from a Subsonic server", async () => {
+    mockSubsonicRequest.mockResolvedValue({
+      sonicMatch: [
+        { entry: { id: "a" }, similarity: -1 },
+        { entry: { id: "b" }, similarity: -1 },
+      ],
+    });
+
+    const rsp = await subsonicFindSonicPath("a", "z", { count: 4 });
+
+    expect(rsp.sonicPath.sonicMatch?.map((match) => match.entry.id)).toEqual([
+      "a",
+      "b",
+    ]);
+    const [path, params] = mockSubsonicRequest.mock.calls[0];
+    expect(path).toBe("/rest/findSonicPath");
+    expect(params).toEqual({ startSongId: "a", endSongId: "z", count: 4 });
+  });
+
+  it("hydrates the Jellyfin plugin's path without losing its order", async () => {
+    mockJellyfinGet
+      .mockResolvedValueOnce({
+        data: {
+          path: [{ item_id: "a" }, { item_id: "gone" }, { item_id: "z" }],
+        },
+      })
+      .mockResolvedValueOnce({ data: { Items: [{ Id: "z" }, { Id: "a" }] } });
+
+    const rsp = await jellyfinFindSonicPath("a", "z", { count: 3 });
+
+    expect(rsp.sonicPath.sonicMatch?.map((match) => match.entry.id)).toEqual([
+      "a",
+      "z",
+    ]);
+    expect(mockJellyfinGet.mock.calls[0][0]).toBe("/AudioMuseAI/find_path");
+    expect(mockJellyfinGet.mock.calls[0][1].params).toEqual({
+      start_song_id: "a",
+      end_song_id: "z",
+      max_steps: 3,
+    });
   });
 });
 

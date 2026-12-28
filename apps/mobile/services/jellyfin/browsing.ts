@@ -383,6 +383,21 @@ type AudioMuseSimilarTrack = {
   distance?: number;
 };
 
+async function hydrateAudioMuseTracks(
+  tracks: AudioMuseSimilarTrack[] | undefined,
+): Promise<SonicSimilarTracks> {
+  const ids = (tracks ?? []).map((track) => track.item_id).filter(Boolean);
+  if (ids.length === 0) return { sonicMatch: [] };
+  const items = await fetchItems({ Ids: ids.join(",") });
+  const byId = new Map((items.Items ?? []).map((item) => [item.Id, item]));
+  return {
+    sonicMatch: ids
+      .map((id) => byId.get(id))
+      .filter((item): item is BaseItemDto => !!item)
+      .map((item) => ({ entry: mapBaseItemToChild(item) })),
+  };
+}
+
 // Audio-similarity matches from the AudioMuse-AI plugin's /AudioMuseAI endpoint.
 // Reached only when the active Jellyfin server advertises the synthesized
 // `sonicSimilarity` extension (see services/jellyfin/system.ts), so this is a
@@ -397,19 +412,30 @@ export const getSonicSimilarTracks = async (
     "/AudioMuseAI/similar_tracks",
     { params: { item_id: id, n: count ?? 20 } },
   );
-  const ids = (rsp.data ?? []).map((t) => t.item_id).filter(Boolean);
-  if (ids.length === 0) {
-    const sonicSimilarTracks: SonicSimilarTracks = { sonicMatch: [] };
-    return fakeEnvelope({ sonicSimilarTracks });
-  }
-  const items = await fetchItems({ Ids: ids.join(",") });
-  const byId = new Map((items.Items ?? []).map((item) => [item.Id, item]));
-  const sonicMatch = ids
-    .map((tid) => byId.get(tid))
-    .filter((item): item is BaseItemDto => !!item)
-    .map((item) => ({ entry: mapBaseItemToChild(item) }));
-  const sonicSimilarTracks: SonicSimilarTracks = { sonicMatch };
+  const sonicSimilarTracks = await hydrateAudioMuseTracks(rsp.data);
   return fakeEnvelope({ sonicSimilarTracks });
+};
+
+// The plugin answers 404 when nothing links the two songs. `max_steps` includes
+// both ends, despite its name.
+export const findSonicPath = async (
+  startSongId: string,
+  endSongId: string,
+  { count }: { count?: number },
+) => {
+  const rsp = await jellyfinApiInstance.get<{ path?: AudioMuseSimilarTrack[] }>(
+    "/AudioMuseAI/find_path",
+    {
+      params: {
+        start_song_id: startSongId,
+        end_song_id: endSongId,
+        max_steps: count,
+      },
+      notFoundIsExpected: true,
+    } as AxiosRequestConfig & { notFoundIsExpected?: boolean },
+  );
+  const sonicPath = await hydrateAudioMuseTracks(rsp.data?.path);
+  return fakeEnvelope({ sonicPath });
 };
 
 export const getSong = async (id: string) => {

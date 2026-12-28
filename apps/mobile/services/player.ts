@@ -139,6 +139,7 @@ import {
   recordPodcastProgress,
   resetPodcastProgressRuntime,
 } from "@/services/podcastProgress";
+import { maybeMixBetween } from "@/services/queueStyle/mixBetween";
 import {
   armResume,
   armResumeAt,
@@ -697,6 +698,7 @@ subscribeRemoteChange(() => {
   wasPlaying = true;
   maybeSubmitScrobble(true, currentTime, duration);
   maybePrefetchEndless(currentTime, duration);
+  maybeMixBetween(currentTime);
 });
 
 onRemoteTrackEnd((track) => {
@@ -2177,6 +2179,9 @@ function handlePlaybackStatus(status: AudioStatus) {
 
   if (status.playing) {
     maybePrefetchEndless(status.currentTime ?? 0, status.duration);
+    if (!activeRemoteTarget()) {
+      maybeMixBetween(effectivePosition(status.currentTime ?? 0));
+    }
   }
 
   // The local engine is parked while a remote target plays; whatever it says
@@ -2868,6 +2873,23 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
   return true;
 }
 
+// The server stores ids alone, so a song a queue style added on this device
+// would come back as one of the listener's.
+function withLocalMixedIn(restored: QueueTrack[]): QueueTrack[] {
+  const mixedIn = new Set(
+    useQueue
+      .getState()
+      .queue.filter((track) => track.mixedIn)
+      .map((track) => track.id),
+  );
+  if (mixedIn.size === 0) return restored;
+  return restored.map((track) =>
+    mixedIn.has(track.id)
+      ? { ...track, autoQueued: true, mixedIn: true as const }
+      : track,
+  );
+}
+
 // Replace the queue with one restored from the server, positioned at `index`
 // and `positionSeconds`, without auto-playing. Resets playbackInitialized so
 // the user's first play re-loads the track (and applies the seek reliably).
@@ -2877,7 +2899,7 @@ export function restoreServerQueue(
   restoredPositionSeconds: number,
 ) {
   const { tracks, startIndex: index } = withoutHiddenFromStart(
-    restored,
+    withLocalMixedIn(restored),
     restoredIndex,
   );
   if (tracks.length === 0) return;
