@@ -111,6 +111,11 @@ export function willDirectPlay(
     });
 }
 
+// Kodi reads everything after a raw `|` as its own request options, so it would
+// ask for the stream without the rest of the query, ApiKey included.
+const containerParam = (containers: string) =>
+  `Container=${containers.replaceAll("|", "%7C")}`;
+
 type StreamOptions = { forceTranscode?: boolean; timeOffset?: number };
 
 // .NET ticks per second (1 tick = 100ns). Jellyfin expresses all offsets/
@@ -139,7 +144,7 @@ function transcodeParams(opts?: StreamOptions): string {
   const { audioCodec, transcodingContainer, containers } =
     formatProfile(format);
   const parts = [
-    `Container=${containers}`,
+    containerParam(containers),
     `AudioCodec=${audioCodec}`,
     `TranscodingContainer=${transcodingContainer}`,
   ];
@@ -215,7 +220,7 @@ export function offlineStreamUrl(
   const transcodingContainer =
     format === "aac" ? "aac" : profile.transcodingContainer;
   const parts = [
-    `Container=${containers}`,
+    containerParam(containers),
     `AudioCodec=${profile.audioCodec}`,
     `TranscodingContainer=${transcodingContainer}`,
   ];
