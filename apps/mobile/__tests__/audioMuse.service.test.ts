@@ -314,6 +314,26 @@ describe("probeFeatures", () => {
       expect(models.params).toEqual({ server: "s2" });
     });
 
+    // The dashboard snapshot lags an analysis, /api/models is counted live.
+    it("prefers the live model counts over the dashboard snapshot", async () => {
+      versioned({
+        "/api/dashboard/summary": {
+          content: { total_songs: 96, clap_indexed: 96 },
+        },
+        "/api/models": {
+          models: {
+            musicnn: { enabled: true, local: { count: 138 } },
+            clap: { enabled: true, local: { count: null } },
+          },
+        },
+      });
+
+      await expect(probeFeatures(config)).resolves.toMatchObject({
+        analyzedTrackCount: 138,
+        clapIndexedCount: 96,
+      });
+    });
+
     it("leaves recording search off when the model is disabled", async () => {
       versioned({
         "/api/models": {

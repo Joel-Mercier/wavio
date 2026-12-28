@@ -125,6 +125,8 @@ export function shouldPersistQuery(query: Query): boolean {
     // Derived from services/playlistArtistIndex, which persists on its own; a
     // second persisted copy could only ever disagree with it.
     query.queryKey[0] !== "artistPlaylists" &&
+    // Live progress of a library analysis: a restored one is always out of date.
+    !(query.queryKey[0] === "audiomuse" && query.queryKey[1] === "analysis") &&
     !isEmptyLyricsLookup(query)
   );
 }

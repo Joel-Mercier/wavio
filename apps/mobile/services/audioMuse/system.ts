@@ -36,7 +36,7 @@ export class AudioMuseUnauthorizedError extends Error {
   }
 }
 
-function isUnauthorized(error: unknown): boolean {
+export function isUnauthorized(error: unknown): boolean {
   if (!axios.isAxiosError(error)) return false;
   const status = error.response?.status;
   return status === 401 || status === 403;
@@ -226,16 +226,64 @@ async function probeVersionedFeatures(
     }),
   );
   const models = rsp?.models ?? {};
-  const neural = models["neural-fingerprint"];
+  const { analyzedTrackCount, clapIndexedCount, neuralIndexedCount } =
+    readModelCounts(rsp);
   return {
+    ...(analyzedTrackCount !== null && { analyzedTrackCount }),
+    ...(clapIndexedCount !== null && { clapIndexedCount }),
     clapEnabled: models.clap?.enabled === true,
     lyricsEnabled: models.lyrics?.enabled === true,
     fingerprintEnabled: true,
     artistSimilarityEnabled: true,
-    recordingSearchEnabled: neural?.enabled === true,
-    neuralIndexedCount: countOrNull(
-      neural?.local?.count ?? neural?.global?.count,
+    recordingSearchEnabled: models["neural-fingerprint"]?.enabled === true,
+    neuralIndexedCount,
+  };
+}
+
+// Counted on request, unlike the dashboard snapshot, which still shows the old
+// numbers right after an analysis.
+function readModelCounts(rsp: AudioMuseModels | null) {
+  const count = (model: string) => {
+    const coverage = rsp?.models?.[model];
+    return countOrNull(coverage?.local?.count ?? coverage?.global?.count);
+  };
+  return {
+    analyzedTrackCount: count("musicnn"),
+    clapIndexedCount: count("clap"),
+    neuralIndexedCount: count("neural-fingerprint"),
+  };
+}
+
+/**
+ * How much of the library is analysed, for the stored connection. `null` is a
+ * count nobody would vouch for: a request failed, or only the dashboard snapshot
+ * answered and its 0 may simply predate the analysis that just ended.
+ */
+export async function probeAnalysisCounts() {
+  const [models, summary] = await Promise.all([
+    settled(() =>
+      audioMuseRequest<AudioMuseModels>("/api/models", {
+        unauthorizedIsExpected: true,
+        notFoundIsExpected: true,
+      }),
     ),
+    settled(() =>
+      audioMuseRequest<AudioMuseDashboardSummary>("/api/dashboard/summary", {
+        skipServerScope: true,
+        unauthorizedIsExpected: true,
+        notFoundIsExpected: true,
+      }),
+    ),
+  ]);
+  const live = readModelCounts(models);
+  return {
+    analyzedTrackCount:
+      live.analyzedTrackCount ??
+      (countOrNull(summary?.content?.total_songs) || null),
+    clapIndexedCount:
+      live.clapIndexedCount ??
+      (countOrNull(summary?.content?.clap_indexed) || null),
+    neuralIndexedCount: live.neuralIndexedCount,
   };
 }
 

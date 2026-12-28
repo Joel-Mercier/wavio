@@ -241,3 +241,15 @@ export interface AudioMuseServersResponse {
   default_id?: string | null;
   multi_server_enabled?: boolean;
 }
+
+/**
+ * GET /api/active_tasks (`{}` when nothing runs) and GET /api/status/<id>, which
+ * names the same value `state` instead of `status`.
+ */
+export interface AudioMuseTask {
+  task_id?: string;
+  task_type?: string;
+  state?: string;
+  progress?: number;
+  details?: { status_message?: string; message?: string } | null;
+}

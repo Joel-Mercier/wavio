@@ -1188,6 +1188,28 @@
 							"refreshAction": "Refresh",
 							"refreshed": "Features refreshed"
 						},
+						"analysis": {
+							"label": "Analyze library",
+							"description": "AudioMuse-AI listens to the songs it hasn't analyzed yet. Its features only know about analyzed songs.",
+							"action": "Analyze",
+							"running": "Analyzing library",
+							"albums": "Albums: {{done}} / {{total}}",
+							"finishing": "Finishing up",
+							"inProgress": "In progress",
+							"cancelAction": "Stop",
+							"confirmTitle": "Analyze your library?",
+							"confirmDescription": "This runs on your AudioMuse-AI server and uses a lot of its processor. The first analysis of a large library can take many hours. You can leave this screen while it runs.",
+							"cancelConfirmTitle": "Stop the analysis?",
+							"cancelConfirmDescription": "Songs analyzed so far are kept, and the next analysis picks up from there. Anything else AudioMuse-AI is running stops too.",
+							"started": "Library analysis started",
+							"busy": "AudioMuse-AI is already busy with another task. Try again once it's done.",
+							"succeeded": "Library analysis finished",
+							"failed": "The library analysis failed. Check AudioMuse-AI for the reason.",
+							"stopped": "Library analysis stopped",
+							"ended": "The library analysis is no longer running",
+							"startFailed": "Could not start the library analysis.",
+							"cancelFailed": "Could not stop the library analysis."
+						},
 						"fingerprint": {
 							"title": "Sonic fingerprint",
 							"description": "The fingerprint is built from your own play history, which AudioMuse-AI reads from your media server. It needs an account there — its API token is not enough.",

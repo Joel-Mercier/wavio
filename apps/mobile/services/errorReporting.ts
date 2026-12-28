@@ -107,6 +107,11 @@ export type ReportContext = {
    * silent). Relayed to the user as the server's reason, not a bug.
    */
   badRequestIsExpected?: boolean;
+  /**
+   * When true, a 409 is expected — the server is already busy with what was
+   * asked (e.g. an AudioMuse analysis someone else started).
+   */
+  conflictIsExpected?: boolean;
   /** Extra structured context attached to the Sentry event. */
   extra?: Record<string, unknown>;
 };
@@ -414,6 +419,13 @@ function isExpectedFailure(
     ctx.badRequestIsExpected &&
     axios.isAxiosError(error) &&
     error.response?.status === 400
+  ) {
+    return true;
+  }
+  if (
+    ctx.conflictIsExpected &&
+    axios.isAxiosError(error) &&
+    error.response?.status === 409
   ) {
     return true;
   }

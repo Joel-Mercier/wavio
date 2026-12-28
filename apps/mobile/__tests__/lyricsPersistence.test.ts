@@ -66,6 +66,12 @@ describe("persisted query cache", () => {
     ).toBe(false);
   });
 
+  it("does not persist the live progress of a library analysis", () => {
+    const key = ["audiomuse", "analysis", "http://muse.local"];
+    expect(shouldPersist(query(key, { status: "running" }))).toBe(false);
+    expect(shouldPersist(query(["audiomuse", "moodCentroids"], {}))).toBe(true);
+  });
+
   it("still persists a null from any other query", () => {
     expect(shouldPersist(query(["album", "abc"], null))).toBe(true);
   });

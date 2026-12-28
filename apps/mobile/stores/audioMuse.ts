@@ -102,6 +102,8 @@ interface AudioMuseStore extends AudioMuseFeatures {
   // back to the credentials it was set up with.
   fingerprintUser: string;
   fingerprintSecret: string;
+  /** The library analysis being followed, until its outcome has been seen. */
+  analysisTaskId: string | null;
   setConfig: (config: { serverUrl: string; apiToken: string }) => void;
   setConnected: (connected: boolean) => void;
   setFeatures: (features: Partial<AudioMuseFeatures>) => void;
@@ -112,6 +114,7 @@ interface AudioMuseStore extends AudioMuseFeatures {
     user: string;
     secret: string;
   }) => void;
+  setAnalysisTaskId: (analysisTaskId: string | null) => void;
   clearConfig: () => void;
   __reset: () => void;
 }
@@ -135,6 +138,7 @@ const initialState = {
   fingerprintDefaultUser: null,
   fingerprintUser: "",
   fingerprintSecret: "",
+  analysisTaskId: null as string | null,
   artistSimilarityEnabled: false,
   semGroveEnabled: false,
   serverVersion: null,
@@ -153,7 +157,12 @@ const useAudioMuseBase = create<AudioMuseStore>()(
       },
 
       setConfig: ({ serverUrl, apiToken }) => {
-        set({ serverUrl, apiToken });
+        set((state) => ({
+          serverUrl,
+          apiToken,
+          analysisTaskId:
+            state.serverUrl === serverUrl ? state.analysisTaskId : null,
+        }));
       },
       setConnected: (isConnected) => {
         set({ isConnected });
@@ -172,6 +181,9 @@ const useAudioMuseBase = create<AudioMuseStore>()(
       },
       setFingerprintCredentials: ({ user, secret }) => {
         set({ fingerprintUser: user, fingerprintSecret: secret });
+      },
+      setAnalysisTaskId: (analysisTaskId) => {
+        set({ analysisTaskId });
       },
       clearConfig: () => {
         set(() => ({ ...initialState }));
@@ -202,6 +214,7 @@ const useAudioMuseBase = create<AudioMuseStore>()(
         fingerprintDefaultUser: state.fingerprintDefaultUser,
         fingerprintUser: state.fingerprintUser,
         fingerprintSecret: state.fingerprintSecret,
+        analysisTaskId: state.analysisTaskId,
         artistSimilarityEnabled: state.artistSimilarityEnabled,
         semGroveEnabled: state.semGroveEnabled,
         serverVersion: state.serverVersion,
