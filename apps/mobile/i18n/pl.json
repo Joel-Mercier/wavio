@@ -113,6 +113,8 @@
 				"songPathDescription": "Podróżuj stopniowo z jednej piosenki do drugiej, jeden mały krok w danym czasie",
 				"smartPlaylistTitle": "Inteligentna lista odtwarzania",
 				"smartPlaylistDescription": "Utwórz listę odtwarzania, która automatycznie aktualizuje na podstawie reguł",
+				"queueStyleTitle": "Queue style",
+				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
 				"internetRadioStationTitle": "Internetowa stacja radiowa",
 				"internetRadioStationDescription": "Utwórz internetową stację radiową, którą możesz strumieniować z aplikacji",
 				"podcastChannelTitle": "Kanał podcastowy",
@@ -2142,6 +2144,7 @@
 					"title": "Odtwarzanie",
 					"endlessPlaybackLabel": "Bezkończone odtwarzanie",
 					"endlessPlaybackDescription": "Po zakończeniu kolejki, automatycznie dodaj podobne utwory, aby zachować odtwarzanie muzyki.",
+					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
 					"playerAudioQualityLabel": "Jakość dźwięku w odtwarzaczu",
 					"playerAudioQualityDescription": "Pokaż format źródłowy, przepływność i przykładową szybkość bieżącego utworu na ekranie odtwarzania, także gdy serwer jest transkodowany",
 					"playerRatingLabel": "Ocena gwiazdki w graczu",
@@ -2540,6 +2543,66 @@
 				"endsAround": "Kolejka kończy się wokół {{time}} · {{remaining}} pozostało",
 				"sleepStopsAt": "Czas uśpienia zatrzymuje odtwarzanie przy {{time}} · {{remaining}} pozostało",
 				"sleepStopsAround": "Czas uśpienia zatrzymuje odtwarzanie wokół {{time}} · {{remaining}} pozostało"
+			},
+			"queueStyle": {
+				"title": "Queue style",
+				"toggleLabel": "Use a queue style",
+				"action": "Styl",
+				"buttonOff": "Queue style, off",
+				"buttonActive": "Queue style, on: {{style}}",
+				"buttonPaused": "Queue style, on but paused: {{style}}",
+				"addedLabel": "Added by your queue style",
+				"status": {
+					"off": "Off. Endless playback and radio add similar songs.",
+					"end": "Adding songs when the queue ends.",
+					"notMusic": "Paused: only works while music is playing.",
+					"offline": "Paused: needs a connection to your server.",
+					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
+					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
+					"repeatOne": "Paused while a song is on repeat.",
+					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
+					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
+					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat.",
+					"between_one": "Adding {{count}} song between yours.",
+					"between_few": "Adding {{count}} songs between yours.",
+					"between_many": "Adding {{count}} songs between yours.",
+					"between_other": "Adding {{count}} songs between yours.",
+					"betweenAndEnd_one": "Adding {{count}} song between yours, and more when the queue ends.",
+					"betweenAndEnd_few": "Adding {{count}} songs between yours, and more when the queue ends.",
+					"betweenAndEnd_many": "Adding {{count}} songs between yours, and more when the queue ends.",
+					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
+				},
+				"styles": {
+					"similar": {
+						"label": "Similar",
+						"description": "Songs that go well with the one playing"
+					},
+					"sameArtist": {
+						"label": "Same artist",
+						"description": "More songs by the artist playing"
+					},
+					"sameDecade": {
+						"label": "Same decade",
+						"description": "Songs from the same years, in the same genre first",
+						"unavailable": "Your server can't pick songs by year"
+					},
+					"eclectic": {
+						"label": "Eclectic",
+						"description": "Less obvious picks, from a different artist each time"
+					},
+					"path": {
+						"label": "Smooth path",
+						"description": "Songs that lead gradually from one of yours to the next",
+						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Where to add songs",
+				"betweenLabel": "Between your songs",
+				"betweenDescription": "How many to add after each of your songs",
+				"betweenJukebox": "Not available while playing on the jukebox",
+				"betweenOff": "Wyłączony",
+				"endLabel": "When the queue ends",
+				"endDescription": "Keep the music playing. This is the Endless playback setting."
 			},
 			"fileDeletion": {
 				"dangerZone": "Niebezpieczne działania",
