@@ -3421,6 +3421,15 @@
 				"chapterCount_few": "{{count}} rozdziałów",
 				"chapterCount_many": "{{count}} rozdziałów",
 				"chapterCount_other": "{{count}} rozdziałów"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tap to play from your watch",
+					"title": "Dotknij, aby zagrać",
+					"text": "Starts the music from your watch",
+					"action": "Play",
+					"starting": "Starting playback"
+				}
 			}
 		},
 		"auth": {
