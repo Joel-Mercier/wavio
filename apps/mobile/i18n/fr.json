@@ -113,8 +113,8 @@
 				"songPathDescription": "Passez progressivement d'une chanson à l'autre, petit à petit",
 				"smartPlaylistTitle": "Playlist intelligente",
 				"smartPlaylistDescription": "Créer une playlist qui se met à jour automatiquement selon des règles",
-				"queueStyleTitle": "Queue style",
-				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
+				"queueStyleTitle": "Style de file d'attente",
+				"queueStyleDescription": "Choisissez les titres que Wavio ajoute à votre file d'attente pendant que vous écoutez",
 				"internetRadioStationTitle": "Station de radio en ligne",
 				"internetRadioStationDescription": "Créer une station de radio en ligne que vous pouvez diffuser depuis l'application",
 				"podcastChannelTitle": "Chaîne de podcast",
@@ -1189,26 +1189,26 @@
 							"libraryAnalyzed_other": "{{count}} pistes analysées"
 						},
 						"analysis": {
-							"label": "Analyze library",
-							"description": "AudioMuse-AI listens to the songs it hasn't analyzed yet. Its features only know about analyzed songs.",
-							"action": "Analyze",
-							"running": "Analyzing library",
-							"albums": "Albums: {{done}} / {{total}}",
-							"finishing": "Finishing up",
+							"label": "Analyser la bibliothèque",
+							"description": "AudioMuse-AI écoute les morceaux qu'il n'a pas encore analysés. Ses fonctionnalités ne prennent en compte que les morceaux analysés.",
+							"action": "Analyser",
+							"running": "Analyse de la bibliothèque",
+							"albums": "Albums : {{done}} / {{total}}",
+							"finishing": "Finalisation",
 							"inProgress": "En cours",
 							"cancelAction": "Arrêter",
-							"confirmTitle": "Analyze your library?",
-							"confirmDescription": "This runs on your AudioMuse-AI server and uses a lot of its processor. The first analysis of a large library can take many hours. You can leave this screen while it runs.",
-							"cancelConfirmTitle": "Stop the analysis?",
-							"cancelConfirmDescription": "Songs analyzed so far are kept, and the next analysis picks up from there. Anything else AudioMuse-AI is running stops too.",
-							"started": "Library analysis started",
-							"busy": "AudioMuse-AI is already busy with another task. Try again once it's done.",
-							"succeeded": "Library analysis finished",
-							"failed": "The library analysis failed. Check AudioMuse-AI for the reason.",
-							"stopped": "Library analysis stopped",
-							"ended": "The library analysis is no longer running",
-							"startFailed": "Could not start the library analysis.",
-							"cancelFailed": "Could not stop the library analysis."
+							"confirmTitle": "Analyser votre bibliothèque ?",
+							"confirmDescription": "Cette opération s'exécute sur votre serveur AudioMuse-AI et sollicite fortement son processeur. La première analyse d'une bibliothèque volumineuse peut prendre plusieurs heures. Vous pouvez quitter cet écran pendant son exécution.",
+							"cancelConfirmTitle": "Arrêter l'analyse ?",
+							"cancelConfirmDescription": "Les morceaux analysés jusqu'à présent sont conservés, et l'analyse suivante reprend à partir de là. Toutes les autres tâches en cours d'exécution par AudioMuse-AI sont également interrompues.",
+							"started": "L'analyse de la bibliothèque a commencé",
+							"busy": "AudioMuse-AI est déjà occupé par une autre tâche. Réessayez une fois terminé.",
+							"succeeded": "Analyse de la bibliothèque terminée",
+							"failed": "L'analyse de la bibliothèque a échoué. Consultez AudioMuse-AI pour en connaître la raison.",
+							"stopped": "L'analyse de la bibliothèque a été interrompue",
+							"ended": "L'analyse de la bibliothèque ne s'exécute plus",
+							"startFailed": "Impossible de lancer l'analyse de la bibliothèque.",
+							"cancelFailed": "Impossible d'arrêter l'analyse de la bibliothèque."
 						},
 						"fingerprint": {
 							"title": "Empreinte sonore",
@@ -2044,7 +2044,7 @@
 					"title": "Lecture",
 					"endlessPlaybackLabel": "Lecture sans fin",
 					"endlessPlaybackDescription": "À la fin de la file d'attente, ajoute automatiquement des morceaux similaires pour continuer la lecture",
-					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
+					"endlessPlaybackStyleDescription": "Lorsque la file d'attente est terminée, ajoutez automatiquement des morceaux selon votre style de file d'attente ({{style}}) pour que la musique continue de jouer.",
 					"playerAudioQualityLabel": "Affichage de la qualité audio dans le lecteur",
 					"playerAudioQualityDescription": "Affiche le format source, le débit et la fréquence d'échantillonnage du titre courant sur l'écran en cours de lecture, y compris lorsque le serveur le transcode.",
 					"playerRatingLabel": "Évaluation par étoiles dans le lecteur",
@@ -2431,60 +2431,60 @@
 				"sleepStopsAround": "La minuterie de mise en veille arrête la lecture autour de {{time}} · {{remaining}} restant"
 			},
 			"queueStyle": {
-				"title": "Queue style",
-				"toggleLabel": "Use a queue style",
+				"title": "Style de file d'attente",
+				"toggleLabel": "Utiliser un style de file d'attente",
 				"action": "Style",
-				"buttonOff": "Queue style, off",
-				"buttonActive": "Queue style, on: {{style}}",
-				"buttonPaused": "Queue style, on but paused: {{style}}",
-				"addedLabel": "Added by your queue style",
+				"buttonOff": "Style de file d'attente, désactivé",
+				"buttonActive": "Style de file d'attente, sur : {{style}}",
+				"buttonPaused": "Style de file d'attente, activé mais mis en pause : {{style}}",
+				"addedLabel": "Ajouté par votre style de file d'attente",
 				"status": {
-					"off": "Off. Endless playback and radio add similar songs.",
-					"end": "Adding songs when the queue ends.",
-					"notMusic": "Paused: only works while music is playing.",
-					"offline": "Paused: needs a connection to your server.",
-					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
-					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
-					"repeatOne": "Paused while a song is on repeat.",
-					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
-					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
-					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat.",
-					"between_one": "Adding {{count}} song between yours.",
-					"between_other": "Adding {{count}} songs between yours.",
-					"betweenAndEnd_one": "Adding {{count}} song between yours, and more when the queue ends.",
-					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
+					"off": "Désactivé. La lecture sans fin et la radio ajoutent des chansons similaires.",
+					"end": "Ajout de chansons à la fin de la file d'attente.",
+					"notMusic": "En pause : ne fonctionne que lorsque la musique est en cours de lecture.",
+					"offline": "En pause : une connexion à votre serveur est nécessaire.",
+					"nothingLeft": "Rien à ajouter : les titres s'intercalent entre deux des vôtres, et il n'y en a plus aucune à insérer entre les deux.",
+					"nothingSelected": "Pour l'instant, seule la radio utilise ce format. Choisissez ci-dessous où ajouter d'autres titres.",
+					"repeatOne": "En pause pendant qu'un titre est en boucle.",
+					"repeatAll": "En pause : lorsque la file d'attente est en boucle, les titres ne peuvent être ajoutés qu'entre les vôtres.",
+					"jukebox": "En pause : avec le mode jukebox, les titres ne peuvent être ajoutés qu'une fois la file d'attente terminée.",
+					"jukeboxRepeatAll": "En pause : avec le mode jukebox, on ne peut ajouter des titres que lorsque la file d'attente est terminée et que le mode de lecture en boucle est activé.",
+					"between_one": "Ajout d'un titre entre les vôtres.",
+					"between_other": "Ajout de {{count}} titres entre les vôtres.",
+					"betweenAndEnd_one": "Ajout d'un titre entre vos titres, et d'autres encore une fois la file d'attente terminée.",
+					"betweenAndEnd_other": "Ajout de {{count}} titres entre vos titres, et d'autres encore une fois la file d'attente terminée."
 				},
 				"styles": {
 					"similar": {
-						"label": "Similar",
-						"description": "Songs that go well with the one playing"
+						"label": "Similaire",
+						"description": "Des chansons qui s'accordent bien avec celle qui passe"
 					},
 					"sameArtist": {
-						"label": "Same artist",
-						"description": "More songs by the artist playing"
+						"label": "Même artiste",
+						"description": "D'autres titres de l'artiste en cours de lecture"
 					},
 					"sameDecade": {
-						"label": "Same decade",
-						"description": "Songs from the same years, in the same genre first",
-						"unavailable": "Your server can't pick songs by year"
+						"label": "Même décennie",
+						"description": "D'abord les titres datant des mêmes années et appartenant au même genre",
+						"unavailable": "Votre serveur ne peut pas sélectionner des morceaux par année"
 					},
 					"eclectic": {
-						"label": "Eclectic",
-						"description": "Less obvious picks, from a different artist each time"
+						"label": "Éclectique",
+						"description": "Des choix moins évidents, proposés à chaque fois par un artiste différent"
 					},
 					"path": {
-						"label": "Smooth path",
-						"description": "Songs that lead gradually from one of yours to the next",
-						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+						"label": "Chemin fluide",
+						"description": "Des titres qui s'enchaînent en douceur, l'un après l'autre",
+						"unavailable": "Nécessite un serveur doté d'une fonctionnalité d'analyse sonore, comme AudioMuse-AI"
 					}
 				},
-				"whereTitle": "Where to add songs",
-				"betweenLabel": "Between your songs",
-				"betweenDescription": "How many to add after each of your songs",
-				"betweenJukebox": "Not available while playing on the jukebox",
+				"whereTitle": "Où ajouter des titres",
+				"betweenLabel": "Entre vos titres",
+				"betweenDescription": "Combien ajouter après chacun de vos titres",
+				"betweenJukebox": "Non disponible pendant la lecture en mode jukebox",
 				"betweenOff": "Désactivées",
-				"endLabel": "When the queue ends",
-				"endDescription": "Keep the music playing. This is the Endless playback setting."
+				"endLabel": "Lorsque la file d'attente se termine",
+				"endDescription": "Garder la lecture de la musique. Ceci est le paramètre de lecture sans fin."
 			},
 			"fileDeletion": {
 				"dangerZone": "Actions dangereuses",
@@ -3212,11 +3212,11 @@
 			},
 			"wear": {
 				"tapToPlay": {
-					"channel": "Tap to play from your watch",
+					"channel": "Appuyez pour lire depuis votre montre",
 					"title": "Appuyer pour lire",
-					"text": "Starts the music from your watch",
-					"action": "Play",
-					"starting": "Starting playback"
+					"text": "Démarre la musique depuis votre montre",
+					"action": "Lire",
+					"starting": "Démarrage de la lecture"
 				}
 			}
 		},
