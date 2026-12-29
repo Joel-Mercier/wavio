@@ -3103,6 +3103,15 @@
 				},
 				"bookCount_other": "{{count}} books",
 				"chapterCount_other": "{{count}} chapters"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tap to play from your watch",
+					"title": "点击播放",
+					"text": "Starts the music from your watch",
+					"action": "Play",
+					"starting": "Starting playback"
+				}
 			}
 		},
 		"auth": {
