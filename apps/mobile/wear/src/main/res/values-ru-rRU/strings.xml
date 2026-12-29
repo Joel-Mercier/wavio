@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Watch screen: keep it short -->
+  <string name="nothing_playing">Nothing playing</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="open_on_phone">Open Wavio on your phone</string>
+  <!-- Watch screen, two lines at most: nobody is signed in to Wavio on the phone -->
+  <string name="sign_in_on_phone">Sign in to Wavio on your phone</string>
+  <!-- Watch screen, one line: tapping the notification on the phone starts the music. Keep it short -->
+  <string name="tap_on_phone">Tap to play on your phone</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="phone_unreachable">Can\'t reach your phone</string>
+  <!-- Watch screen, shown when the phone has no Wavio, or one too old for the watch app -->
+  <string name="phone_app_missing">Install or update Wavio on your phone</string>
+  <!-- Watch button: opens the Play Store or the download page on the phone. Keep it short -->
+  <string name="phone_app_open">Open on phone</string>
+  <!-- Replaces the text of that button once the page is open on the phone. Keep it short -->
+  <string name="phone_app_opened">Check your phone</string>
+  <string name="unknown_track">Unknown track</string>
+  <!-- Watch button: one word if possible -->
+  <string name="queue">Очередь</string>
+  <string name="queue_empty">The queue is empty</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_play">Play</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_pause">Pause</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_next">Next track</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_previous">Previous track</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_shuffle">Перемешать</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_repeat">Повторить</string>
+  <!-- Read aloud by the screen reader: shuffle is on -->
+  <string name="state_on">Вкл.</string>
+  <!-- Read aloud by the screen reader: shuffle or repeat is off -->
+  <string name="state_off">Выключено</string>
+  <!-- Read aloud by the screen reader: repeat the whole queue -->
+  <string name="state_repeat_all">Все треки</string>
+  <!-- Read aloud by the screen reader: repeat the current track -->
+  <string name="state_repeat_one">This track</string>
+</resources>
