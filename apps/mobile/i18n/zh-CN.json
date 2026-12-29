@@ -113,8 +113,8 @@
 				"songPathDescription": "从一首歌到另一首歌，一步一个脚印，缓缓前行",
 				"smartPlaylistTitle": "智能歌单",
 				"smartPlaylistDescription": "创建按规则自动更新的歌单",
-				"queueStyleTitle": "Queue style",
-				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
+				"queueStyleTitle": "队列样式",
+				"queueStyleDescription": "当您聆听时选择Wavio的歌曲添加到队列中",
 				"internetRadioStationTitle": "网络电台",
 				"internetRadioStationDescription": "创建可在本应用播放的网络电台",
 				"podcastChannelTitle": "播客频道",
@@ -1168,26 +1168,26 @@
 							"libraryAnalyzed_other": "{{count}} 已分析的曲目"
 						},
 						"analysis": {
-							"label": "Analyze library",
-							"description": "AudioMuse-AI listens to the songs it hasn't analyzed yet. Its features only know about analyzed songs.",
-							"action": "Analyze",
-							"running": "Analyzing library",
+							"label": "分析库",
+							"description": "AudioMuse-AI 聆听它尚未分析过的歌曲。其功能仅了解分析过的歌曲。",
+							"action": "分析",
+							"running": "分析库",
 							"albums": "Albums: {{done}} / {{total}}",
-							"finishing": "Finishing up",
+							"finishing": "正在完成",
 							"inProgress": "进行中",
 							"cancelAction": "停止",
-							"confirmTitle": "Analyze your library?",
-							"confirmDescription": "This runs on your AudioMuse-AI server and uses a lot of its processor. The first analysis of a large library can take many hours. You can leave this screen while it runs.",
-							"cancelConfirmTitle": "Stop the analysis?",
-							"cancelConfirmDescription": "Songs analyzed so far are kept, and the next analysis picks up from there. Anything else AudioMuse-AI is running stops too.",
-							"started": "Library analysis started",
-							"busy": "AudioMuse-AI is already busy with another task. Try again once it's done.",
-							"succeeded": "Library analysis finished",
-							"failed": "The library analysis failed. Check AudioMuse-AI for the reason.",
-							"stopped": "Library analysis stopped",
-							"ended": "The library analysis is no longer running",
-							"startFailed": "Could not start the library analysis.",
-							"cancelFailed": "Could not stop the library analysis."
+							"confirmTitle": "分析您的资料库？",
+							"confirmDescription": "这将在您的 AudioMuse-AI 服务器上运行，并且使用了许多处理器。 大型库的第一次分析可能需要很多小时。运行时您可以离开此屏幕。",
+							"cancelConfirmTitle": "停止分析？",
+							"cancelConfirmDescription": "迄今已分析过的歌曲被保存，下一次分析从那里开始。否则AudioMuse-AI 也会停止播放。",
+							"started": "库分析已开始",
+							"busy": "AudioMuse-AI 已经忙着另一项任务。请再试一次。",
+							"succeeded": "库分析完成",
+							"failed": "库分析失败。请检查AudioMuse-AI",
+							"stopped": "库分析已停止",
+							"ended": "库分析不再运行",
+							"startFailed": "无法启动库分析。",
+							"cancelFailed": "无法停止库分析。"
 						},
 						"fingerprint": {
 							"title": "声波指纹",
@@ -2363,58 +2363,58 @@
 				"sleepStopsAround": "睡眠定时器将在剩余时间约为 {{time}} · {{remaining}} 时停止播放"
 			},
 			"queueStyle": {
-				"title": "Queue style",
-				"toggleLabel": "Use a queue style",
+				"title": "队列样式",
+				"toggleLabel": "使用队列样式",
 				"action": "风格",
-				"buttonOff": "Queue style, off",
+				"buttonOff": "队列样式关闭",
 				"buttonActive": "Queue style, on: {{style}}",
 				"buttonPaused": "Queue style, on but paused: {{style}}",
-				"addedLabel": "Added by your queue style",
+				"addedLabel": "由您的队列样式添加",
 				"status": {
-					"off": "Off. Endless playback and radio add similar songs.",
-					"end": "Adding songs when the queue ends.",
-					"notMusic": "Paused: only works while music is playing.",
-					"offline": "Paused: needs a connection to your server.",
-					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
-					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
-					"repeatOne": "Paused while a song is on repeat.",
-					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
-					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
-					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat.",
+					"off": "关闭。无限播放和无线电添加类似的歌曲。",
+					"end": "在队列结束时添加歌曲。",
+					"notMusic": "暂停：只在音乐播放时生效。",
+					"offline": "已暂停：需要连接到您的服务器。",
+					"nothingLeft": "没有什么要添加：歌曲在你自己的两个人之间, 之间没有其他什么可以去做。",
+					"nothingSelected": "现在只有无线电使用这种风格。选择下面要添加歌曲的地方。",
+					"repeatOne": "歌曲正在重复时暂停。",
+					"repeatAll": "暂停：重复播放队列，只能在您之间添加歌曲。",
+					"jukebox": "暂停：使用jukebox，只能在队列结束时添加歌曲。",
+					"jukeboxRepeatAll": "暂停：只能在队列结束并重复时添加歌曲。",
 					"between_other": "Adding {{count}} songs between yours.",
 					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
 				},
 				"styles": {
 					"similar": {
-						"label": "Similar",
-						"description": "Songs that go well with the one playing"
+						"label": "相似的",
+						"description": "播放得很好的歌曲"
 					},
 					"sameArtist": {
-						"label": "Same artist",
-						"description": "More songs by the artist playing"
+						"label": "同一艺人",
+						"description": "艺术家播放的更多歌曲"
 					},
 					"sameDecade": {
-						"label": "Same decade",
-						"description": "Songs from the same years, in the same genre first",
-						"unavailable": "Your server can't pick songs by year"
+						"label": "同一十年",
+						"description": "相同年份的歌曲，在同一流派中前",
+						"unavailable": "您的服务器不能按年挑选歌曲"
 					},
 					"eclectic": {
-						"label": "Eclectic",
-						"description": "Less obvious picks, from a different artist each time"
+						"label": "渐变",
+						"description": "每次从不同的艺术家中挑选不那么明显的选择"
 					},
 					"path": {
-						"label": "Smooth path",
-						"description": "Songs that lead gradually from one of yours to the next",
-						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+						"label": "平滑路径",
+						"description": "从您的歌曲逐步引导到下一首歌曲。",
+						"unavailable": "需要一个具有音频分析的服务器，如AudioMuse-AI"
 					}
 				},
-				"whereTitle": "Where to add songs",
-				"betweenLabel": "Between your songs",
-				"betweenDescription": "How many to add after each of your songs",
-				"betweenJukebox": "Not available while playing on the jukebox",
+				"whereTitle": "添加歌曲的位置",
+				"betweenLabel": "在您的歌曲之间",
+				"betweenDescription": "每首歌曲后添加多少次",
+				"betweenJukebox": "在jukebox上播放时不可用",
 				"betweenOff": "关闭",
-				"endLabel": "When the queue ends",
-				"endDescription": "Keep the music playing. This is the Endless playback setting."
+				"endLabel": "当队列结束",
+				"endDescription": "保持音乐播放。这是无尽的播放设置。"
 			},
 			"fileDeletion": {
 				"dangerZone": "危险行动",
@@ -3106,11 +3106,11 @@
 			},
 			"wear": {
 				"tapToPlay": {
-					"channel": "Tap to play from your watch",
+					"channel": "点击从您的手表中播放",
 					"title": "点击播放",
-					"text": "Starts the music from your watch",
-					"action": "Play",
-					"starting": "Starting playback"
+					"text": "从您的手表开始音乐",
+					"action": "播放",
+					"starting": "开始播放"
 				}
 			}
 		},
