@@ -3421,6 +3421,15 @@
 				"chapterCount_few": "Главы {{count}}",
 				"chapterCount_many": "Главы {{count}}",
 				"chapterCount_other": "Главы {{count}}"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tap to play from your watch",
+					"title": "Коснитесь, чтобы играть",
+					"text": "Starts the music from your watch",
+					"action": "Play",
+					"starting": "Starting playback"
+				}
 			}
 		},
 		"auth": {
