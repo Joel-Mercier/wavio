@@ -3209,6 +3209,15 @@
 				"bookCount_other": "{{count}} livres",
 				"chapterCount_one": "{{count}} chapitre",
 				"chapterCount_other": "{{count}} chapitres"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tap to play from your watch",
+					"title": "Appuyer pour lire",
+					"text": "Starts the music from your watch",
+					"action": "Play",
+					"starting": "Starting playback"
+				}
 			}
 		},
 		"auth": {
