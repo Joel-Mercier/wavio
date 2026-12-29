@@ -1,33 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <!-- Watch screen: keep it short -->
-  <string name="nothing_playing">Nothing playing</string>
+  <string name="nothing_playing">Nichts abgespielt</string>
   <!-- Watch screen, one line: keep it short -->
-  <string name="open_on_phone">Open Wavio on your phone</string>
+  <string name="open_on_phone">Öffne Wavio auf deinem Telefon</string>
   <!-- Watch screen, two lines at most: nobody is signed in to Wavio on the phone -->
-  <string name="sign_in_on_phone">Sign in to Wavio on your phone</string>
+  <string name="sign_in_on_phone">Anmelden bei Wavio auf Ihrem Telefon</string>
   <!-- Watch screen, one line: tapping the notification on the phone starts the music. Keep it short -->
-  <string name="tap_on_phone">Tap to play on your phone</string>
+  <string name="tap_on_phone">Tippen, um auf deinem Telefon zu spielen</string>
   <!-- Watch screen, one line: keep it short -->
-  <string name="phone_unreachable">Can\'t reach your phone</string>
+  <string name="phone_unreachable">Kann Ihr Telefon nicht erreichen</string>
   <!-- Watch screen, shown when the phone has no Wavio, or one too old for the watch app -->
-  <string name="phone_app_missing">Install or update Wavio on your phone</string>
+  <string name="phone_app_missing">Installieren oder aktualisieren Sie Wavio auf Ihrem Telefon</string>
   <!-- Watch button: opens the Play Store or the download page on the phone. Keep it short -->
-  <string name="phone_app_open">Open on phone</string>
+  <string name="phone_app_open">Auf Telefon öffnen</string>
   <!-- Replaces the text of that button once the page is open on the phone. Keep it short -->
-  <string name="phone_app_opened">Check your phone</string>
-  <string name="unknown_track">Unknown track</string>
+  <string name="phone_app_opened">Überprüfe dein Telefon</string>
+  <string name="unknown_track">Unbekannter Track</string>
   <!-- Watch button: one word if possible -->
   <string name="queue">Warteschlange</string>
-  <string name="queue_empty">The queue is empty</string>
+  <string name="queue_empty">Die Warteschlange ist leer</string>
   <!-- Read aloud by the screen reader: button -->
-  <string name="cd_play">Play</string>
+  <string name="cd_play">Abspielen</string>
   <!-- Read aloud by the screen reader: button -->
   <string name="cd_pause">Pause</string>
   <!-- Read aloud by the screen reader: button -->
-  <string name="cd_next">Next track</string>
+  <string name="cd_next">Nächster Titel</string>
   <!-- Read aloud by the screen reader: button -->
-  <string name="cd_previous">Previous track</string>
+  <string name="cd_previous">Vorheriger Titel</string>
   <!-- Read aloud by the screen reader: button -->
   <string name="cd_shuffle">Zufallswiedergabe</string>
   <!-- Read aloud by the screen reader: button -->
@@ -39,5 +39,5 @@
   <!-- Read aloud by the screen reader: repeat the whole queue -->
   <string name="state_repeat_all">Alle Titel</string>
   <!-- Read aloud by the screen reader: repeat the current track -->
-  <string name="state_repeat_one">This track</string>
+  <string name="state_repeat_one">Dieser Track</string>
 </resources>
