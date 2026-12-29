@@ -113,8 +113,8 @@
 				"songPathDescription": "Переходите от одной песни к другой постепенно, шаг за шагом",
 				"smartPlaylistTitle": "Умный плейлист",
 				"smartPlaylistDescription": "Создай плейлист, который обновляется автоматически по заданным правилам",
-				"queueStyleTitle": "Queue style",
-				"queueStyleDescription": "Choose the songs Wavio adds to your queue as you listen",
+				"queueStyleTitle": "Стиль очереди",
+				"queueStyleDescription": "Выберите песни Wavio добавляемые в вашу очередь при прослушивании",
 				"internetRadioStationTitle": "Интернет-радио",
 				"internetRadioStationDescription": "Добавь радиостанцию, которую можно слушать прямо из приложения",
 				"podcastChannelTitle": "Подкаст",
@@ -1231,26 +1231,26 @@
 							"libraryAnalyzed_other": "{{count}} проанализированные треки"
 						},
 						"analysis": {
-							"label": "Analyze library",
-							"description": "AudioMuse-AI listens to the songs it hasn't analyzed yet. Its features only know about analyzed songs.",
-							"action": "Analyze",
-							"running": "Analyzing library",
-							"albums": "Albums: {{done}} / {{total}}",
-							"finishing": "Finishing up",
+							"label": "Анализ библиотеки",
+							"description": "AudioMuse-AI прослушивает песни, которые он еще не проанализировал и которые знают только об проанализированных песнях.",
+							"action": "Анализ",
+							"running": "Анализ библиотеки",
+							"albums": "Альбомы: {{done}} / {{total}}",
+							"finishing": "Завершение работы",
 							"inProgress": "Активные",
 							"cancelAction": "Остановить",
-							"confirmTitle": "Analyze your library?",
-							"confirmDescription": "This runs on your AudioMuse-AI server and uses a lot of its processor. The first analysis of a large library can take many hours. You can leave this screen while it runs.",
-							"cancelConfirmTitle": "Stop the analysis?",
-							"cancelConfirmDescription": "Songs analyzed so far are kept, and the next analysis picks up from there. Anything else AudioMuse-AI is running stops too.",
-							"started": "Library analysis started",
-							"busy": "AudioMuse-AI is already busy with another task. Try again once it's done.",
-							"succeeded": "Library analysis finished",
-							"failed": "The library analysis failed. Check AudioMuse-AI for the reason.",
-							"stopped": "Library analysis stopped",
-							"ended": "The library analysis is no longer running",
-							"startFailed": "Could not start the library analysis.",
-							"cancelFailed": "Could not stop the library analysis."
+							"confirmTitle": "Анализировать вашу библиотеку?",
+							"confirmDescription": "Это работает на вашем сервере AudioMuse-AI и использует много своего процессора. Первый анализ большой библиотеки может занять много часов. Вы можете покинуть этот экран, пока он запущен.",
+							"cancelConfirmTitle": "Остановить анализ?",
+							"cancelConfirmDescription": "Треки, проанализированные до сих пор, сохраняются, и следующий анализ подбирает оттуда. Остальные треки AudioMuse-AI тоже останавливаются.",
+							"started": "Анализ библиотеки начат",
+							"busy": "AudioMuse-AI уже занят другой задачей. Попробуйте еще раз, как только это будет сделано.",
+							"succeeded": "Анализ библиотеки завершен",
+							"failed": "Не удалось выполнить анализ библиотеки. Проверьте AudioMuse-AI по причине.",
+							"stopped": "Анализ библиотеки остановлен",
+							"ended": "Библиотечный анализ больше не запущен",
+							"startFailed": "Не удалось запустить анализ библиотеки.",
+							"cancelFailed": "Не удалось остановить анализ библиотеки."
 						},
 						"fingerprint": {
 							"title": "Звуковой отпечаток",
@@ -2166,7 +2166,7 @@
 					"title": "Воспроизведение",
 					"endlessPlaybackLabel": "Музыка нон-стоп",
 					"endlessPlaybackDescription": "Включать что-нибудь похожее, когда контент заканчивается.",
-					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
+					"endlessPlaybackStyleDescription": "Когда очередь закончится, автоматически добавляйте треки в ваш стиль очереди ({{style}}), чтобы сохранить воспроизведение музыки.",
 					"playerAudioQualityLabel": "Качество звука в плеере",
 					"playerAudioQualityDescription": "Отображать формат исходного файла, битрейт и частоту дискретизации текущего трека на экране воспроизведения, в том числе и в том случае, если сервер осуществляет его транскодирование.",
 					"playerRatingLabel": "Оценка звездами в плеере",
@@ -2567,64 +2567,64 @@
 				"sleepStopsAround": "Таймер сна останавливает воспроизведение примерно через {{time}} · {{remaining}} оставшегося времени"
 			},
 			"queueStyle": {
-				"title": "Queue style",
-				"toggleLabel": "Use a queue style",
+				"title": "Стиль очереди",
+				"toggleLabel": "Использовать стиль очереди",
 				"action": "Стиль",
-				"buttonOff": "Queue style, off",
-				"buttonActive": "Queue style, on: {{style}}",
-				"buttonPaused": "Queue style, on but paused: {{style}}",
-				"addedLabel": "Added by your queue style",
+				"buttonOff": "Стиль очереди, выкл",
+				"buttonActive": "Стиль очереди: {{style}}",
+				"buttonPaused": "Стиль очереди, на паузе: {{style}}",
+				"addedLabel": "Добавлен вашим стилем очереди",
 				"status": {
-					"off": "Off. Endless playback and radio add similar songs.",
-					"end": "Adding songs when the queue ends.",
-					"notMusic": "Paused: only works while music is playing.",
-					"offline": "Paused: needs a connection to your server.",
-					"nothingLeft": "Nothing to add: songs go between two of your own, and there are none left to go between.",
-					"nothingSelected": "Only radio uses this style for now. Choose below where else to add songs.",
-					"repeatOne": "Paused while a song is on repeat.",
-					"repeatAll": "Paused: with the queue on repeat, songs can only be added between yours.",
-					"jukebox": "Paused: with the jukebox, songs can only be added when the queue ends.",
-					"jukeboxRepeatAll": "Paused: with the jukebox, songs can only be added when the queue ends, and it's on repeat.",
-					"between_one": "Adding {{count}} song between yours.",
-					"between_few": "Adding {{count}} songs between yours.",
-					"between_many": "Adding {{count}} songs between yours.",
-					"between_other": "Adding {{count}} songs between yours.",
-					"betweenAndEnd_one": "Adding {{count}} song between yours, and more when the queue ends.",
-					"betweenAndEnd_few": "Adding {{count}} songs between yours, and more when the queue ends.",
-					"betweenAndEnd_many": "Adding {{count}} songs between yours, and more when the queue ends.",
-					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
+					"off": "Выкл. Бесконечное воспроизведение и радио добавляют аналогичные песни.",
+					"end": "Добавляются треки при окончании очереди.",
+					"notMusic": "Пауза: работает только во время воспроизведения музыки.",
+					"offline": "Приостановлено: требуется соединение с сервером.",
+					"nothingLeft": "Нечего добавить: песни идут между двумя вашими собственными, и нет ни одного для того чтобы идти между ними.",
+					"nothingSelected": "Только радио использует этот стиль сейчас. Выберите ниже для добавления песен.",
+					"repeatOne": "Приостановлена, когда песня повторяется.",
+					"repeatAll": "Пауза: в очереди на повторение, песни могут быть добавлены только между вами.",
+					"jukebox": "Пауза: с джокебом песни могут быть добавлены только после окончания очереди.",
+					"jukeboxRepeatAll": "Пауза: с автоматом песни могут быть добавлены только после окончания очереди, и они повторяются.",
+					"between_one": "Добавление {{count}} песни между вами.",
+					"between_few": "Добавление {{count}} песен между вами.",
+					"between_many": "Добавление {{count}} песен между вами.",
+					"between_other": "Добавление {{count}} песен между вами.",
+					"betweenAndEnd_one": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_few": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_many": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_other": "Добавление {{count}} песен между вашими и более по окончании очереди."
 				},
 				"styles": {
 					"similar": {
-						"label": "Similar",
-						"description": "Songs that go well with the one playing"
+						"label": "Похожие",
+						"description": "Треки, которые хорошо ходят с одной игры"
 					},
 					"sameArtist": {
-						"label": "Same artist",
-						"description": "More songs by the artist playing"
+						"label": "Тот же художник",
+						"description": "Больше песен от исполнителя, играющего"
 					},
 					"sameDecade": {
-						"label": "Same decade",
-						"description": "Songs from the same years, in the same genre first",
-						"unavailable": "Your server can't pick songs by year"
+						"label": "То же десятилетие",
+						"description": "Песни из тех же лет, в том же жанре первый",
+						"unavailable": "Ваш сервер не может выбрать песни по году"
 					},
 					"eclectic": {
-						"label": "Eclectic",
-						"description": "Less obvious picks, from a different artist each time"
+						"label": "Эклектика",
+						"description": "Менее очевидный выбор от разных художников каждый раз"
 					},
 					"path": {
-						"label": "Smooth path",
-						"description": "Songs that lead gradually from one of yours to the next",
-						"unavailable": "Needs a server with sonic analysis, such as AudioMuse-AI"
+						"label": "Гладкий путь",
+						"description": "Песни, которые постепенно ведут от одного из ваших к следующему",
+						"unavailable": "Нужно сервер с звуковым анализом, таким как AudioMuse-AI"
 					}
 				},
-				"whereTitle": "Where to add songs",
-				"betweenLabel": "Between your songs",
-				"betweenDescription": "How many to add after each of your songs",
-				"betweenJukebox": "Not available while playing on the jukebox",
+				"whereTitle": "Где добавлять песни",
+				"betweenLabel": "Между вашими песнями",
+				"betweenDescription": "Сколько добавлять после каждой вашей песни",
+				"betweenJukebox": "Недоступно во время игры на автомате",
 				"betweenOff": "Выключено",
-				"endLabel": "When the queue ends",
-				"endDescription": "Keep the music playing. This is the Endless playback setting."
+				"endLabel": "Когда очередь заканчивается",
+				"endDescription": "Держите воспроизведение музыки. Это настройка бесконечного воспроизведения."
 			},
 			"fileDeletion": {
 				"dangerZone": "Опасные действия",
@@ -3424,11 +3424,11 @@
 			},
 			"wear": {
 				"tapToPlay": {
-					"channel": "Tap to play from your watch",
+					"channel": "Нажмите, чтобы воспроизвести ваши часы",
 					"title": "Коснитесь, чтобы играть",
-					"text": "Starts the music from your watch",
-					"action": "Play",
-					"starting": "Starting playback"
+					"text": "Запускает музыку с ваших часов",
+					"action": "Играть",
+					"starting": "Запуск воспроизведения"
 				}
 			}
 		},
