@@ -96,8 +96,8 @@ import useJukebox from "@/stores/jukebox";
 import usePodcasts from "@/stores/podcasts";
 import useQueue, { nextRepeatMode, type QueueTrack } from "@/stores/queue";
 import useUpnp from "@/stores/upnp";
+import { playerTint } from "@/utils/artworkTint";
 import { formatAudioQuality } from "@/utils/audioQuality";
-import { HEADER_TINT_COLOR } from "@/utils/headerGradient";
 import { hasLyricContent, isSyncedLyrics } from "@/utils/lyrics";
 import { cn } from "@/utils/tailwind";
 import { TOAST_DURATION } from "@/utils/toastDuration";
@@ -187,8 +187,7 @@ type CarouselState = {
 };
 
 export default function PlayerScreen() {
-  const [black, emerald500, gray800] = Uniwind.getCSSVariable([
-    "--color-black",
+  const [emerald500, gray800] = Uniwind.getCSSVariable([
     "--color-emerald-500",
     "--color-gray-800",
   ]) as string[];
@@ -271,13 +270,7 @@ export default function PlayerScreen() {
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   } as const;
-  const topColor =
-    (colors?.platform === "ios"
-      ? colors.primary
-      : colors?.muted === black
-        ? colors?.darkVibrant
-        : colors?.muted) || HEADER_TINT_COLOR;
-  const animatedTopColor = useAnimatedColor(topColor);
+  const animatedTopColor = useAnimatedColor(playerTint(colors));
   const backgroundStyle = useAnimatedStyle(() => ({
     backgroundColor: animatedTopColor.value,
   }));

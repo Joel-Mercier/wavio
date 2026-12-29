@@ -32,6 +32,9 @@ import { startLoadedSourceWatch } from "./services/player";
 // Decides when the unreachable-server recovery poll may run (foreground,
 // playing, or a car connected) — including on a headless car boot.
 import { startRecoveryPollGate } from "./services/recoveryPollGate";
+// Mirrors playback to the Wear OS companion. It has to outlive the UI: a car can
+// boot JS with none, and music keeps playing after the app is swiped away.
+import { startWearSession } from "./services/wear/session";
 // Answers widget buttons tapped while the app was killed (headless boot).
 import { startWidgetControls } from "./services/widget";
 
@@ -99,4 +102,10 @@ try {
   startWidgetControls();
 } catch (e) {
   console.warn("[widget] failed to start widget controls", e);
+}
+
+try {
+  startWearSession();
+} catch (e) {
+  console.warn("[wear] failed to start session", e);
 }

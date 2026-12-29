@@ -48,6 +48,18 @@ APKs are available for 64bit (arm64-v8a) and 32bit (armeabi-v7a) ARM devices, an
 
 APK installs need an extra step to show up in Android Auto (see below), so the Play Store install is the recommended one.
 
+### Wear OS companion
+
+It needs Wavio 1.7.0 or later on the phone.
+
+The watch app is published as its own APK on the same releases page and is sideloaded onto the watch with `adb install -r wavio-<version>-wear.apk` (over Wi-Fi debugging, or with the watch's ADB debugging enabled).
+
+It must be paired with the **APK** build of the phone app, not the Play Store one: the two apps talk over the Play Services Data Layer, which only bridges apps sharing a package name *and* a signing certificate, and Play App Signing re-signs the Play build with a different key. Mixing the two gives a watch app that installs and launches but never receives anything.
+
+The watch app uses the language picked in Wavio on the phone.
+
+Tapping play on the watch also starts Wavio when it is closed on the phone. On Android 15, which doesn't let apps start audio from the background on their own, the phone shows a "Tap to play" notification instead.
+
 ### Latest version per channel
 
 <!-- store-status:start -->
@@ -238,6 +250,35 @@ In order to test Android Auto, you need to :
 4. On your development machine, run `adb forward tcp:5277 tcp:5277` and start the emulator with `~/Library/Android/sdk/extras/google/auto/desktop-head-unit`
 5. Enable `Unknown sources` in Android Auto's developer settings (⋮ menu > Developer settings > Unknown sources) if the app doesn't show up in the emulator
 6. You can check the logs related to the android auto service with `adb logcat -c && adb logcat ReactNativeJS:V CarAuto:V "*:S"`
+
+
+#### Wear OS
+
+Wavio ships a Wear OS companion (`apps/mobile/wear`, a native Kotlin/Compose module) that acts as a **remote control** for the phone: it plays no audio itself and never talks to your server. The two communicate over the Play Services Data Layer, which only bridges apps sharing both an `applicationId` and a signing certificate — hence the watch module reuses `:app`'s signing config, and the two apps share `com.jmercier.wavio`.
+
+To run it locally:
+
+1. Android Studio → Device Manager → **+** → **Wear OS**, and pick an `android-wear` system image — **not** `android-wear-cn`, which ships without Play Services, so the Data Layer never starts and the watch silently receives nothing.
+2. Pair it with a **phone emulator**: Device Manager → ⋮ on the Wear AVD → **Pair Devices for Wear OS** → pick a Google Play phone AVD, or a physical phone connected over adb (the assistant installs the Google Pixel Watch app on it).
+3. Run `bun run mobile:prebuild` — `plugins/withWearOS.js` adds `:wear` to `android/settings.gradle` and raises the Gradle heap; without it Gradle doesn't know the watch module exists.
+4. Install the phone app to the phone AVD, from `apps/mobile`:
+   ```sh
+   eas env:exec --non-interactive development \
+     "DARK_MODE=media bunx expo run:android --device <phone-avd-name>"
+   ```
+   `--device` takes the **AVD name** (`Pixel_9_API_36`), not the adb serial.
+5. Build and install the watch app **to an explicit serial**. It shares the phone's `applicationId`, so a bare `./gradlew :wear:installDebug` with both devices attached will replace Wavio on the phone:
+   ```sh
+   cd apps/mobile/android
+   ./gradlew :wear:assembleDebug
+   adb -s <watch-serial> install -r ../wear/build/outputs/apk/debug/wear-debug.apk
+   adb -s <watch-serial> shell am start -n com.jmercier.wavio/com.jmercier.wavio.wear.MainActivity
+   ```
+6. Both sides log under the same tag: `adb -s <phone-serial> logcat -s WavioWear ReactNativeJS` and `adb -s <watch-serial> logcat -s WavioWear`. The phone's JS layer logs under `[wear]` in `ReactNativeJS`, and only in `__DEV__`.
+
+Iterating on watch UI only needs step 5 — no prebuild, no phone rebuild.
+
+The test protocol — reconnect and recovery, battery and traffic discipline, degradation — is in [`apps/mobile/wear/TESTING.md`](apps/mobile/wear/TESTING.md).
 
 ### iOS
 

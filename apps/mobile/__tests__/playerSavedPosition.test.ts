@@ -114,9 +114,11 @@ jest.mock("@/config/i18n", () => ({
 
 import {
   getCurrentTime,
+  play,
   playTracks,
   restoreServerPosition,
   restoreServerQueue,
+  seekTo,
 } from "@/services/player";
 import {
   armResume,
@@ -206,6 +208,43 @@ describe("position of a restored track", () => {
     emitStatus({ playing: false, currentTime: 90, duration: 240 });
     player.currentTime = 95;
     expect(getCurrentTime()).toBe(95);
+  });
+});
+
+describe("seeking a restored track before it has played", () => {
+  test("starts from the place picked, not from the saved position", () => {
+    useQueue.setState({ queue: [song("a")], currentIndex: 0 });
+    restoreServerPosition(0, 45);
+    seekTo(0);
+    expect(getCurrentTime()).toBe(0);
+
+    player.seekTo.mockClear();
+    emitStatus({ playing: true, currentTime: 0, duration: 240 });
+    expect(player.seekTo).not.toHaveBeenCalled();
+  });
+
+  // The first play after a launch loads the track afresh.
+  test.each([0, 100])("plays from %d once play is pressed", (picked) => {
+    useQueue.setState({ queue: [song("a")], currentIndex: 0 });
+    restoreServerPosition(0, 45);
+    seekTo(picked);
+    player.seekTo.mockClear();
+
+    play();
+    emitStatus({ playing: true, currentTime: 0, duration: 240 });
+    expect(player.seekTo).not.toHaveBeenCalledWith(45);
+    expect(player.seekTo).toHaveBeenLastCalledWith(picked);
+  });
+
+  test("forgets the place picked once that play has used it", () => {
+    useQueue.setState({ queue: [song("a"), song("b")], currentIndex: 0 });
+    restoreServerPosition(0, 45);
+    seekTo(100);
+    play();
+    useQueue.getState().setCurrentIndex(1);
+    player.seekTo.mockClear();
+    useQueue.getState().setCurrentIndex(0);
+    expect(player.seekTo).not.toHaveBeenCalled();
   });
 });
 

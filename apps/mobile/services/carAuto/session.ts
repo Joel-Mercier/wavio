@@ -32,8 +32,9 @@ import { useCarAutoBase } from "@/stores/carAuto";
 import { useJellyfinAudiobooksBase } from "@/stores/jellyfinAudiobooks";
 import useOffline from "@/stores/offline";
 import usePodcasts from "@/stores/podcasts";
-import useQueue, { type QueueTrack } from "@/stores/queue";
+import useQueue from "@/stores/queue";
 import useRecentPlays from "@/stores/recentPlays";
+import { tappedQueueIndex } from "@/utils/tappedQueueIndex";
 import { radioFromCurrentTrack, runItemAction } from "./actions";
 import { startArtworkHeaders } from "./artwork";
 import { CarAutoBridge } from "./bridge";
@@ -235,26 +236,6 @@ function wireBrowse() {
     if (state.libraries.length === prev.libraries.length) return;
     refreshAudiobooks();
   });
-}
-
-// The queue can move between the car drawing a row and its tap landing here,
-// so the tapped track wins over the index when the two disagree.
-function tappedQueueIndex(
-  queue: QueueTrack[],
-  index: number,
-  id: string,
-): number | null {
-  if (queue[index]?.id === id) return index;
-  let closest: number | null = null;
-  queue.forEach((track, i) => {
-    if (
-      track.id === id &&
-      (closest == null || Math.abs(i - index) < Math.abs(closest - index))
-    ) {
-      closest = i;
-    }
-  });
-  return closest;
 }
 
 function wirePlayback() {

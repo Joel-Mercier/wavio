@@ -265,6 +265,9 @@ let endlessResume:
 // reports the track is ready, clearing it after the first application.
 let pendingResumeId: string | null = null;
 let pendingResumeAt = 0;
+// Where the user seeked to between the launch and the first play. That play
+// loads the restored track afresh, from its saved position otherwise.
+let pickedStart: { id: string; at: number } | null = null;
 // The track the engine last reported playing, so its position is known. Cleared
 // on every load: a pause reported after a skip or a server switch carries the
 // outgoing source's position, which must not be saved against the new track.
@@ -1341,6 +1344,9 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 }
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
+  const picked =
+    autoplay && pickedStart?.id === track?.id ? pickedStart?.at : null;
+  pickedStart = null;
   positionTrackId = null;
   forgetPosition();
   clearInterruption();
@@ -1364,13 +1370,15 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   // resume path.
   // Podcasts resume from their own store on every play, not just for the launch
   // track — see services/podcastProgress.ts for why they can't use bookmarks.
-  const resumeAt = isAudiobookTrack(track)
-    ? getAudiobookResumePosition(track)
-    : isPodcastTrack(track)
-      ? getPodcastResumePosition(track)
-      : getResumePosition(track);
+  const resumeAt =
+    picked ??
+    (isAudiobookTrack(track)
+      ? getAudiobookResumePosition(track)
+      : isPodcastTrack(track)
+        ? getPodcastResumePosition(track)
+        : getResumePosition(track));
   // Only a play starts a track over: a silent load at 0 is no listening.
-  if (resumeAt == null && autoplay) noteFreshStart(track.id);
+  if (!resumeAt && autoplay) noteFreshStart(track.id);
   const transcodeResume =
     resumeAt != null && resumeAt > 0 && isTranscodedStream(track);
   streamStartOffset = transcodeResume ? resumeAt : 0;
@@ -3371,10 +3379,16 @@ export function seekTo(seconds: number) {
   const current = useQueue.getState().getCurrent();
   // The user chose a place: a failed stream on record no longer applies.
   clearInterruption();
+  if (current && !playbackInitialized) {
+    pickedStart = { id: current.id, at: seconds };
+  }
   if (current && isTranscodedStream(current)) {
     reloadAt(current, seconds);
     return;
   }
+  // A restored track still has its saved position to apply once it loads, which
+  // would undo this seek.
+  if (current && pendingResumeId === current.id) pendingResumeAt = seconds;
   player.seekTo(seconds);
 }
 

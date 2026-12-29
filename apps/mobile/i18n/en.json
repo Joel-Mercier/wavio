@@ -3210,6 +3210,15 @@
 					"genre": "Genre: {{genre}}",
 					"narrator": "Narrator: {{narrator}}"
 				}
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tap to play from your watch",
+					"title": "Tap to play",
+					"text": "Starts the music from your watch",
+					"action": "Play",
+					"starting": "Starting playback"
+				}
 			}
 		},
 		"auth": {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Wavio" parent="@android:style/Theme.DeviceDefault">
+    <item name="android:windowBackground">@android:color/black</item>
+  </style>
+
+  <!-- Play's Wear quality rules ask for the launcher icon at 48dp on black. -->
+  <style name="Theme.Wavio.Starting" parent="Theme.SplashScreen">
+    <item name="windowSplashScreenBackground">@android:color/black</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen</item>
+    <item name="postSplashScreenTheme">@style/Theme.Wavio</item>
+  </style>
+</resources>

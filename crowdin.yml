@@ -8,3 +8,6 @@ files:
   - source: /apps/landing/src/i18n/en.json
     translation: /apps/landing/src/i18n/%two_letters_code%.json
     type: json
+  - source: /apps/mobile/wear/src/main/res/values/strings.xml
+    translation: /apps/mobile/wear/src/main/res/values-%android_code%/%original_file_name%
+    type: android
