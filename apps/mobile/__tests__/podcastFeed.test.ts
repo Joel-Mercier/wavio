@@ -86,6 +86,44 @@ describe("podcastFeed parseFeed", () => {
     expect(parseFeed(rss).imageUrl).toBe("https://example.com/plain.png");
   });
 
+  it("decodes numeric entities, and each only once", () => {
+    const rss = `<rss version="2.0"><channel>
+      <title>Tech Won&#39;t Save Us</title>
+      <description>Business, marketing, &#038; more</description>
+      <item>
+        <title>&#8220;Don&#x2019;t&#8221; &amp; &amp;#39;</title>
+        <description><![CDATA[<p>It&#39;s HTML</p>]]></description>
+        <guid isPermaLink="false">https://example.com/?post_type=podcast&#038;p=42</guid>
+        <pubDate>Fri, 18 Dec 2026 22:59:43 &#43;0000</pubDate>
+        <enclosure url="https://example.com/e.mp3?a=1&#038;b=2"/>
+      </item>
+    </channel></rss>`;
+    const parsed = parseFeed(rss);
+    expect(parsed.title).toBe("Tech Won't Save Us");
+    expect(parsed.description).toBe("Business, marketing, & more");
+    const ep = parsed.items[0];
+    expect(ep.title).toBe("\u201cDon\u2019t\u201d & &#39;");
+    expect(ep.description).toBe("<p>It&#39;s HTML</p>");
+    expect(ep.guid).toBe("https://example.com/?post_type=podcast&p=42");
+    expect(ep.enclosureUrl).toBe("https://example.com/e.mp3?a=1&b=2");
+    expect(ep.publishedAt).toBe(Date.parse("Fri, 18 Dec 2026 22:59:43 +0000"));
+  });
+
+  it("keeps numeric titles and guids as written", () => {
+    const rss = `<rss version="2.0"><channel>
+      <title>007</title>
+      <item>
+        <title>1.10</title>
+        <guid isPermaLink="false">000581564761</guid>
+        <enclosure url="https://x/e.mp3"/>
+      </item>
+    </channel></rss>`;
+    const parsed = parseFeed(rss);
+    expect(parsed.title).toBe("007");
+    expect(parsed.items[0].title).toBe("1.10");
+    expect(parsed.items[0].guid).toBe("000581564761");
+  });
+
   it("throws InvalidFeedError on non-RSS input", () => {
     expect(() => parseFeed("<html><body>nope</body></html>")).toThrow(
       InvalidFeedError,

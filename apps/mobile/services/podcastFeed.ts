@@ -56,6 +56,10 @@ const parser = new XMLParser({
   // Tag/attribute namespaces (itunes:*, etc.) are preserved as part of the key,
   // which is what we key off below.
   trimValues: true,
+  // Without this only the five named XML entities are decoded, and the numeric
+  // ones WordPress and others write (`&#8217;`, `&#39;`) stay in the text.
+  htmlEntities: true,
+  parseTagValue: false,
 });
 
 export async function fetchAndParseFeed(url: string): Promise<ParsedFeed> {
