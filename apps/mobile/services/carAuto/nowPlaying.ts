@@ -16,6 +16,9 @@ import { useAuthBase } from "@/stores/auth";
 import { carAutoSettings, useCarAutoBase } from "@/stores/carAuto";
 import useOffline from "@/stores/offline";
 import useQueue, { type QueueTrack } from "@/stores/queue";
+import useRadioNowPlaying, {
+  withLiveRadioSong,
+} from "@/stores/radioNowPlaying";
 import { queueTrackArtwork } from "@/utils/artwork";
 import { isLibraryTrack, isSpokenWordTrack } from "@/utils/trackSource";
 import {
@@ -37,11 +40,12 @@ const SEEK_TOLERANCE_MS = 1500;
 
 export function trackToNowPlaying(track: QueueTrack): NowPlayingPayload {
   const artistId = isLibraryTrack(track) ? track.artists?.[0]?.id : undefined;
+  const shown = withLiveRadioSong(track);
   return {
     id: track.id,
-    title: track.title || undefined,
-    artist: track.artist || undefined,
-    album: track.album || undefined,
+    title: shown.title || undefined,
+    artist: shown.artist || undefined,
+    album: shown.album || undefined,
     artworkUrl: queueTrackArtwork(track),
     durationMs: Math.round((track.duration ?? 0) * 1000),
     artistMediaId: artistId
@@ -198,6 +202,12 @@ export function startPlaybackMirror() {
       pushPlaybackState(true);
     }
     if ((currentId == null) !== (prevId == null)) pushError();
+  });
+  // The mirrored queue row carries the song too: native shows that row as the
+  // current item, and Bluetooth stalls while the two disagree.
+  useRadioNowPlaying.subscribe(() => {
+    pushNowPlaying();
+    pushQueue();
   });
   subscribePlaybackState(() => pushPlaybackState(true));
   let stopProgress: (() => void) | null = null;

@@ -104,10 +104,14 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bf
          runOnMain {
            player.setSamplingEnabled(enabled)
 diff --git a/android/src/main/java/expo/modules/audio/AudioPlayer.kt b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
-index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7caec52d7b4c 100644
+index fb2d0b57fb8718df04e5c073b70837b2658f2c16..52a6fb4fd4c26c182f47e09a87150ec826488e19 100644
 --- a/android/src/main/java/expo/modules/audio/AudioPlayer.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
-@@ -11,11 +11,13 @@ import androidx.media3.common.C
+@@ -8,14 +8,19 @@ import android.util.Log
+ import androidx.core.content.ContextCompat
+ import androidx.media3.common.AudioAttributes
+ import androidx.media3.common.C
++import androidx.media3.common.Metadata as StreamMetadata
  import androidx.media3.common.PlaybackException
  import androidx.media3.common.PlaybackParameters
  import androidx.media3.common.Player
@@ -116,12 +120,14 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
  import androidx.media3.exoplayer.DefaultLoadControl
  import androidx.media3.exoplayer.ExoPlayer
  import androidx.media3.exoplayer.source.MediaSource
++import androidx.media3.extractor.metadata.icy.IcyInfo
++import androidx.media3.extractor.metadata.id3.TextInformationFrame
  import androidx.media3.session.MediaSession
 +import expo.modules.alacdecoder.AlacRenderersFactory
  import expo.modules.audio.service.AudioPlaybackServiceConnection
  import expo.modules.kotlin.AppContext
  import expo.modules.kotlin.exception.Exceptions
-@@ -23,6 +25,18 @@ import java.lang.ref.WeakReference
+@@ -23,6 +28,19 @@ import java.lang.ref.WeakReference
  
  private const val PLAYBACK_STATUS_UPDATE = "playbackStatusUpdate"
  private const val AUDIO_SAMPLE_UPDATE = "audioSampleUpdate"
@@ -136,11 +142,12 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
 +private const val REMOTE_REPEAT = "remoteRepeat"
 +private const val REMOTE_SET_REPEAT_MODE = "remoteSetRepeatMode"
 +private const val REMOTE_SET_SHUFFLE = "remoteSetShuffle"
++private const val STREAM_TITLE = "streamTitle"
 +private const val UNSUPPORTED_AUDIO_FORMAT_ERROR = "Unsupported audio format"
  private const val SEEK_JUMP_INTERVAL_MS: Long = 10_000
  
  @UnstableApi
-@@ -34,9 +48,11 @@ class AudioPlayer(
+@@ -34,9 +52,11 @@ class AudioPlayer(
    bufferDurationMs: Long = 0
  ) : BaseAudioPlayer(
    player = ExoPlayer.Builder(context)
@@ -152,7 +159,7 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
      .setSeekForwardIncrementMs(SEEK_JUMP_INTERVAL_MS)
      .setSeekBackIncrementMs(SEEK_JUMP_INTERVAL_MS)
      .apply {
-@@ -65,8 +81,20 @@ class AudioPlayer(
+@@ -65,8 +85,20 @@ class AudioPlayer(
    // Lock screen controls
    override var isActiveForLockScreen = false
    override var metadata: Metadata? = null
@@ -174,7 +181,7 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
    override val serviceConnection = AudioPlaybackServiceConnection(WeakReference(this), appContext)
  
    override val isLive: Boolean
-@@ -89,8 +117,27 @@ class AudioPlayer(
+@@ -89,8 +121,55 @@ class AudioPlayer(
        ?: throw Exceptions.ReactContextLost()
    }
  
@@ -196,13 +203,41 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
 +    }
 +  }
 +
++  // What a live stream says it is playing: ICY metadata, or ID3 tags inside HLS
++  // segments. Delivered when playback reaches it, so it matches what is heard.
++  private val streamTitleListener = object : Player.Listener {
++    override fun onMetadata(metadata: StreamMetadata) {
++      var title: String? = null
++      var artist: String? = null
++      for (i in 0 until metadata.length()) {
++        when (val entry = metadata[i]) {
++          is IcyInfo -> title = entry.title ?: title
++          is TextInformationFrame -> when (entry.id) {
++            "TIT2" -> title = entry.values.firstOrNull() ?: title
++            "TPE1" -> artist = entry.values.firstOrNull() ?: artist
++          }
++        }
++      }
++      if (title == null) return
++      emit(
++        STREAM_TITLE,
++        mapOf(
++          "title" to title,
++          "artist" to artist,
++          "url" to ref.currentMediaItem?.localConfiguration?.uri?.toString()
++        )
++      )
++    }
++  }
++
    init {
      installPlayerListeners()
 +    ref.addListener(unsupportedAudioListener)
++    ref.addListener(streamTitleListener)
      source?.let {
        setMediaSource(source)
      }
-@@ -98,11 +145,85 @@ class AudioPlayer(
+@@ -98,11 +177,85 @@ class AudioPlayer(
  
    fun setMediaSource(source: MediaSource) {
      previousPlaybackState = Player.STATE_IDLE
@@ -288,7 +323,7 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
    fun clearMediaSource() {
      previousPlaybackState = Player.STATE_IDLE
      ref.pause()
-@@ -202,7 +323,7 @@ class AudioPlayer(
+@@ -202,7 +355,7 @@ class AudioPlayer(
  
    override fun assignBasicMediaSession() {
      mediaSession.release()
@@ -297,7 +332,7 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..78314117e10c969c986aff836ded7cae
    }
  
    private fun sendAudioSampleUpdate(sample: List<Float>) {
-@@ -271,3 +392,17 @@ class AudioPlayer(
+@@ -271,3 +424,17 @@ class AudioPlayer(
      val TAG = AudioPlayer::class.simpleName
    }
  }
@@ -2363,7 +2398,7 @@ index 7c27156368ed110aa953d85e85823b383c56bcd6..78e7edfd3863f82e54085eadcaaf4c10
 +    showSkipNext?: boolean;
  };
 diff --git a/build/AudioModule.types.d.ts b/build/AudioModule.types.d.ts
-index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..84596827edafa454eb8e5a3b2c2abb6cd3a4b508 100644
+index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..a9ce65b951ca4da87317f76f590f1bc117d52ed9 100644
 --- a/build/AudioModule.types.d.ts
 +++ b/build/AudioModule.types.d.ts
 @@ -92,6 +92,11 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
@@ -2438,7 +2473,7 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..84596827edafa454eb8e5a3b2c2abb6c
  /**
   * Represents a single audio sample containing waveform data from all audio channels.
   *
-@@ -222,6 +273,28 @@ export type AudioEvents = {
+@@ -222,6 +273,34 @@ export type AudioEvents = {
      playbackStatusUpdate(status: AudioStatus): void;
      /** Fired when audio sampling is enabled and new sample data is available. */
      audioSampleUpdate(data: AudioSample): void;
@@ -2464,6 +2499,12 @@ index 0d63c9b949cfae7a101902fc3bb70fcf46094f68..84596827edafa454eb8e5a3b2c2abb6c
 +    remoteSetRepeatMode(repeatMode: QueueRepeatMode): void;
 +    /** Android/iOS. Fired when another app or an accessory sets the shuffle state pushed with `setQueueModes`. */
 +    remoteSetShuffle(enabled: boolean): void;
++    /** Android/iOS. Fired when a live stream announces what it is playing (ICY metadata, or ID3 tags in HLS). `url` is the source it came from. An empty title means nothing is announced any more. */
++    streamTitle(event: {
++        title: string;
++        artist: string | null;
++        url: string | null;
++    }): void;
  };
  export declare class AudioRecorder extends SharedObject<RecordingEvents> {
      /**
@@ -2550,10 +2591,10 @@ index 6d26c72148005a36361168310dca6ebdeead8d85..0d666c2c956dad90e5f2504a0ef9f0fe
          await player.seekTo(
            seconds: seconds,
 diff --git a/ios/AudioPlayer.swift b/ios/AudioPlayer.swift
-index 0f68a52003416eb0e7be03d44dba1be76cd38116..44e1f7f009e60eade93d82f124f9f813d4134e17 100644
+index 0f68a52003416eb0e7be03d44dba1be76cd38116..8d589ee79a0e270dfa67067aa7cc3ac18a04b694 100644
 --- a/ios/AudioPlayer.swift
 +++ b/ios/AudioPlayer.swift
-@@ -4,6 +4,45 @@ import Combine
+@@ -4,6 +4,46 @@ import Combine
  private enum AudioConstants {
    static let playbackStatus = "playbackStatusUpdate"
    static let audioSample = "audioSampleUpdate"
@@ -2564,6 +2605,7 @@ index 0f68a52003416eb0e7be03d44dba1be76cd38116..44e1f7f009e60eade93d82f124f9f813
 +  static let remoteSeek = "remoteSeek"
 +  static let remoteSetRepeatMode = "remoteSetRepeatMode"
 +  static let remoteSetShuffle = "remoteSetShuffle"
++  static let streamTitle = "streamTitle"
 +}
 +
 +extension AudioPlayer {
@@ -2599,7 +2641,7 @@ index 0f68a52003416eb0e7be03d44dba1be76cd38116..44e1f7f009e60eade93d82f124f9f813
  }
  
  public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
-@@ -13,6 +52,13 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+@@ -13,6 +53,13 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
    var isActiveForLockScreen = false
    var metadata: Metadata?
    var lockScreenOptions: LockScreenOptions?
@@ -2613,6 +2655,77 @@ index 0f68a52003416eb0e7be03d44dba1be76cd38116..44e1f7f009e60eade93d82f124f9f813
    var currentRate: Float = 1.0 {
      didSet {
        currentRate = max(0, currentRate)
+@@ -57,6 +104,13 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+   private var timeToken: Any?
+   private var cancellables = Set<AnyCancellable>()
+   private var endObserver: NSObjectProtocol?
++  private lazy var streamTitleReader = StreamTitleReader { [weak self] title, artist, url in
++    self?.emit(event: AudioConstants.streamTitle, payload: [
++      "title": title,
++      "artist": artist,
++      "url": url
++    ] as [String: Any?])
++  }
+ 
+   private var audioProcessor: AudioTapProcessor?
+   private var tapInstalled = false
+@@ -255,6 +309,7 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+           return
+         }
+         self.applyPreferredForwardBufferDuration()
++        self.streamTitleReader.attach(to: self.ref.currentItem)
+         if self.isLooping {
+           self.enqueueNextLoopItem()
+           self.addPlaybackEndNotification()
+@@ -359,6 +414,7 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+       self.endObserver = nil
+     }
+     cancellables.removeAll()
++    streamTitleReader.attach(to: nil)
+     ref.pause()
+   }
+ 
+@@ -547,3 +603,40 @@ public class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable {
+     audioProcessor = nil
+   }
+ }
++
++/// Reads what a live stream says it is playing: ICY metadata, or ID3 tags inside HLS segments.
++/// AVFoundation delivers it when playback reaches it, so it matches what is heard.
++private final class StreamTitleReader: NSObject, AVPlayerItemMetadataOutputPushDelegate {
++  private let onTitle: (_ title: String, _ artist: String?, _ url: String?) -> Void
++  private let output = AVPlayerItemMetadataOutput(identifiers: nil)
++  private weak var item: AVPlayerItem?
++
++  init(onTitle: @escaping (_ title: String, _ artist: String?, _ url: String?) -> Void) {
++    self.onTitle = onTitle
++    super.init()
++    output.setDelegate(self, queue: .main)
++  }
++
++  func attach(to newItem: AVPlayerItem?) {
++    guard item !== newItem else {
++      return
++    }
++    item?.remove(output)
++    newItem?.add(output)
++    item = newItem
++  }
++
++  func metadataOutput(
++    _ output: AVPlayerItemMetadataOutput,
++    didOutputTimedMetadataGroups groups: [AVTimedMetadataGroup],
++    from track: AVPlayerItemTrack?
++  ) {
++    let items = groups.flatMap(\.items)
++    let titles: [AVMetadataIdentifier] = [.icyMetadataStreamTitle, .id3MetadataTitleDescription]
++    guard let title = items.last(where: { $0.identifier.map(titles.contains) ?? false })?.stringValue else {
++      return
++    }
++    let artist = items.last { $0.identifier == .id3MetadataLeadPerformer }?.stringValue
++    onTitle(title, artist, (item?.asset as? AVURLAsset)?.url.absoluteString)
++  }
++}
 diff --git a/ios/AudioRecords.swift b/ios/AudioRecords.swift
 index 7b8b42175d2dceb0be8d178d91b69465c5a84c09..faeaabd723327720f9b73cef5a491d02237c3251 100644
 --- a/ios/AudioRecords.swift
@@ -2994,7 +3107,7 @@ index 1833bd6ef77d295e59050825ab4810ad93819588..e4c92002918c66c8a255a4b9e1ac74c0
 +  showSkipNext?: boolean;
  };
 diff --git a/src/AudioModule.types.ts b/src/AudioModule.types.ts
-index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..ac7d79569929711c6a49cd8fc79c69a94e93f8db 100644
+index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..61defe488f6853869e1e52c102b306080adf9f39 100644
 --- a/src/AudioModule.types.ts
 +++ b/src/AudioModule.types.ts
 @@ -128,6 +128,12 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
@@ -3086,7 +3199,7 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..ac7d79569929711c6a49cd8fc79c69a9
  /**
   * Represents a single audio sample containing waveform data from all audio channels.
   *
-@@ -281,6 +349,28 @@ export type AudioEvents = {
+@@ -281,6 +349,30 @@ export type AudioEvents = {
    playbackStatusUpdate(status: AudioStatus): void;
    /** Fired when audio sampling is enabled and new sample data is available. */
    audioSampleUpdate(data: AudioSample): void;
@@ -3112,6 +3225,8 @@ index 3194a8ebd1b91793d03a1692c563b5d2e83c2738..ac7d79569929711c6a49cd8fc79c69a9
 +  remoteSetRepeatMode(repeatMode: QueueRepeatMode): void;
 +  /** Android/iOS. Fired when another app or an accessory sets the shuffle state pushed with `setQueueModes`. */
 +  remoteSetShuffle(enabled: boolean): void;
++  /** Android/iOS. Fired when a live stream announces what it is playing (ICY metadata, or ID3 tags in HLS). `url` is the source it came from. An empty title means nothing is announced any more. */
++  streamTitle(event: { title: string; artist: string | null; url: string | null }): void;
  };
  
  export declare class AudioRecorder extends SharedObject<RecordingEvents> {

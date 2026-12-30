@@ -14,6 +14,7 @@ type Track = {
   album?: string;
   duration?: number;
   artwork?: string;
+  isRadio?: boolean;
 };
 
 const mockBridge = {
@@ -229,6 +230,23 @@ describe("wear session startup", () => {
       total: 2,
       tracks: [{ id: "a" }, { id: "b" }],
     });
+  });
+
+  it("follows the songs a radio station announces", async () => {
+    const station = { id: "r", title: "91.3 WYEP", isRadio: true };
+    resetQueue([station]);
+    loadSession()();
+    await flush();
+    mockBridge.putState.mockClear();
+
+    const store = require("@/stores/radioNowPlaying").default;
+    for (const title of ["Hound", "Alive And Kicking"]) {
+      store.getState().setSong({ stationId: "r", title });
+      expect(mockBridge.putState.mock.lastCall?.[0]).toMatchObject({
+        track: { id: "r", title, artist: "91.3 WYEP" },
+      });
+    }
+    expect(mockBridge.putState).toHaveBeenCalledTimes(2);
   });
 
   it("takes parked commands only once playback is restored", async () => {

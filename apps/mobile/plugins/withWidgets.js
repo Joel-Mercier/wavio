@@ -58,14 +58,14 @@ const TOP_STRIP_XML = `
         android:orientation="horizontal"
         android:paddingStart="10dp"
         android:paddingEnd="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
         android:gravity="center_vertical">
 
         <ImageView
             android:id="@+id/cover"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="6dp"
             android:adjustViewBounds="true"
             android:scaleType="fitCenter"
             android:contentDescription="@null"
@@ -522,6 +522,12 @@ object WidgetRenderer {
     private val executor = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
+    // What the top strip needs beside the cover: 56dp of padding, margins and
+    // logo, and 110dp for the title.
+    private const val BESIDE_COVER_DP = 166
+    private const val MIN_COVER_DP = 48
+    private const val DEFAULT_WIDTH_DP = 250
+
     private fun piFlags(): Int {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -556,8 +562,27 @@ object WidgetRenderer {
         )
     }
 
-    fun applyTopStrip(ctx: Context, views: RemoteViews) {
+    private fun maxCoverPx(ctx: Context, mgr: AppWidgetManager, id: Int): Int {
+        val widthDp = mgr.getAppWidgetOptions(id)
+            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            .takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
+        val coverDp = (widthDp - BESIDE_COVER_DP).coerceAtLeast(MIN_COVER_DP)
+        return (coverDp * ctx.resources.displayMetrics.density).toInt()
+    }
+
+    // The launcher redraws over the views it already has, so whatever a render
+    // leaves unset keeps its previous value.
+    private fun setCover(views: RemoteViews, viewId: Int, bmp: android.graphics.Bitmap?) {
+        if (bmp != null) views.setImageViewBitmap(viewId, bmp)
+        else views.setImageViewResource(viewId, R.mipmap.ic_launcher)
+    }
+
+    private fun applyTopStrip(ctx: Context, views: RemoteViews, maxCoverPx: Int) {
         val np = WidgetState.getNowPlaying(ctx)
+        // setMaxWidth doesn't request a layout; coming back from GONE does.
+        views.setViewVisibility(R.id.cover, android.view.View.GONE)
+        views.setInt(R.id.cover, "setMaxWidth", maxCoverPx)
+        views.setViewVisibility(R.id.cover, android.view.View.VISIBLE)
         views.setInt(R.id.bg, "setColorFilter", np.bgColor)
         if (np.title.isNullOrEmpty()) {
             views.setTextViewText(R.id.title, ctx.getString(R.string.widget_empty_title))
@@ -630,73 +655,69 @@ object WidgetRenderer {
     }
 
     fun updateNowPlayingWidget(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        val coverUrl = WidgetState.getNowPlaying(ctx).coverUrl
         for (id in ids) {
+            val maxCoverPx = maxCoverPx(ctx, mgr, id)
             val views = RemoteViews(ctx.packageName, R.layout.widget_now_playing)
-            applyTopStrip(ctx, views)
+            applyTopStrip(ctx, views, maxCoverPx)
             mgr.updateAppWidget(id, views)
-            loadCoverAsync(ctx, WidgetState.getNowPlaying(ctx).coverUrl, rounded = true, sizeDp = 128) { bmp ->
-                if (bmp != null) {
+            loadCoverAsync(ctx, coverUrl, rounded = true, sizeDp = 128) { bmp ->
+                if (WidgetState.getNowPlaying(ctx).coverUrl == coverUrl) {
                     val v2 = RemoteViews(ctx.packageName, R.layout.widget_now_playing)
-                    applyTopStrip(ctx, v2)
-                    v2.setImageViewBitmap(R.id.cover, bmp)
+                    applyTopStrip(ctx, v2, maxCoverPx)
+                    setCover(v2, R.id.cover, bmp)
                     mgr.updateAppWidget(id, v2)
                 }
             }
         }
     }
 
-    fun updateRecentWidget(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        val cellIds = intArrayOf(R.id.cover_0, R.id.cover_1, R.id.cover_2, R.id.cover_3, R.id.cover_4)
-        val frameIds = intArrayOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
+    private val cellIds = intArrayOf(R.id.cover_0, R.id.cover_1, R.id.cover_2, R.id.cover_3, R.id.cover_4)
+    private val frameIds = intArrayOf(R.id.cell_0, R.id.cell_1, R.id.cell_2, R.id.cell_3, R.id.cell_4)
+
+    private fun applyRecentStrip(ctx: Context, views: RemoteViews) {
         val recent = WidgetState.getRecent(ctx)
-        for (id in ids) {
-            val views = RemoteViews(ctx.packageName, R.layout.widget_recent)
-            applyTopStrip(ctx, views)
-            for (i in cellIds.indices) {
-                if (i < recent.size) {
-                    views.setOnClickPendingIntent(
-                        frameIds[i],
-                        openAppIntent(ctx, recent[i].uri)
-                    )
-                    if (recent[i].type == "favorites") {
-                        views.setInt(cellIds[i], "setBackgroundResource", R.drawable.widget_favorites)
-                    }
-                } else {
-                    views.setViewVisibility(frameIds[i], android.view.View.INVISIBLE)
-                }
+        for (i in cellIds.indices) {
+            val item = recent.getOrNull(i)
+            views.setViewVisibility(
+                frameIds[i],
+                if (item != null) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            )
+            if (item == null) continue
+            views.setOnClickPendingIntent(frameIds[i], openAppIntent(ctx, item.uri))
+            if (item.type == "favorites") {
+                views.setImageViewResource(cellIds[i], R.drawable.widget_favorites)
             }
+        }
+    }
+
+    fun updateRecentWidget(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        val recent = WidgetState.getRecent(ctx)
+        val coverUrl = WidgetState.getNowPlaying(ctx).coverUrl
+        for (id in ids) {
+            val maxCoverPx = maxCoverPx(ctx, mgr, id)
+            val views = RemoteViews(ctx.packageName, R.layout.widget_recent)
+            applyTopStrip(ctx, views, maxCoverPx)
+            applyRecentStrip(ctx, views)
             mgr.updateAppWidget(id, views)
-            // Load now-playing cover
-            loadCoverAsync(ctx, WidgetState.getNowPlaying(ctx).coverUrl, rounded = true, sizeDp = 128) { bmp ->
-                if (bmp != null) {
+            loadCoverAsync(ctx, coverUrl, rounded = true, sizeDp = 128) { bmp ->
+                if (WidgetState.getNowPlaying(ctx).coverUrl == coverUrl) {
                     val v2 = RemoteViews(ctx.packageName, R.layout.widget_recent)
-                    applyTopStrip(ctx, v2)
-                    v2.setImageViewBitmap(R.id.cover, bmp)
-                    for (i in cellIds.indices) {
-                        if (i < recent.size) {
-                            v2.setOnClickPendingIntent(
-                                frameIds[i],
-                                openAppIntent(ctx, recent[i].uri)
-                            )
-                            if (recent[i].type == "favorites") {
-                                v2.setInt(cellIds[i], "setBackgroundResource", R.drawable.widget_favorites)
-                            }
-                        } else {
-                            v2.setViewVisibility(frameIds[i], android.view.View.INVISIBLE)
-                        }
-                    }
+                    applyTopStrip(ctx, v2, maxCoverPx)
+                    applyRecentStrip(ctx, v2)
+                    setCover(v2, R.id.cover, bmp)
                     mgr.updateAppWidget(id, v2)
                 }
             }
-            // Load each recent cover
             for (i in cellIds.indices) {
-                if (i >= recent.size) continue
-                val pos = i
-                val isArtist = recent[i].type == "artist"
-                loadCoverAsync(ctx, recent[i].coverUrl, isArtist, !isArtist) { bmp ->
-                    if (bmp != null) {
+                val item = recent.getOrNull(i) ?: continue
+                if (item.type == "favorites") continue
+                val isArtist = item.type == "artist"
+                loadCoverAsync(ctx, item.coverUrl, isArtist, !isArtist) { bmp ->
+                    val shown = WidgetState.getRecent(ctx).getOrNull(i)
+                    if (shown?.type == item.type && shown.coverUrl == item.coverUrl) {
                         val v3 = RemoteViews(ctx.packageName, R.layout.widget_recent)
-                        v3.setImageViewBitmap(cellIds[pos], bmp)
+                        setCover(v3, cellIds[i], bmp)
                         mgr.partiallyUpdateAppWidget(id, v3)
                     }
                 }
@@ -713,10 +734,15 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 
 class NowPlayingWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         WidgetRenderer.updateNowPlayingWidget(ctx, mgr, ids)
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        WidgetRenderer.updateNowPlayingWidget(ctx, mgr, intArrayOf(id))
     }
 
     companion object {
@@ -737,10 +763,15 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 
 class RecentPlaysWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
         WidgetRenderer.updateRecentWidget(ctx, mgr, ids)
+    }
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) {
+        WidgetRenderer.updateRecentWidget(ctx, mgr, intArrayOf(id))
     }
 
     companion object {

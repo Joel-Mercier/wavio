@@ -188,6 +188,9 @@ import useQueue, {
   type QueueTrack,
   resolveSourceShuffle,
 } from "@/stores/queue";
+import useRadioNowPlaying, {
+  withLiveRadioSong,
+} from "@/stores/radioNowPlaying";
 import { queueTrackArtwork } from "@/utils/artwork";
 import {
   locateInBook,
@@ -195,6 +198,7 @@ import {
   previousChapterStart,
 } from "@/utils/audiobookTimeline";
 import { canFinishTrack } from "@/utils/playbackEnd";
+import { parseRadioStreamTitle } from "@/utils/radioStreamTitle";
 import { computeReplayGainFactor } from "@/utils/replayGain";
 import { isLibraryTrack, isSpokenWordTrack } from "@/utils/trackSource";
 
@@ -672,6 +676,8 @@ function countFinishedPlay(track: QueueTrack, played: number) {
 subscribeRemoteChange(() => {
   const remote = activeRemoteTarget();
   if (!remote) return;
+  // The receiver reads the stream itself, so nothing here hears its songs.
+  useRadioNowPlaying.getState().setSong(null);
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   const { playing, buffering, currentTime, duration } = remote.readSnapshot();
@@ -1084,6 +1090,8 @@ let lockScreenActive = false;
 // because a remote target (jukebox, UPnP renderer) drives the controls while
 // nothing is loaded on the local engine at all.
 let lockScreenTrackId: string | null = null;
+// The artwork they carry, so a text-only refresh doesn't look it up again.
+let lockScreenArtwork: string | undefined;
 // The upcoming track whose cover warmNextLockScreenArtwork last mirrored.
 let warmedNextTrackId: string | null = null;
 
@@ -1092,10 +1100,11 @@ let warmedNextTrackId: string | null = null;
 // (returned for local tracks without cover art) throws MalformedURLException and
 // rejects the whole call.
 function toLockScreenMetadata(track: QueueTrack, artworkUrl?: string) {
+  const shown = withLiveRadioSong(track);
   return {
-    title: track.title || undefined,
-    artist: track.artist || undefined,
-    albumTitle: track.album || undefined,
+    title: shown.title || undefined,
+    artist: shown.artist || undefined,
+    albumTitle: shown.album || undefined,
     artworkUrl: artworkUrl || undefined,
     // Seconds → ms. Gives the media notification an authoritative duration so it
     // doesn't rely on the player's live content duration (which is unknown for
@@ -1131,6 +1140,7 @@ async function upgradeLockScreenArtwork(
   }
   try {
     p.updateLockScreenMetadata(toLockScreenMetadata(track, local));
+    lockScreenArtwork = local;
   } catch (error) {
     logSwallowed("upgradeLockScreenArtwork", error);
   }
@@ -1160,6 +1170,7 @@ function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
     (remoteArtwork && nativeCanFetchArtwork(remoteArtwork)
       ? remoteArtwork
       : lockScreenPlaceholderUri());
+  lockScreenArtwork = initialArtwork;
   const metadata = toLockScreenMetadata(track, initialArtwork);
   // try/catch keeps a rejected metadata update from aborting playback.
   try {
@@ -1350,6 +1361,7 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   positionTrackId = null;
   forgetPosition();
   clearInterruption();
+  useRadioNowPlaying.getState().setSong(null);
   if (!track) {
     player.pause();
     clearLockScreen(player);
@@ -1451,6 +1463,7 @@ function loadAndPlay(
     // Nothing playable in the queue right now.
     player.pause();
     clearLockScreen(player);
+    useRadioNowPlaying.getState().setSong(null);
     loadedTrackId = null;
     return;
   }
@@ -1787,6 +1800,9 @@ function canRetryAfterTokenRefresh(trackId: string): boolean {
 }
 
 function handlePlaybackStatus(status: AudioStatus) {
+  if ((status.error || status.didJustFinish) && !activeRemoteTarget()) {
+    useRadioNowPlaying.getState().setSong(null);
+  }
   if (!status.error && status.playbackState !== "idle") {
     playingBeforeError = status.playing;
     if (status.playing) {
@@ -2276,6 +2292,16 @@ function parkAfterSleepTrackEnd(finishedId: string | null) {
   }
 }
 
+// iOS reports the URL percent-encoded.
+function isSameUrl(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return decodeURI(a) === decodeURI(b);
+  } catch {
+    return false;
+  }
+}
+
 const remoteListeners: ReturnType<AudioPlayer["addListener"]>[] = [];
 const statusListeners: ReturnType<AudioPlayer["addListener"]>[] = [];
 
@@ -2345,6 +2371,38 @@ remoteListeners.push(
 statusListeners.push(
   player.addListener("playbackStatusUpdate", handlePlaybackStatus),
 );
+statusListeners.push(
+  player.addListener("streamTitle", ({ title, artist, url }) => {
+    const current = useQueue.getState().getCurrent();
+    if (!current?.isRadio || activeRemoteTarget()) return;
+    // An event from the station just left can land after the next one loaded.
+    if (url && !isSameUrl(url, current.url)) return;
+    const song = parseRadioStreamTitle(title, {
+      artist,
+      stationName: current.title,
+    });
+    useRadioNowPlaying
+      .getState()
+      .setSong(song && { ...song, stationId: current.id });
+  }),
+);
+
+const radioSongUnsub = useRadioNowPlaying.subscribe(() => {
+  const current = useQueue.getState().getCurrent();
+  if (
+    current?.isRadio &&
+    lockScreenActive &&
+    lockScreenTrackId === current.id
+  ) {
+    try {
+      player.updateLockScreenMetadata(
+        toLockScreenMetadata(current, lockScreenArtwork),
+      );
+    } catch (error) {
+      logSwallowed("radio song on lock screen", error);
+    }
+  }
+});
 
 const appUnsub = useAppBase.subscribe((state, prev) => {
   const cur = useQueue.getState().getCurrent();
@@ -2471,6 +2529,9 @@ if (
     } catch {}
     try {
       appUnsub();
+    } catch {}
+    try {
+      radioSongUnsub();
     } catch {}
     for (const sub of statusListeners) {
       try {

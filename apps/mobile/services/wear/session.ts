@@ -38,6 +38,9 @@ import {
 } from "@/services/wear/protocol";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useQueue from "@/stores/queue";
+import useRadioNowPlaying, {
+  withLiveRadioSong,
+} from "@/stores/radioNowPlaying";
 import { queueTrackArtwork } from "@/utils/artwork";
 import { playerTint } from "@/utils/artworkTint";
 import { tappedQueueIndex } from "@/utils/tappedQueueIndex";
@@ -178,7 +181,8 @@ async function wire() {
     const snap = getPlaybackSnapshot();
     const q = useQueue.getState();
     const signedOut = !useAuthBase.getState().isAuthenticated;
-    const current = withTrack && !signedOut ? q.getCurrent() : null;
+    const playing = withTrack && !signedOut ? q.getCurrent() : null;
+    const current = playing && withLiveRadioSong(playing);
     const durationMs = Math.round(
       (snap.duration || current?.duration || 0) * 1000,
     );
@@ -217,6 +221,8 @@ async function wire() {
     // the signature or a paused phone would rewrite the item forever.
     const sig = [
       state.track?.id ?? "",
+      state.track?.title ?? "",
+      state.track?.artist ?? "",
       state.isPlaying,
       state.shuffle,
       state.repeatMode,
@@ -366,6 +372,8 @@ async function wire() {
       pushState();
     }
   });
+
+  useRadioNowPlaying.subscribe(() => pushState());
 
   let wasPlaying = getPlaybackSnapshot().playing;
   subscribePlaybackState(() => {
