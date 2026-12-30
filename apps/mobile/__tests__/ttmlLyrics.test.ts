@@ -227,6 +227,20 @@ describe("parseTtmlLyrics", () => {
     expect(lyrics.cueLine).toBeUndefined();
   });
 
+  it("decodes numeric entities in lines and word cues", () => {
+    const [lyrics] = parseTtmlLyrics(
+      `<tt><body><p begin="1s"><span begin="1s" end="2s">Don&#39;t </span><span begin="2s" end="3s">d&#xE9;j&#224;</span></p><p begin="4s">It&#8217;s</p></body></tt>`,
+    );
+    expect(lyrics.line).toEqual([
+      { value: "Don't déjà", start: 1000 },
+      { value: "It\u2019s", start: 4000 },
+    ]);
+    expect(lyrics.cueLine?.[0].cue).toMatchObject([
+      { value: "Don't ", byteStart: 0, byteEnd: 6 },
+      { value: "déjà", byteStart: 6, byteEnd: 10 },
+    ]);
+  });
+
   it("returns nothing for a document without lyric lines", () => {
     expect(parseTtmlLyrics("<tt><body></body></tt>")).toEqual([]);
     expect(parseTtmlLyrics("not xml at all")).toEqual([]);
