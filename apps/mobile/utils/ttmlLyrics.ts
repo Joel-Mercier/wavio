@@ -26,6 +26,8 @@ const parser = new XMLParser({
   trimValues: false,
   parseTagValue: false,
   parseAttributeValue: false,
+  // Without this, numeric entities (`&#39;`) stay in the text.
+  htmlEntities: true,
 });
 
 const BACKGROUND_ROLE = "x-bg";

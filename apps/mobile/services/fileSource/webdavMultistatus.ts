@@ -15,11 +15,13 @@ import type { RemoteEntry } from "./types";
 // Namespace prefixes vary wildly between servers (`D:`, `d:`, `lp1:`, `ns0:`),
 // so they're stripped rather than matched. Values stay strings: `parseTagValue`
 // would turn a 20-digit content length into a lossy float and a date-like name
-// into a Date.
+// into a Date. `htmlEntities` is what decodes numeric entities (`&#39;`), which
+// would otherwise end up in the file path.
 const parser = new XMLParser({
   ignoreAttributes: true,
   removeNSPrefix: true,
   parseTagValue: false,
+  htmlEntities: true,
   trimValues: true,
   isArray: (name) => name === "response" || name === "propstat",
 });
