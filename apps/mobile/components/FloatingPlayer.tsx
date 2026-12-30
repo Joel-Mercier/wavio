@@ -35,6 +35,7 @@ import { VStack } from "@/components/ui/vstack";
 import {
   useAdjacentTrack,
   useIsPlaying,
+  useLiveRadioSong,
   usePlayingTrack,
 } from "@/hooks/player";
 import { useAnimatedColor } from "@/hooks/useAnimatedColor";
@@ -45,6 +46,7 @@ import { skipNext, skipPrevious, togglePlayPause } from "@/services/player";
 import useApp, { type FloatingPlayerAction, SIDEBAR_WIDTH } from "@/stores/app";
 import useFloatingPlayer from "@/stores/floatingPlayer";
 import useQueue from "@/stores/queue";
+import { withLiveRadioSong } from "@/stores/radioNowPlaying";
 import { hidesFloatingPlayer } from "@/utils/floatingPlayerRoutes";
 import { isSpokenWordTrack } from "@/utils/trackSource";
 
@@ -70,6 +72,7 @@ export default function FloatingPlayer() {
   const { t } = useTranslation();
   const isPlaying = useIsPlaying();
   const playingTrack = usePlayingTrack();
+  const radioSong = useLiveRadioSong(playingTrack);
   const isOnline = useIsOnline();
   const insets = useSafeAreaInsets();
   const isWideLayout = useApp((s) => s.isWideLayout);
@@ -210,6 +213,8 @@ export default function FloatingPlayer() {
     return null;
   }
 
+  const shownTrack = withLiveRadioSong(playingTrack, radioSong);
+
   if (isWideLayout) {
     return (
       <Box
@@ -243,12 +248,12 @@ export default function FloatingPlayer() {
               <VStack className="flex-1">
                 <MovingText animate={isPlaying}>
                   <Text className="text-white font-bold text-sm">
-                    {playingTrack.title || ""}
+                    {shownTrack.title || ""}
                   </Text>
                 </MovingText>
                 <MovingText animate={isPlaying}>
                   <Text className="text-gray-300 text-xs">
-                    {playingTrack.artist ||
+                    {shownTrack.artist ||
                       (!isRadio && !isSpokenWord
                         ? t("app.shared.unknownArtist")
                         : "")}
@@ -359,12 +364,12 @@ export default function FloatingPlayer() {
                 >
                   <MovingText animate={isPlaying}>
                     <Text className="text-white font-bold text-md">
-                      {playingTrack.title || ""}
+                      {shownTrack.title || ""}
                     </Text>
                   </MovingText>
                   <MovingText animate={isPlaying}>
                     <Text className="text-gray-300">
-                      {playingTrack.artist ||
+                      {shownTrack.artist ||
                         (!isRadio && !isSpokenWord
                           ? t("app.shared.unknownArtist")
                           : "")}

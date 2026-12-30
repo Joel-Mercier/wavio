@@ -70,6 +70,7 @@ import {
   useAdjacentTrack,
   useIsPlaying,
   useIsTwoColumnPlayer,
+  useLiveRadioSong,
   usePlayingTrack,
   useSyncedLyrics,
 } from "@/hooks/player";
@@ -226,6 +227,7 @@ export default function PlayerScreen() {
   const prevTrack = useAdjacentTrack(-1);
   const nextTrack = useAdjacentTrack(1);
   const isRadio = !!playingTrack?.isRadio;
+  const radioSong = useLiveRadioSong(playingTrack);
   const isPodcast = playingTrack?.source === "podcast";
   const isAudiobook = playingTrack?.source === "audiobook";
   const features = useEnabledFeatures();
@@ -723,7 +725,7 @@ export default function PlayerScreen() {
       <Text className="text-white text-2xl font-bold font-heading">
         {isAudiobook
           ? playingTrack?.album || playingTrack?.title
-          : playingTrack?.title}
+          : (radioSong ?? playingTrack)?.title}
       </Text>
     </MovingText>
   );
@@ -732,7 +734,7 @@ export default function PlayerScreen() {
     <MovingText animate={isPlaying}>
       <Text className="text-white/80 text-lg">
         {(isAudiobook && chapterTitle) ||
-          playingTrack?.artist ||
+          (radioSong ?? playingTrack)?.artist ||
           (!isSpokenWord && !isRadio ? t("app.shared.unknownArtist") : "")}
       </Text>
     </MovingText>
@@ -909,7 +911,21 @@ export default function PlayerScreen() {
                   ) : (
                     titleLine
                   )}
-                  {artistOpensScreen ? (
+                  {radioSong ? (
+                    <>
+                      {!!radioSong.artist && artistLine}
+                      <HStack className="items-center gap-x-2 mt-2">
+                        <RadioIcon size={18} color="white" />
+                        <Box className="flex-1">
+                          <MovingText animate={isPlaying}>
+                            <Text className="text-white text-lg font-bold">
+                              {playingTrack?.title}
+                            </Text>
+                          </MovingText>
+                        </Box>
+                      </HStack>
+                    </>
+                  ) : artistOpensScreen ? (
                     <FadeOut onPress={handleArtistPress}>{artistLine}</FadeOut>
                   ) : (
                     artistLine

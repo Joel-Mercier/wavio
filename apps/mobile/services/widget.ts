@@ -29,6 +29,9 @@ import {
 import { hydratePlaybackStores } from "@/services/startupHydration";
 import { currentAuthScope, useAuthBase } from "@/stores/auth";
 import useQueue from "@/stores/queue";
+import useRadioNowPlaying, {
+  withLiveRadioSong,
+} from "@/stores/radioNowPlaying";
 import useRecentPlays, { type RecentPlay } from "@/stores/recentPlays";
 import { artworkUrl, queueTrackArtwork } from "@/utils/artwork";
 
@@ -78,6 +81,8 @@ const parseHexColor = (hex?: string): number => {
 };
 
 const bgColorCache = new Map<string, number>();
+// A radio station pushes again at every song, under the same logo.
+let failedBgCover: string | null = null;
 async function resolveBgColor(coverUrl: string | null): Promise<number> {
   if (!coverUrl) return DEFAULT_BG;
   const cached = bgColorCache.get(coverUrl);
@@ -99,6 +104,7 @@ async function resolveBgColor(coverUrl: string | null): Promise<number> {
     bgColorCache.set(coverUrl, color);
     return color;
   } catch {
+    failedBgCover = coverUrl;
     return DEFAULT_BG;
   }
 }
@@ -135,7 +141,8 @@ function currentCoverUrl(): string | null {
 
 async function pushNowPlaying() {
   if (!Native) return;
-  const current = useQueue.getState().getCurrent();
+  const track = useQueue.getState().getCurrent();
+  const current = track && withLiveRadioSong(track);
   const token = ++lastNowPlayingToken;
   if (!current) {
     Native.updateNowPlaying({
@@ -174,7 +181,7 @@ async function pushNowPlaying() {
       bgColor: cachedBg ?? DEFAULT_BG,
     });
   }
-  if (cachedBg != null) return;
+  if (cachedBg != null || (coverUrl && coverUrl === failedBgCover)) return;
   // Resolve the palette in the background and push once more when it lands, as
   // long as this is still the current track and the colour beats the default.
   const bgColor = await resolveBgColor(coverUrl);
@@ -289,6 +296,11 @@ export function initWidget() {
     const id = current?.id ?? null;
     if (id === lastTrackId) return;
     lastTrackId = id;
+    failedBgCover = null;
+    void pushNowPlaying();
+  });
+
+  useRadioNowPlaying.subscribe(() => {
     void pushNowPlaying();
   });
 

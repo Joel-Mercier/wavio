@@ -21,6 +21,7 @@ import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import ImageWithFallback from "@/components/ImageWithFallback";
 import InternetRadioStationActions from "@/components/internetRadioStations/InternetRadioStationActions";
+import MovingText from "@/components/MovingText";
 import PlayPauseButton from "@/components/PlayPauseButton";
 import { Box } from "@/components/ui/box";
 import { Center } from "@/components/ui/center";
@@ -34,7 +35,11 @@ import {
   useToast,
 } from "@/components/ui/toast";
 import { VStack } from "@/components/ui/vstack";
-import { useIsPlaying } from "@/hooks/player";
+import {
+  useIsCurrentTrack,
+  useIsPlaying,
+  useLiveRadioSong,
+} from "@/hooks/player";
 import useImageColors from "@/hooks/useImageColors";
 import { useScreenBottomPadding } from "@/hooks/useScreenBottomPadding";
 import useWebsiteMetadata from "@/hooks/useWebsiteMetadata";
@@ -122,7 +127,9 @@ export default function InternetRadioStationDetail() {
   const screenBottomPadding = useScreenBottomPadding();
   const isWideLayout = useApp((s) => s.isWideLayout);
   const radioBrowserEnabled = useApp((s) => s.radioBrowserEnabled);
-  const isPlaying = useIsPlaying();
+  const isCurrent = useIsCurrentTrack(id);
+  const isPlaying = useIsPlaying() && isCurrent;
+  const song = useLiveRadioSong({ id, isRadio: true });
   // Only server stations need homepage scraping for cover art — Radio-Browser
   // (api) stations already provide an image, so skip the network round-trip.
   const meta = useWebsiteMetadata(
@@ -289,6 +296,22 @@ export default function InternetRadioStationDetail() {
                 {name}
               </Heading>
             </HStack>
+            {song && (
+              <VStack className="mt-2">
+                <MovingText animate={isPlaying}>
+                  <Text className="text-white text-lg font-bold">
+                    {song.title}
+                  </Text>
+                </MovingText>
+                {!!song.artist && (
+                  <MovingText animate={isPlaying}>
+                    <Text className="text-primary-100 text-md">
+                      {song.artist}
+                    </Text>
+                  </MovingText>
+                )}
+              </VStack>
+            )}
             <HStack className="mt-4 items-center justify-between">
               <HStack className="items-center gap-x-4">
                 <FadeOutScaleDown onPress={handlePresentModalPress}>
