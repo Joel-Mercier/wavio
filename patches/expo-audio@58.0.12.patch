@@ -11,7 +11,7 @@ index cd195cb99ade25e2234f84ca5824fd6d01e7d936..d4f3023902fc639d4c3e18fd8f03ac0c
    testImplementation 'junit:junit:4.13.2'
    testImplementation 'io.mockk:mockk:1.14.9'
 diff --git a/android/src/main/java/expo/modules/audio/AudioModule.kt b/android/src/main/java/expo/modules/audio/AudioModule.kt
-index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bfe0948b5b 100644
+index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..dcefafe1c8e29adac31d3d14ebfb3c23ac005ba8 100644
 --- a/android/src/main/java/expo/modules/audio/AudioModule.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioModule.kt
 @@ -44,13 +44,26 @@ import okhttp3.OkHttpClient
@@ -42,7 +42,18 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bf
  
    private val players = ConcurrentHashMap<String, AudioPlayer>()
    private val recorders = ConcurrentHashMap<String, AudioRecorder>()
-@@ -395,6 +408,10 @@ class AudioModule : Module() {
+@@ -307,6 +320,10 @@ class AudioModule : Module() {
+     if (focusResult == AudioFocusResult.FAILED) {
+       return
+     }
++    // A player that was stopped or failed ignores `play()` until it is prepared again.
++    playable.player.let {
++      if (it.playbackState == Player.STATE_IDLE && it.mediaItemCount > 0) it.prepare()
++    }
+     (playable as? AudioPlayer)?.let { registerAudioSessionActivityKeeper(it) }
+     if (focusResult == AudioFocusResult.DELAYED) {
+       // The AUDIOFOCUS_GAIN branch starts it once the system grants focus.
+@@ -395,6 +412,10 @@ class AudioModule : Module() {
        context.registerReceiver(ringerModeReceiver, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
      }
  
@@ -53,7 +64,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bf
      AsyncFunction("setAudioModeAsync") { mode: AudioMode ->
        val previousInterruptionMode = interruptionMode
        shouldPlayInBackground = mode.shouldPlayInBackground
-@@ -671,6 +688,12 @@ class AudioModule : Module() {
+@@ -671,6 +692,12 @@ class AudioModule : Module() {
          ref.setVolume(volume)
        }
  
@@ -66,7 +77,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..222dce5bf60f669c70ded662719c98bf
        Function("play") { player: AudioPlayer ->
          runOnMain {
            playWithAudioFocus(player)
-@@ -730,6 +753,36 @@ class AudioModule : Module() {
+@@ -730,6 +757,36 @@ class AudioModule : Module() {
          }
        }
  
@@ -436,10 +447,10 @@ index 81819c1d771bdeec093bb35a65a5e1e1af0cf9d7..ea470474d1b3e65570fe1901972ac619
      .build()
  }
 diff --git a/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt b/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt
-index b3a7bf7fcd7e7a84142ffa810edbb95cf42aed51..dddc1ef551455014fa2f57a04718db0ef6a38519 100644
+index b3a7bf7fcd7e7a84142ffa810edbb95cf42aed51..eca34e40713b94ad7d1481bf94e151512a75c63c 100644
 --- a/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt
 +++ b/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt
-@@ -7,13 +7,38 @@ import androidx.media3.common.util.UnstableApi
+@@ -7,13 +7,44 @@ import androidx.media3.common.util.UnstableApi
  // A media session calls `play()` on its player directly, and a Media3 `MediaController` can also
  // start playback with `setPlayWhenReady(true)`. Routing both to `onPlay` lets playback started from
  // the lock screen, a media button or another app request audio focus, like playback started in JS.
@@ -473,6 +484,12 @@ index b3a7bf7fcd7e7a84142ffa810edbb95cf42aed51..dddc1ef551455014fa2f57a04718db0e
 +
 +  override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
 +    if (!jsOwnsQueueModes) super.setShuffleModeEnabled(shuffleModeEnabled)
++  }
++
++  // `stop()` alone leaves `playWhenReady` set, so a source loaded later would start by itself.
++  override fun stop() {
++    super.setPlayWhenReady(false)
++    super.stop()
 +  }
 +
    override fun setPlayWhenReady(playWhenReady: Boolean) {

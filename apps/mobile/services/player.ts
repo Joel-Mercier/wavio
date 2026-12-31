@@ -1611,7 +1611,8 @@ function cancelLocalEndlessWait(): boolean {
   return local;
 }
 
-function restartFinishedTrack() {
+function restartFinishedTrack(track: QueueTrack) {
+  if (reloadIdleEngine(track, 0)) return;
   seekTo(0);
   player.play();
 }
@@ -2717,6 +2718,26 @@ function resumeInterrupted(
   return true;
 }
 
+// Android's engine goes idle when something outside the app stops the media
+// session (a headset or car sending STOP) and after a failure nothing recovered.
+// It keeps its position but holds no source, so the track is loaded again there,
+// with a current URL and headers (issue #365).
+function reloadIdleEngine(track: QueueTrack, at = getCurrentTime()): boolean {
+  if (player.currentStatus?.playbackState !== "idle") return false;
+  reportBreadcrumb("player", "idle-reload", { trackId: track.id });
+  lastReportedPlaybackError = null;
+  // An engine that failed mid-play still means to play, and would start the new
+  // source before play() has asked for audio focus.
+  player.pause();
+  if (track.isRadio) {
+    loadTrack(track, true);
+    return true;
+  }
+  reloadAt(track, at);
+  player.play();
+  return true;
+}
+
 // Connectivity is back: carry on with a track that was playing when the
 // connection dropped, if the outage was short enough to still be wanted.
 function resumeAfterOutage() {
@@ -3086,7 +3107,7 @@ export function togglePlayPause() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   if (waitedAtTail) {
-    restartFinishedTrack();
+    restartFinishedTrack(current);
     return;
   }
   if (loadedTrackId !== current.id || !playbackInitialized) {
@@ -3094,6 +3115,7 @@ export function togglePlayPause() {
     return;
   }
   if (resumeInterrupted(current)) return;
+  if (reloadIdleEngine(current)) return;
   player.play();
 }
 
@@ -3198,7 +3220,7 @@ export function play() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   if (waitedAtTail) {
-    restartFinishedTrack();
+    restartFinishedTrack(current);
     return;
   }
   if (loadedTrackId !== current.id || !playbackInitialized) {
@@ -3206,6 +3228,7 @@ export function play() {
     return;
   }
   if (resumeInterrupted(current)) return;
+  if (reloadIdleEngine(current)) return;
   player.play();
 }
 

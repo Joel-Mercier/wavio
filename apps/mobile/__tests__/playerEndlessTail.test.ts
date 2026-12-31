@@ -369,6 +369,38 @@ describe("Play while the extension loads on this device", () => {
       expect(useQueue.getState().getCurrent()?.id).toBe("lp");
     },
   );
+
+  test("loads the finished track again when the engine was stopped meanwhile", async () => {
+    let resolveFetch: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension.mockReturnValueOnce(
+      new Promise<QueueTrack[]>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    playTracks([song("stopped")], 0);
+    emitStatus({
+      playing: false,
+      currentTime: 240,
+      duration: 240,
+      didJustFinish: true,
+    });
+    player.currentTime = 240;
+    player.currentStatus = { playbackState: "idle" };
+    player.replace.mockClear();
+    player.seekTo.mockClear();
+    player.play.mockClear();
+    try {
+      togglePlayPause();
+      expect(player.replace).toHaveBeenCalledTimes(1);
+      expect(player.seekTo).toHaveBeenCalledWith(0);
+      expect(player.play).toHaveBeenCalled();
+    } finally {
+      player.currentTime = 0;
+      player.currentStatus = undefined;
+      resolveFetch([]);
+      await flush();
+    }
+  });
 });
 
 describe("endless playback on a remote output (issue #347)", () => {
