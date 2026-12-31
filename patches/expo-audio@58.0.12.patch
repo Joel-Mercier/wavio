@@ -115,7 +115,7 @@ index 6c81fce3dd518d3b82e3280940a001c7be84dd0a..dcefafe1c8e29adac31d3d14ebfb3c23
          runOnMain {
            player.setSamplingEnabled(enabled)
 diff --git a/android/src/main/java/expo/modules/audio/AudioPlayer.kt b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
-index fb2d0b57fb8718df04e5c073b70837b2658f2c16..52a6fb4fd4c26c182f47e09a87150ec826488e19 100644
+index fb2d0b57fb8718df04e5c073b70837b2658f2c16..5d5acc8122f75537bce88cc7700d923a7876fc45 100644
 --- a/android/src/main/java/expo/modules/audio/AudioPlayer.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioPlayer.kt
 @@ -8,14 +8,19 @@ import android.util.Log
@@ -166,7 +166,7 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..52a6fb4fd4c26c182f47e09a87150ec8
      .setLooper(context.mainLooper)
      .setAudioAttributes(AudioAttributes.DEFAULT, false)
      .setHandleAudioBecomingNoisy(true)
-+    .setWakeMode(C.WAKE_MODE_NETWORK)
++    .setWakeMode(playbackWakeMode())
      .setSeekForwardIncrementMs(SEEK_JUMP_INTERVAL_MS)
      .setSeekBackIncrementMs(SEEK_JUMP_INTERVAL_MS)
      .apply {
@@ -362,18 +362,10 @@ index fb2d0b57fb8718df04e5c073b70837b2658f2c16..52a6fb4fd4c26c182f47e09a87150ec8
 +  else -> "off"
 +}
 diff --git a/android/src/main/java/expo/modules/audio/AudioPlaylist.kt b/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
-index bf3f9c5e5535ddf5e98484310642aa73bd6ae86c..a4af7ac74a75559de42c85feaabdb6c2d03f8a75 100644
+index bf3f9c5e5535ddf5e98484310642aa73bd6ae86c..8895a841a65082d0c9d63cedb3f38b18f02eceae 100644
 --- a/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioPlaylist.kt
-@@ -2,6 +2,7 @@ package expo.modules.audio
- 
- import android.content.Context
- import androidx.media3.common.AudioAttributes
-+import androidx.media3.common.C
- import androidx.media3.common.MediaItem
- import androidx.media3.common.PlaybackException
- import androidx.media3.common.Player
-@@ -10,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
+@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.ExoPlayer
  import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  import androidx.media3.datasource.DataSource
  import androidx.media3.session.MediaSession
@@ -381,7 +373,7 @@ index bf3f9c5e5535ddf5e98484310642aa73bd6ae86c..a4af7ac74a75559de42c85feaabdb6c2
  import expo.modules.audio.service.AudioPlaybackServiceConnection
  import expo.modules.kotlin.AppContext
  import java.lang.ref.WeakReference
-@@ -26,9 +28,11 @@ class AudioPlaylist(
+@@ -26,9 +27,11 @@ class AudioPlaylist(
    dataSourceFactory: DataSource.Factory
  ) : BaseAudioPlayer(
    player = ExoPlayer.Builder(context)
@@ -389,7 +381,7 @@ index bf3f9c5e5535ddf5e98484310642aa73bd6ae86c..a4af7ac74a75559de42c85feaabdb6c2
      .setLooper(context.mainLooper)
      .setAudioAttributes(AudioAttributes.DEFAULT, false)
      .setHandleAudioBecomingNoisy(true)
-+    .setWakeMode(C.WAKE_MODE_NETWORK)
++    .setWakeMode(playbackWakeMode())
      .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory))
      .build(),
    appContext = appContext,
@@ -427,10 +419,21 @@ index b6b3b73c3d1422a8023e2d943c54d7714c6354b6..cd77404a756808dc33016dacdb60f94d
  
  enum class InterruptionMode(val value: String) : Enumerable {
 diff --git a/android/src/main/java/expo/modules/audio/AudioUtils.kt b/android/src/main/java/expo/modules/audio/AudioUtils.kt
-index 81819c1d771bdeec093bb35a65a5e1e1af0cf9d7..ea470474d1b3e65570fe1901972ac619426a20d3 100644
+index 81819c1d771bdeec093bb35a65a5e1e1af0cf9d7..9f5ed03fb54ad78f8bc6329b0104d37c85c54007 100644
 --- a/android/src/main/java/expo/modules/audio/AudioUtils.kt
 +++ b/android/src/main/java/expo/modules/audio/AudioUtils.kt
-@@ -34,8 +34,13 @@ fun getMapFromDeviceInfo(deviceInfo: AudioDeviceInfo): Bundle {
+@@ -2,8 +2,10 @@ package expo.modules.audio
+ 
+ import android.content.Context
+ import android.media.AudioDeviceInfo
++import android.os.Build
+ import android.os.Bundle
+ import androidx.annotation.OptIn
++import androidx.media3.common.C
+ import androidx.media3.common.Player
+ import androidx.media3.common.util.UnstableApi
+ import androidx.media3.session.MediaSession
+@@ -34,8 +36,24 @@ fun getMapFromDeviceInfo(deviceInfo: AudioDeviceInfo): Bundle {
  }
  
  @OptIn(UnstableApi::class)
@@ -446,6 +449,17 @@ index 81819c1d771bdeec093bb35a65a5e1e1af0cf9d7..ea470474d1b3e65570fe1901972ac619
      .setId("ExpoAudioBasicMediaSession_${player.hashCode()}")
      .build()
  }
++
++// Both modes keep the CPU awake while playing. NETWORK adds a Wi-Fi lock, which from
++// Android 14 only works with the app on screen: useless for locked playback, and it turns
++// off Wi-Fi power saving, the suspected cause of Bluetooth stutter in issue #327. On older
++// versions it keeps Wi-Fi steady with the screen off.
++internal fun playbackWakeMode(): Int =
++  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
++    C.WAKE_MODE_LOCAL
++  } else {
++    C.WAKE_MODE_NETWORK
++  }
 diff --git a/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt b/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt
 index b3a7bf7fcd7e7a84142ffa810edbb95cf42aed51..eca34e40713b94ad7d1481bf94e151512a75c63c 100644
 --- a/android/src/main/java/expo/modules/audio/PlayRequestingPlayer.kt

@@ -23,10 +23,10 @@ internal class ServingLocks(context: Context) {
     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Wavio:cast-server")
     .apply { setReferenceCounted(false) }
 
-  // WIFI_MODE_FULL_HIGH_PERF has no effect from Android 14, and the low-latency mode
-  // only applies while the app is in the foreground — the opposite of when this is
-  // needed. It still helps on the versions where it works, and costs nothing where it
-  // doesn't.
+  // Up to Android 13 this works with the screen off, which is when it's needed. From
+  // Android 14 the system turns it into the low-latency mode, which only applies with
+  // the app on screen: no help in the background, and it still turns off Wi-Fi power
+  // saving in the foreground.
   @Suppress("DEPRECATION")
   private val wifiLock = (context.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
     ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Wavio:cast-server")
