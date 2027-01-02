@@ -121,6 +121,7 @@ jest.mock("@/config/i18n", () => ({
     "zh-CN",
     "ru",
     "pl",
+    "tr",
   ],
 }));
 

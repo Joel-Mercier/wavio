@@ -1,0 +1,330 @@
+{
+	"meta": {
+		"homeTitle": "Wavio. Senin müziğin, senin oynatıcın, senin tarzın.",
+		"homeDescription": "Navidrome, Jellyfin ve OpenSubsonic sunucuları veya yerel bir kitaplık için açık kaynaklı bir Android müzik oynatıcısı. Reklam yok, takip yok, tamamen çevrimdışı kullanıma hazır.",
+		"privacyTitle": "Gizlilik Politikası. Wavio",
+		"privacyDescription": "Wavio tamamen cihazında çalışır ve yalnızca senin yapılandırdığın müzik sunucusuyla ve üçüncü taraf hizmetlerle iletişim kurar. Verilerini toplamıyor, satmıyor ve paylaşmıyoruz."
+	},
+	"nav": {
+		"features": "Özellikler",
+		"github": "GitHub",
+		"download": "İndir"
+	},
+	"hero": {
+		"tag": "Açık kaynaklı bir müzik oynatıcısı",
+		"titleLines": [
+			[
+				"Senin",
+				"müziğin,"
+			],
+			[
+				"senin",
+				"oynatıcın,"
+			]
+		],
+		"titleAccent": "senin tarzın.",
+		"lead": "Navidrome, Jellyfin ve OpenSubsonic sunucuları veya yerel bir kitaplık için bir Android müzik oynatıcısı. Kitaplığına sahip olan ve onu evinde gibi hissetmek isteyenler için tasarlandı."
+	},
+	"cta": {
+		"getItOn": "ŞURADAN EDİNİN",
+		"googlePlay": "Google Play",
+		"githubRelease": "GitHub'dan edin"
+	},
+	"video": {
+		"watch": "Tanıtım videosunu izle",
+		"title": "Wavio tanıtım videosu",
+		"play": "Devam et",
+		"replay": "Tekrar oynat",
+		"close": "Kapat"
+	},
+	"versions": {
+		"github": "GitHub",
+		"playStore": "Play Store",
+		"inReview": "İncelemede"
+	},
+	"highlightsLabel": "Neler sunuyor",
+	"highlights": [
+		"Açık kaynak, MIT lisanslı",
+		"Asla reklam yok",
+		"Takip yok, telemetri yok",
+		"Tamamen çevrimdışı çalışır",
+		"Android Auto'ya hazır",
+		"Navidrome, Jellyfin ve OpenSubsonic, yerel kitaplık"
+	],
+	"features": {
+		"headingPre": "Kitaplığına",
+		"headingEm": "saygı duyan",
+		"headingPost": "bir oynatıcı.",
+		"sub": "Her ekran, gerçekten nasıl dinlediğine göre tasarlandı. Hızlı, sessiz ve tamamen senin koşullarında.",
+		"home": {
+			"label": "Ana sayfa",
+			"title": "Kitaplığın, özenle sıralanmış.",
+			"desc": "Son çalınanlar, son eklenenler, en çok çalınanlar ve internet radyosu; hepsi tek bir sakin ana ekranda."
+		},
+		"audiophile": {
+			"label": "Odyofil",
+			"title": "Yüksek değil, ayarlı.",
+			"desc": "Ses kalitesi ayarları, sonsuz çalma, replay gain, sistem ekolayzırı."
+		},
+		"offline": {
+			"label": "Çevrimdışı",
+			"title": "Şebekeden bağımsız dinle."
+		},
+		"quote": {
+			"label": "Bağımsız",
+			"title": "Reklam yok. Hesap yok. Takip yok. Müzik uygulamaları eskiden böyleydi."
+		},
+		"playlists": {
+			"label": "Çalma listeleri",
+			"title": "Akıllı kurallar, tam kontrol."
+		},
+		"auto": {
+			"label": "Arabada",
+			"title": "Android Auto, yerleşik."
+		},
+		"queue": {
+			"label": "Kuyruk",
+			"title": "Gerçekten senin kontrol ettiğin bir kuyruk.",
+			"desc": "Yeniden sırala, düzenle, temizle. Mevcut kuyruğu tek dokunuşla çalma listesi olarak kaydet."
+		},
+		"servers": {
+			"label": "Sunucular",
+			"title": "Tek dokunuşla sunucu değiştir.",
+			"desc": "Evde Navidrome, bir arkadaşında Jellyfin, başka bir yerde OpenSubsonic ve hatta yedek olarak yerel bir kitaplık çalıştır. Hepsi için tek bir uygulama."
+		},
+		"sleep": {
+			"label": "Uyku zamanlayıcısı",
+			"title": "Zarifçe kapan.",
+			"desc": "Favori albümün seni uykuya taşısın diye yumuşak bir kısılma zamanla."
+		},
+		"podcasts": {
+			"label": "Podcast'ler",
+			"title": "Gittiğin her yerde yeni bir şey öğren.",
+			"desc": "Taddy destekli podcast'leri ara, takip et ve dinle. Parçaların ve programların tek bir çatı altında."
+		},
+		"radio": {
+			"label": "İnternet radyosu",
+			"title": "Her yerde yayına katıl.",
+			"desc": "Sunucundaki internet radyo istasyonlarını tek dokunuşla dinle. Göz at, kaydet ve canlı dinle."
+		},
+		"lyrics": {
+			"label": "Şarkı sözleri",
+			"title": "Senkronize, birlikte söyle.",
+			"desc": "LRCLib'den gelen, parçayla birlikte satır satır kayan senkronize şarkı sözleri."
+		},
+		"widgets": {
+			"label": "Ana ekran widget'ları",
+			"title": "Bir bakış uzağında.",
+			"desc": "Şu an çalan ve son çalınanlar, doğrudan Android ana ekranında. Uygulamayı açmaya gerek yok."
+		}
+	},
+	"integrations": {
+		"tag": "Şunlara bağlanır",
+		"headingPre": "Rafındaki",
+		"headingEm": "diğer her şeyi getir.",
+		"sub": "Wavio zaten çalıştırdığın hizmetlere bağlanır. Etiketlerin, dinlemelerin, indirmelerin ve önerilerin; hepsi uygulamadan çıkmadan halledilir.",
+		"items": {
+			"musicbrainz": {
+				"role": "Meta veri",
+				"desc": "Yerel bir albümün etiketlerini uygulamadan çıkmadan düzelt. Her değişikliği diske yazılmadan önce incele ya da bir güven eşiği belirleyip Wavio'nun emin olduklarını uygulamasına izin ver."
+			},
+			"listenbrainz": {
+				"role": "Dinleme geçmişi",
+				"desc": "Çaldıklarını scrobble et, ardından bunları dinleme istatistikleri ve bunlardan oluşturulan günlük favoriler, haftalık favoriler ve haftalık keşif çalma listeleri olarak geri al."
+			},
+			"lastfm": {
+				"role": "Dinleme geçmişi",
+				"desc": "Her çalmayı scrobble et ve kendi listelerini uygulamadan çıkmadan oku. Sevilen parçalar favorilerinle uyumlu kalır, benzer sanatçılar da sıradaki dinleyeceklerin için önerilere dönüşür."
+			},
+			"lidarr": {
+				"role": "İndirmeler",
+				"desc": "Bir albüm ara ve uygulamadan Lidarr'a gönder. İndirmeyi İndiriciler ekranından takip et ve kitaplığına ulaştığında çal."
+			},
+			"soulsync": {
+				"role": "İndirmeler",
+				"desc": "Tek tek parçaları doğrudan müzik kitaplığına çek; diğer indiricilerinin yanında canlı ilerleme ve eksiksiz bir indirme geçmişiyle."
+			},
+			"tidarr": {
+				"role": "İndirmeler",
+				"desc": "Tidal kataloğuna Tidarr kurulumun üzerinden göz at, ardından bir parçayı, albümü veya tüm diskografiyi sıraya al ve indirilişini izle."
+			},
+			"audiomuse-ai": {
+				"role": "Öneriler",
+				"desc": "Kendi kitaplığında ses benzerliği. Bir ruh hali anlat ve bir çalma listesi al, çaldıklarından bir parmak izi oluştur ya da bir şarkıdan başlayıp nereye götürdüğünü izle."
+			},
+			"octo-fiesta": {
+				"role": "Akış",
+				"desc": "Sunucunda olmayan bir şarkıyı çal. Octo-Fiesta onu Navidrome veya OpenSubsonic kitaplığın üzerinden anında getirir, böylece boşluk kendiliğinden dolar."
+			},
+			"audiobookshelf": {
+				"role": "Sesli kitaplar",
+				"desc": "Audiobookshelf sunucundaki kitaplara göz at ve dinle, doğrudan bir bölüme atla ve çevrimdışı dinlemek için indir. Çevrimdışı dinlediklerin dahil ilerlemen sunucuya geri eşitlenir."
+			},
+			"gpodder": {
+				"role": "Podcast eşitleme",
+				"desc": "Giriş yap, zaten takip ettiğin podcast'ler Wavio'da görünsün. Bir bölüme burada başla, AntennaPod, Kasts veya başka bir gPodder uygulamasında bitir: abonelikler ve dinleme ilerlemesi gpodder.net, kendi barındırdığın bir sunucu veya Nextcloud'daki GPodder Sync uygulaması üzerinden iki yönlü eşitlenir."
+			}
+		}
+	},
+	"showcase": {
+		"headingPre": "Her ekran,",
+		"headingEm": "tam kıvamında.",
+		"sub": "En çok yaptığın şeylere göre tasarlanmış görünümler. Göz at, çal, kuyruğa ekle, ayarla, indir ve uygulamanın orada olduğunu bile unut."
+	},
+	"final": {
+		"titleL1": "Müziğini",
+		"titleEm": "evine geri getir.",
+		"desc": "Ücretsiz, açık kaynaklı ve kitaplığının sana ait olması gerektiğini düşünen insanlar tarafından geliştirildi."
+	},
+	"footer": {
+		"tagline": "Android için açık kaynaklı bir müzik oynatıcısı. Navidrome, Jellyfin ve OpenSubsonic veya yerel bir kitaplıkla uyumlu.",
+		"product": "Ürün",
+		"features": "Özellikler",
+		"integrations": "Entegrasyonlar",
+		"download": "İndir",
+		"changelog": "Değişiklik günlüğü",
+		"openSource": "Açık Kaynak",
+		"github": "GitHub",
+		"legal": "Yasal",
+		"privacy": "Gizlilik",
+		"copyright": "© 2026 Joel Mercier",
+		"madeWith": "Astro ve TailwindCSS ile yapıldı. Vercel'de barındırılıyor. Tüm metinlerde Inter yazı tipi kullanılıyor."
+	},
+	"privacy": {
+		"back": "Ana sayfaya dön",
+		"titlePre": "Gizlilik,",
+		"titleEm": "sıkıcı türden.",
+		"updated": "Son güncelleme: 7 Aralık 2026",
+		"readTime": "6 dakikalık okuma",
+		"summaryLabel": "Tek cümleyle",
+		"summary": "Wavio tamamen cihazında çalışır ve yalnızca senin yapılandırdığın müzik sunucusuyla ve üçüncü taraf hizmetlerle iletişim kurar. Verilerini toplamıyor, satmıyor ve paylaşmıyoruz, çünkü onlara sahip değiliz.",
+		"sections": {
+			"about": {
+				"title": "Biz kimiz",
+				"body": "Wavio, bağımsız katkıda bulunanlar tarafından sürdürülen ücretsiz ve açık kaynaklı bir Android uygulamasıdır. Kaynak kodu MIT lisansı altında yayımlanır ve herkesin incelemesi için {githubRepo} üzerinde mevcuttur."
+			},
+			"collection": {
+				"title": "Wavio senin hakkında ne topluyor",
+				"nothingPersonal": {
+					"label": "Kişisel hiçbir şey.",
+					"text": "Wavio'da hesap, profil, reklam SDK'sı, davranış analitiği veya sosyal takipçi yoktur. Kim olduğunu veya ne dinlediğini saklayan hiçbir sunucu işletmiyoruz."
+				},
+				"outbound": "Telefonundan çıkan tek veri, müzik çalmak veya çökmeleri teşhis etmemize yardımcı olmak için gerekenlerdir; bunlar sonraki iki bölümde açıklanmıştır."
+			},
+			"device": {
+				"title": "Cihazında neler kalır",
+				"intro": "Bir müzik oynatıcısı olarak çalışabilmek için Wavio aşağıdakileri yerel olarak, yalnızca telefonunda saklar:",
+				"items": {
+					"servers": "Eklediğin her sunucu için sunucu bağlantı bilgileri (URL, kullanıcı adı ve şifrelenmiş bir parola veya anahtar).",
+					"playback": "Çalma kuyruğun, son çalınan ve son aranan öğeler, uyku zamanlayıcısı ve ekolayzır ayarları ile diğer uygulama tercihleri.",
+					"downloads": "Çevrimdışı dinlemek için indirmeyi seçtiğin parçalar ile sunucundan getirilen önbelleğe alınmış albüm kapakları ve meta veriler.",
+					"podcasts": "Podcast'leri etkinleştirirsen podcast API kimlik bilgileri (Taddy)."
+				},
+				"removal": "Bu bilgiler uygulamaya özel depolamada bulunur ve Wavio'yu kaldırmak hepsini siler. Tek istisna, açıkça cihazına kaydettiğin bir parçadır: o dosya telefonunun paylaşılan Müzik klasörüne yazılır, bu yüzden uygulama kaldırıldıktan sonra da sen silene kadar orada kalır."
+			},
+			"musicServer": {
+				"title": "Müzik sunucun neler görür",
+				"direct": "Wavio'yu bir Navidrome, Jellyfin veya OpenSubsonic kurulumuna bağladığında, uygulama verdiğin kimlik bilgileriyle doğrudan o sunucuyla iletişim kurar. Sunucu, diğer tüm istemcilerde olduğu gibi genellikle IP adresini, yaptığın istekleri ve dinleme etkinliğini kaydeder.",
+				"withoutServer": "Wavio böyle bir sunucu olmadan da müzik çalabilir. Yerel bir kitaplık doğrudan telefonunun kendi depolamasından okunur ve onunla ilgili hiçbir şey cihazdan çıkmaz. Bir SMB veya WebDAV ağ paylaşımına ise girdiğin kimlik bilgileriyle doğrudan kendi ağın üzerinden bağlanılır; o makinenin kaydettikleri yalnızca seninle onun arasındadır.",
+				"noAccess": "Wavio'nun katkıda bulunanları bu sunucuların veya paylaşımların hiçbirini işletmez ve kaydettiklerine erişimi yoktur. Lütfen bağlandığın hizmetin gizlilik politikasına bak."
+			},
+			"crashReports": {
+				"title": "Çökme ve hata raporlama",
+				"sentry": "Wavio'nun yayın sürümleri, çökmeleri ve beklenmeyen hataları düzeltebilmemiz için bunları raporlamak üzere {sentry} kullanır. Her rapor yığın izi, uygulama sürümü, cihaz modeli, Android sürümü ve raporu ileten IP adresi gibi teknik bağlam içerir.",
+				"identifier": "Raporlar tek bir tanımlayıcı taşır: kullanıcı adının ve Wavio'nun o sunucu için kullandığı dahili kimliğin tek yönlü bir özeti; böylece ilgili raporlar gruplanabilir ve iki sunucun birbirinden ayırt edilebilir. Bu özet geri çevrilemez, sunucunun adresini asla içermez ve başka bir tanımlayıcı yoktur — ad, e-posta, reklam veya cihaz kimliği yok.",
+				"usage": "Hangi ekranları ziyaret ettiğini takip etmiyor, ne dinlediğini kaydetmiyor ve senin hakkında bir profil oluşturmuyoruz. Raporlar yalnızca hataları teşhis etmek için kullanılır ve {sentryRetention} kapsamında saklanır."
+			},
+			"permissions": {
+				"title": "Android izinleri",
+				"intro": "Wavio yalnızca müzik çalmak için ihtiyaç duyduğu izinleri ister:",
+				"items": {
+					"network": {
+						"label": "İnternet, ağ ve Wi-Fi durumu",
+						"text": ": müzik sunucuna ve aşağıda listelenen üçüncü taraf hizmetlere ulaşmak ve “çevrimdışısın” durumunu “sunucuna ulaşılamıyor” durumundan ayırt etmek için."
+					},
+					"playback": {
+						"label": "Ön plan hizmeti ve medya çalma",
+						"text": ": ekran kapalıyken sesin çalmaya devam etmesi için."
+					},
+					"dataSync": {
+						"label": "Ön plan hizmeti veri eşitleme",
+						"text": ": sen başka bir şey yaparken yerel veya ağ kitaplığını taramaya devam etmek için."
+					},
+					"notifications": {
+						"label": "Bildirimler",
+						"text": ": kilit ekranında ve bildirim panelinde çalma kontrollerini ve tarama ilerlemesini göstermek için."
+					},
+					"audioSettings": {
+						"label": "Ses ayarlarını değiştirme",
+						"text": ": sistem ekolayzırını uygulamak için."
+					},
+					"storage": {
+						"label": "Medya sesini ve depolamayı okuma",
+						"text": ": çevrimdışı çalma için indirilen parçaları kaydetmek ve okumak ve cihazda saklanan bir kitaplığı dizinlemek için."
+					},
+					"microphone": {
+						"label": "Mikrofon",
+						"text": ": yalnızca Kayıtla ara özelliğiyle bir kayıt yaptığın sırada; böylece AudioMuse-AI sunucun çevrende çalan şarkıyı tanımlayabilir. Başka hiçbir zaman kayıt yapılmaz ve kayıt, arama biter bitmez telefonundan silinir."
+					},
+					"wakeLock": {
+						"label": "Uyanık tutma",
+						"text": ": sistemin çalmayı veya bir indirmeyi yarıda askıya almaması için."
+					},
+					"vibration": {
+						"label": "Titreşim",
+						"text": ": bazı kontrollerde hafif dokunsal geri bildirim için."
+					},
+					"installPackages": {
+						"label": "Paket yükleme",
+						"text": ": yalnızca GitHub'da dağıtılan sürümde; uygulama içi güncelleyicinin indirilen bir sürümü Android'in kendi yükleyicisine aktarabilmesi için. Google Play sürümü bunu istemez ve bunun yerine Play üzerinden güncellenir."
+					}
+				},
+				"notRequested": "Wavio kişilerine, konumuna, kameraya veya başka herhangi bir hassas veriye erişim istemez."
+			},
+			"thirdParty": {
+				"title": "Üçüncü taraf hizmetler",
+				"intro": "Müzik sunucun ve Sentry dışında Wavio bir dizi harici hizmetle iletişim kurar. Her birine yalnızca onu gerektiren özelliği kullandığında bağlanılır; hesap gerektirenlere ise yalnızca sen bir hesap bağladıktan sonra bağlanılır.",
+				"items": {
+					"lrclib": "Bir parçanın şarkı sözü görünümünü açtığında senkronize şarkı sözleri için {lrclib} sorgulanır.",
+					"taddy": "{taddy} podcast aramasını ve meta verilerini sağlar ve yalnızca ayarlarda kendi Taddy API anahtarını ve kullanıcı kimliğini girersen bağlanılır.",
+					"radioBrowser": "{radioBrowser} internet radyo istasyonu dizinini sağlar ve radyo istasyonlarına göz attığında veya aradığında sorgulanır.",
+					"musicBrainz": "Yerel bir albümde etiket düzeltmeyi kullandığında yayın meta verilerini ve kapak resmini bulmak için {musicBrainz} ve {coverArtArchive} sorgulanır.",
+					"listenBrainz": "Bir hesap bağlar ve scrobble'ı açarsan {listenBrainz} ne dinlediğini alır. Bu, tasarımı gereği cihazından çıkan dinleme geçmişidir: sen etkinleştirene kadar kapalıdır ve seçtiğin ListenBrainz sunucusuna gider. Ortaya çıkan istatistik ekranlarındaki kapak resimleri {internetArchive} üzerinden getirilir.",
+					"lastFm": "Bir hesap bağlar ve scrobble'ı açarsan {lastFm} da ne dinlediğini alır. Bağlanmak, Wavio'yu onaylaman için Last.fm'i tarayıcında açar ve bu onayı istediğin zaman Last.fm hesap ayarlarından geri çekebilirsin. Sevilen parça eşitlemesi açıkken bir parçayı sevmek de gönderilir; uygulamada gördüğün istatistikler, benzer sanatçı önerileri ve kapak resimleri Last.fm'den okunur.",
+					"podcastFeeds": {
+						"label": "Podcast akışları",
+						"text": ": yerel bir kitaplıkta bir programı takip ettiğinde doğrudan onları yayımlayan sunucudan getirilir; bu da IP adresini o sunucuya açar."
+					},
+					"gpodder": "Kendi sunucu adresini girmeden podcast eşitlemeyi bağlarsan {gpodder} podcast aboneliklerini ve dinleme ilerlemeni alır. Kendi barındırdığın bir gPodder sunucusu veya Nextcloud ile bu veriler yalnızca girdiğin adrese gider.",
+					"github": "Uygulama içi güncelleyici yeni bir sürüm olup olmadığını denetlediğinde {github} sorgulanır ve yüklemeyi seçersen APK'yı sunar. Bu, Google Play'deki değil, GitHub'da dağıtılan sürüm için geçerlidir.",
+					"fcm": "Bir Google hizmeti olan {fcm}, GitHub'da dağıtılan sürümde yeni bir sürüm çıktığını bildiren bildirimi iletir. Bunu alabilmek için telefonun rastgele bir tanımlayıcıyla Google'a kaydolur ve Wavio'nun sürüm duyurularına abone olur; bu yüzden Google o tanımlayıcıyı ve IP adresini görür. Senin hakkında veya ne dinlediğinle ilgili hiçbir şey taşımaz ve Wavio hiçbir cihaz listesi tutmaz. Ayarlar → Güncellemeler bölümünde “Yeni sürümlerden beni haberdar et” seçeneğini kapatmak bu kaydı siler. Google Play hizmetleri olmayan bir telefonda Wavio bunun yerine günde bir kez GitHub'a sorar.",
+					"googleCast": "Çalmayı Chromecast uyumlu bir cihaza yayınladığında {googleCast} kullanılır. Bu durumda o oturum için Google'ın koşulları geçerli olur.",
+					"connectivityChecks": {
+						"label": "Cloudflare, Apple, Google ve Yandex",
+						"text": ": her biri küçük bir “çevrimiçi misin” uç noktası yayımlar. Sunucun yanıt vermeyi bıraktığında Wavio, internetin mi yoksa yalnızca sunucunun mu çöktüğünü anlamak için onlara ping atar; ilk yanıt veren yalnızca IP adresini görür, başka hiçbir şeyi değil."
+					}
+				},
+				"selfHosted": "Bazı özellikler kendi çalıştırdığın yazılımlara bağlanır: indirmeler için {lidarr}, {soulSync} ve {tidarr}, öneriler için {audioMuse}. Wavio, tıpkı müzik sunucunda olduğu gibi, yalnızca girdiğin adrese, girdiğin kimlik bilgileriyle bağlanır.",
+				"selfHostedDetails": "Kayıtla ara ile yaptığın bir kayıt yalnızca kendi AudioMuse-AI sunucuna gönderilir. Tidal kataloğuna Tidarr üzerinden göz atmak ayrıca kapak resimlerini Tidal'ın kendi görsel sunucularından yükler.",
+				"dlna": "Bir DLNA veya UPnP cihazına yayın yapmak, akış adresini yerel ağındaki o cihaza iletir; böylece cihaz sesi kendisi getirebilir.",
+				"noTrackers": "Wavio'ya hiçbir reklam ağı, analitik sağlayıcısı veya sosyal takipçi entegre edilmemiştir."
+			},
+			"children": {
+				"title": "Çocuklar",
+				"body": "Wavio her yaştan kullanıcı için uygundur ve çocuklar dahil hiç kimse hakkında bilerek herhangi bir bilgi toplamaz."
+			},
+			"changes": {
+				"title": "Bu politikadaki değişiklikler",
+				"body": "Bu politika değişirse güncellenmiş sürüm burada yayımlanacak ve projenin GitHub'daki sürüm notlarında duyurulacaktır."
+			},
+			"contact": {
+				"title": "İletişim",
+				"body": "Soruların, endişelerin veya merak ettiklerin mi var? {issues} üzerinde bir konu aç, bir geliştirici sana geri dönecektir."
+			}
+		},
+		"links": {
+			"sentryRetention": "Sentry'nin veri saklama politikası",
+			"issues": "Wavio GitHub deposu"
+		}
+	}
+}

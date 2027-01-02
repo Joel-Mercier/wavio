@@ -9,6 +9,7 @@ import { it } from "date-fns/locale/it";
 import { pl } from "date-fns/locale/pl";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { ru } from "date-fns/locale/ru";
+import { tr } from "date-fns/locale/tr";
 import { zhCN } from "date-fns/locale/zh-CN";
 import i18n from "@/config/i18n";
 
@@ -22,6 +23,7 @@ const locales: Record<string, Locale> = {
   es,
   "pt-BR": ptBR,
   pl,
+  tr,
 };
 
 export const formatDistanceToNow = (date: Date) => {

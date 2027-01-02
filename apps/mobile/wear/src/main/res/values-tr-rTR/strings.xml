@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nothing_playing">Çalan bir şey yok</string>
+  <string name="open_on_phone">Telefonunda Wavio\'yu aç</string>
+  <string name="sign_in_on_phone">Telefonunda Wavio\'ya giriş yap</string>
+  <string name="tap_on_phone">Telefonunda çalmak için dokun</string>
+  <string name="phone_unreachable">Telefonuna ulaşılamıyor</string>
+  <string name="phone_app_missing">Telefonuna Wavio\'yu yükle veya güncelle</string>
+  <string name="phone_app_open">Telefonda aç</string>
+  <string name="phone_app_opened">Telefonuna bak</string>
+  <string name="unknown_track">Bilinmeyen parça</string>
+  <string name="queue">Kuyruk</string>
+  <string name="queue_empty">Kuyruk boş</string>
+  <string name="cd_play">Oynat</string>
+  <string name="cd_pause">Duraklat</string>
+  <string name="cd_next">Sonraki parça</string>
+  <string name="cd_previous">Önceki parça</string>
+  <string name="cd_shuffle">Karışık çal</string>
+  <string name="cd_repeat">Tekrarla</string>
+  <string name="state_on">Açık</string>
+  <string name="state_off">Kapalı</string>
+  <string name="state_repeat_all">Tüm parçalar</string>
+  <string name="state_repeat_one">Bu parça</string>
+</resources>

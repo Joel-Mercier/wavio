@@ -13,6 +13,7 @@ import zodIt from "zod/v4/locales/it.js";
 import zodPl from "zod/v4/locales/pl.js";
 import zodPtBr from "zod/v4/locales/pt-BR.js";
 import zodRu from "zod/v4/locales/ru.js";
+import zodTr from "zod/v4/locales/tr.js";
 import zodCn from "zod/v4/locales/zh-CN.js";
 import de from "@/i18n/de.json";
 import en from "@/i18n/en.json";
@@ -22,6 +23,7 @@ import it from "@/i18n/it.json";
 import pl from "@/i18n/pl.json";
 import ptBr from "@/i18n/pt-BR.json";
 import ru from "@/i18n/ru.json";
+import tr from "@/i18n/tr.json";
 import zhCn from "@/i18n/zh-CN.json";
 
 const resources = {
@@ -34,6 +36,7 @@ const resources = {
   "zh-CN": zhCn,
   ru,
   pl,
+  tr,
 };
 
 export type TSupportedLanguages = keyof typeof resources;
@@ -51,6 +54,7 @@ export const LanguageNames: Record<TSupportedLanguages, string> = {
   "zh-CN": "简体中文",
   ru: "Русский",
   pl: "Polski",
+  tr: "Türkçe",
 };
 
 const zodLocales = {
@@ -63,6 +67,7 @@ const zodLocales = {
   es: zodEs,
   "pt-BR": zodPtBr,
   pl: zodPl,
+  tr: zodTr,
 } satisfies Record<TSupportedLanguages, () => { localeError: unknown }>;
 
 export function applyZodLocale(locale: TSupportedLanguages) {
