@@ -197,10 +197,6 @@
 					"moodDescription": "Çalma listesinin etrafında şekilleneceği genel his.",
 					"styleLabel": "Tarz",
 					"styleDescription": "Her ruh hali birkaç müzik türünü kapsar. Bu, hangisinin seçileceğini belirler.",
-					"styleCount_one": "{{count}} tarz",
-					"styleCount_other": "{{count}} tarz",
-					"styleSongs_one": "Bu tarzda {{count}} şarkı",
-					"styleSongs_other": "Bu tarzda {{count}} şarkı",
 					"anchorLabel": "Çapa",
 					"anchorDescription": "AudioMuse-AI'nin Alchemy sayfasından kaydettiğin çapalardan biri.",
 					"countLabel": "Sonuç sayısı",
@@ -213,7 +209,11 @@
 					"loadFailed": "Ruh halleri AudioMuse-AI'den yüklenemedi.",
 					"retry": "Tekrar dene",
 					"failed": "AudioMuse-AI çalma listesini oluşturamadı. Birazdan tekrar dene.",
-					"noResults": "Kitaplığındaki hiçbir şey buna yeterince yakın duyulmuyor."
+					"noResults": "Kitaplığındaki hiçbir şey buna yeterince yakın duyulmuyor.",
+					"styleCount_one": "{{count}} tarz",
+					"styleCount_other": "{{count}} tarz",
+					"styleSongs_one": "Bu tarzda {{count}} şarkı",
+					"styleSongs_other": "Bu tarzda {{count}} şarkı"
 				},
 				"path": {
 					"title": "Şarkı yolu",
@@ -253,14 +253,14 @@
 					"noResults": "AudioMuse-AI bu ikisi arasında bir rota bulamadı."
 				},
 				"results": {
+					"saveAction": "Çalma listesi olarak kaydet",
+					"queueAction": "Kuyruğa ekle",
 					"queued_one": "Kuyruğa {{count}} şarkı eklendi",
 					"queued_other": "Kuyruğa {{count}} şarkı eklendi",
 					"missing_one": "{{count}} şarkı artık kitaplığında değil",
 					"missing_other": "{{count}} şarkı artık kitaplığında değil",
 					"outsideSelection_one": "{{count}} şarkı seçmediğin bir kitaplıkta",
-					"outsideSelection_other": "{{count}} şarkı seçmediğin kitaplıklarda",
-					"saveAction": "Çalma listesi olarak kaydet",
-					"queueAction": "Kuyruğa ekle"
+					"outsideSelection_other": "{{count}} şarkı seçmediğin kitaplıklarda"
 				},
 				"notScanned": {
 					"library": "AudioMuse-AI henüz kitaplığını analiz etmedi, bu yüzden arayacak bir şeyi yok. Panelinden bir analiz başlat, ardından ayarlardan özellikleri yenile.",
@@ -283,10 +283,6 @@
 			},
 			"carAuto": {
 				"unknownTitle": "Bilinmeyen başlık",
-				"songCount_one": "{{count}} şarkı",
-				"songCount_other": "{{count}} şarkı",
-				"albumCount_one": "{{count}} albüm",
-				"albumCount_other": "{{count}} albüm",
 				"offlineNotice": "Sunucuya ulaşılamıyor",
 				"offlineNoticeSubtitle": "İndirdiklerine göz at",
 				"sections": {
@@ -344,13 +340,13 @@
 				"actions": {
 					"favorited": "Favorilere eklendi",
 					"unfavorited": "Favorilerden kaldırıldı",
+					"failed": "Bir şeyler ters gitti",
 					"playingNext_one": "{{count}} şarkı sıradaki olarak çalınacak",
 					"playingNext_other": "{{count}} şarkı sıradaki olarak çalınacak",
 					"addedToQueue_one": "Kuyruğa {{count}} şarkı eklendi",
 					"addedToQueue_other": "Kuyruğa {{count}} şarkı eklendi",
 					"downloading_one": "{{count}} şarkı indiriliyor",
-					"downloading_other": "{{count}} şarkı indiriliyor",
-					"failed": "Bir şeyler ters gitti"
+					"downloading_other": "{{count}} şarkı indiriliyor"
 				},
 				"errors": {
 					"signedOut": "Güvenli olduğunda telefonundan Wavio'ya giriş yap",
@@ -378,7 +374,11 @@
 					"addToQueue": "Kuyruğa ekle",
 					"shuffle": "Karışık çal",
 					"download": "İndir"
-				}
+				},
+				"songCount_one": "{{count}} şarkı",
+				"songCount_other": "{{count}} şarkı",
+				"albumCount_one": "{{count}} albüm",
+				"albumCount_other": "{{count}} albüm"
 			},
 			"albums": {
 				"goneMessage": "Bu albüm artık kitaplığında değil.",
@@ -450,12 +450,12 @@
 				"likedSongs": "Beğenilen şarkılar",
 				"likedAlbums": "Beğenilen albümler",
 				"allSongs": "Tüm şarkılar",
-				"albumCount_one": "{{count}} albüm",
-				"albumCount_other": "{{count}} albüm",
 				"favoriteSuccessMessage": "Sanatçı favorilere eklendi",
 				"favoriteErrorMessage": "Sanatçı favorilere eklenirken bir hata oluştu",
 				"unfavoriteSuccessMessage": "Sanatçı favorilerden kaldırıldı",
-				"unfavoriteErrorMessage": "Sanatçı favorilerden kaldırılırken bir hata oluştu"
+				"unfavoriteErrorMessage": "Sanatçı favorilerden kaldırılırken bir hata oluştu",
+				"albumCount_one": "{{count}} albüm",
+				"albumCount_other": "{{count}} albüm"
 			},
 			"mixes": {
 				"createArtistMix": "Sanatçı miksi oluştur",
@@ -502,19 +502,19 @@
 				"searchPlaylistsPlaceholder": "Çalma listelerinde ara",
 				"newPlaylist": "Yeni çalma listesi",
 				"finished": "Bitti",
+				"duplicateTitle": "Zaten çalma listesinde",
+				"addAnyway": "Yine de ekle",
+				"empty": "Bu çalma listesi boş",
+				"emptyAction": "Bu çalma listesine eklenecek şarkılar bul",
+				"searchPlaceholder": "Şarkı, sanatçı veya albüme göre ara",
 				"addTrackSuccessMessage_one": "Şarkı çalma listesine eklendi",
 				"addTrackSuccessMessage_other": "Şarkılar çalma listesine eklendi",
 				"addTrackErrorMessage_one": "Şarkı çalma listesine eklenirken bir hata oluştu",
 				"addTrackErrorMessage_other": "Şarkılar çalma listesine eklenirken bir hata oluştu",
 				"addTrackPartialErrorMessage_one": "Şarkı şu listelere eklenmedi: {{playlists}}. Diğer çalma listeleri güncellendi.",
 				"addTrackPartialErrorMessage_other": "Şarkılar şu listelere eklenmedi: {{playlists}}. Diğer çalma listeleri güncellendi.",
-				"duplicateTitle": "Zaten çalma listesinde",
-				"addAnyway": "Yine de ekle",
 				"duplicateDescription_one": "Bu şarkı zaten şu listede var: {{playlists}}. Yine de eklensin mi?",
-				"duplicateDescription_other": "Bu şarkılardan bazıları zaten şu listelerde var: {{playlists}}. Yine de eklensin mi?",
-				"empty": "Bu çalma listesi boş",
-				"emptyAction": "Bu çalma listesine eklenecek şarkılar bul",
-				"searchPlaceholder": "Şarkı, sanatçı veya albüme göre ara"
+				"duplicateDescription_other": "Bu şarkılardan bazıları zaten şu listelerde var: {{playlists}}. Yine de eklensin mi?"
 			},
 			"podcasts": {
 				"goToPodcastSeries": "Podcast'e git",
@@ -597,8 +597,6 @@
 					"durationMaxPlaceholder": "En fazla",
 					"hasTranscriptLabel": "Yalnızca transkripti olanlar",
 					"safeModeLabel": "Güvenli mod",
-					"selectedCount_one": "{{count}} seçildi",
-					"selectedCount_other": "{{count}} seçildi",
 					"sortOrders": {
 						"EXACTNESS": "Kesinlik",
 						"POPULARITY": "Popülerlik"
@@ -611,7 +609,9 @@
 					"contentTypes": {
 						"AUDIO": "Ses",
 						"VIDEO": "Video"
-					}
+					},
+					"selectedCount_one": "{{count}} seçildi",
+					"selectedCount_other": "{{count}} seçildi"
 				},
 				"genres": {
 					"PODCASTSERIES_ARTS": "Sanat",
@@ -830,6 +830,14 @@
 				"matchAny": "Herhangi biriyle eşleş",
 				"atLeastOneRule": "En az bir kural ekle",
 				"valuePlaceholder": "Değer",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "En az",
 				"rangeMax": "En fazla",
 				"boolValue": "Değer",
@@ -1014,8 +1022,6 @@
 					"chooseTarget": "Seç",
 					"delayLabel": "Gecikme",
 					"delayDescription": "Hazır olması biraz zaman alan araç ünitelerinde, çalmadan önce bekle",
-					"delayValue_one": "{{count}} sn",
-					"delayValue_other": "{{count}} sn",
 					"volumeLabel": "Ses düzeyi",
 					"volumeDescription": "Bu cihaz bağlandığında medya ses düzeyini ayarla",
 					"volumeUnchanged": "Olduğu gibi",
@@ -1033,7 +1039,9 @@
 						"promptChannel": "Çalmak için dokun",
 						"promptTitle": "{{name}} bağlandı",
 						"promptText": "Çalmayı başlatmak için dokun"
-					}
+					},
+					"delayValue_one": "{{count}} sn",
+					"delayValue_other": "{{count}} sn"
 				},
 				"integrations": {
 					"description": "Kitaplığını zenginleştirmek ve içindeki müzikleri keşfetmek için harici hizmetleri bağla.",
@@ -1097,19 +1105,19 @@
 							"action": "Sıfırla"
 						},
 						"review": {
+							"confidence": "%{{confidence}} eşleşme",
 							"title_one": "İnceleme bekliyor ({{count}})",
-							"title_other": "İnceleme bekliyor ({{count}})",
-							"confidence": "%{{confidence}} eşleşme"
+							"title_other": "İnceleme bekliyor ({{count}})"
 						},
 						"unmatched": {
-							"title_one": "Eşleşme bulunamadı ({{count}})",
-							"title_other": "Eşleşme bulunamadı ({{count}})",
 							"description": "Bunlar tanımlanamadı. Albüm etiketi olmayan parçalar bunun yerine tek tek eşleştirilir; bunun için tanınabilir bir başlık gerekir.",
 							"reasons": {
 								"no-album-tag": "Albüm etiketi yok ve hiçbir parça tek başına tanımlanamadı",
 								"no-results": "MusicBrainz'de hiçbir şey bulunamadı",
 								"low-confidence": "Sonuçlar bulundu, ancak hiçbiri güvenilecek kadar yakın değil"
-							}
+							},
+							"title_one": "Eşleşme bulunamadı ({{count}})",
+							"title_other": "Eşleşme bulunamadı ({{count}})"
 						},
 						"album": {
 							"noMatch": "Bu albümle eşleşen bir MusicBrainz yayını yok.",
@@ -1179,14 +1187,14 @@
 							"songPathDetailLyrics": "Bir şarkıdan diğerine yavaş yavaş geçen bir çalma listesi oluştur. Bu kurulum sesin yanı sıra şarkı sözlerini de izleyebilir.",
 							"songPathHint": "Kitaplığındaki + düğmesinden, Oluştur sekmesinden veya herhangi bir parçanın menüsünden bir tane oluştur.",
 							"library": "Kitaplık analizi",
-							"libraryAnalyzed_one": "{{count}} parça analiz edildi",
-							"libraryAnalyzed_other": "{{count}} parça analiz edildi",
 							"libraryNotAnalyzed": "Henüz hiçbir şey analiz edilmedi; aramalar ve istemler boş dönecek",
 							"libraryUnknown": "Bu kurulum analiz ilerlemesini bildirmedi",
 							"refreshLabel": "Özellikleri yenile",
 							"refreshDescription": "Sunucuya neleri desteklediğini yeniden sor.",
 							"refreshAction": "Yenile",
-							"refreshed": "Özellikler yenilendi"
+							"refreshed": "Özellikler yenilendi",
+							"libraryAnalyzed_one": "{{count}} parça analiz edildi",
+							"libraryAnalyzed_other": "{{count}} parça analiz edildi"
 						},
 						"analysis": {
 							"label": "Kitaplığı analiz et",
@@ -1276,20 +1284,18 @@
 						},
 						"queue": {
 							"pendingLabel": "Gönderilmeyi bekliyor",
+							"pendingDescriptionEmpty": "Çaldığın her şey gönderildi.",
+							"syncAction": "Şimdi gönder",
+							"syncingAction": "Gönderiliyor…",
 							"pendingDescription_one": "{{count}} çalma henüz ListenBrainz'e ulaşmadı.",
 							"pendingDescription_other": "{{count}} çalma henüz ListenBrainz'e ulaşmadı.",
 							"pendingWaitingForWifi_one": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder.",
-							"pendingWaitingForWifi_other": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder.",
-							"pendingDescriptionEmpty": "Çaldığın her şey gönderildi.",
-							"syncAction": "Şimdi gönder",
-							"syncingAction": "Gönderiliyor…"
+							"pendingWaitingForWifi_other": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder."
 						},
 						"stats": {
 							"title": "Dinleme geçmişin",
 							"entryLabel": "Dinleme geçmişin",
 							"entryDescription": "ListenBrainz tarafından hesaplanan en çok dinlediğin sanatçılar, albümler ve parçalar",
-							"listens_one": "{{formattedCount}} dinleme",
-							"listens_other": "{{formattedCount}} dinleme",
 							"ranges": {
 								"week": "Hafta",
 								"month": "Ay",
@@ -1312,8 +1318,6 @@
 							"artistEvolutionDescription": "Zaman içinde en çok dinlediğin sanatçılar. Seçilen döneme göre her sütun bir gün, bir ay veya bir yıldır.",
 							"artistOrigins": "Sanatçıların kökenleri",
 							"otherArtists": "Diğerleri",
-							"artistCount_one": "{{count}} sanatçı",
-							"artistCount_other": "{{count}} sanatçı",
 							"notComputed": "Henüz hesaplanmadı",
 							"notComputedDescription": "ListenBrainz bunları yaklaşık günde bir kez yeniden hesaplar ve yeni bağlanan bir hesabın görünmesi biraz zaman alır. Kısa dönemler genellikle en son görünür.",
 							"noListens": "Bu dönemde dinleme yok.",
@@ -1321,6 +1325,10 @@
 							"lastUpdated": "{{time}} önce güncellendi",
 							"less": "Az",
 							"more": "Çok",
+							"listens_one": "{{formattedCount}} dinleme",
+							"listens_other": "{{formattedCount}} dinleme",
+							"artistCount_one": "{{count}} sanatçı",
+							"artistCount_other": "{{count}} sanatçı",
 							"bucketA11y_one": "{{label}}: {{count}} dinleme",
 							"bucketA11y_other": "{{label}}: {{count}} dinleme",
 							"heatmapCellA11y_one": "{{row}}, {{hour}}:00 UTC, {{count}} dinleme",
@@ -1378,8 +1386,6 @@
 							"title": "Sevilen parçalar",
 							"syncLabel": "Favori şarkılarımı sev",
 							"syncDescription": "Bir şarkıyı favorilerine eklemek onu Last.fm'de de sever, kaldırmak ise sevmeyi geri alır. Last.fm'de albümler veya sanatçılar için karşılığı olmadığından yalnızca şarkılar. Bütün bir albümü favorilere eklemek her parça için bir sevme gönderir, bu yüzden güncellenmesi biraz sürebilir.",
-							"totalCount_one": "Last.fm'de {{count}} parça sevildi.",
-							"totalCount_other": "Last.fm'de {{count}} parça sevildi.",
 							"recentTitle": "Son sevilenler",
 							"empty": "Last.fm'de henüz hiçbir şeyi sevmedin.",
 							"loadFailed": "Sevilen parçaların Last.fm'den okunamadı.",
@@ -1388,21 +1394,23 @@
 							"importAction": "İçe aktar",
 							"importingAction": "İçe aktarılıyor…",
 							"importOfflineDescription": "İçe aktarma hem Last.fm'e hem de müzik sunucuna ihtiyaç duyar, bu yüzden çevrimdışıyken kullanılamaz.",
+							"importProgressMatching": "Kitaplığında aranıyor…",
+							"importNothingNew": "Last.fm'de sevdiğin ve kitaplığında bulunan her şey zaten favorilerindeydi.",
+							"importFailed": "Sevilen parçaların içe aktarılamadı. Bağlantını kontrol et ve tekrar dene.",
+							"totalCount_one": "Last.fm'de {{count}} parça sevildi.",
+							"totalCount_other": "Last.fm'de {{count}} parça sevildi.",
 							"importProgressFetching_one": "Sevilen parçaların okunuyor… {{done}} / {{count}}",
 							"importProgressFetching_other": "Sevilen parçaların okunuyor… {{done}} / {{count}}",
-							"importProgressMatching": "Kitaplığında aranıyor…",
 							"importProgressStarring_one": "Favorilerine ekleniyor… {{done}} / {{count}}",
 							"importProgressStarring_other": "Favorilerine ekleniyor… {{done}} / {{count}}",
 							"importAdded_one": "Favorilerine {{count}} şarkı eklendi.",
 							"importAdded_other": "Favorilerine {{count}} şarkı eklendi.",
-							"importNothingNew": "Last.fm'de sevdiğin ve kitaplığında bulunan her şey zaten favorilerindeydi.",
 							"importMissing_one": "Sevilen {{count}} parça kitaplığında yok.",
 							"importMissing_other": "Sevilen {{count}} parça kitaplığında yok.",
 							"importFailedCount_one": "{{count}} favori kaydedilemedi.",
 							"importFailedCount_other": "{{count}} favori kaydedilemedi.",
 							"importTruncated_one": "Yalnızca en son {{count}} sevdiğin kontrol edildi.",
-							"importTruncated_other": "Yalnızca en son {{count}} sevdiğin kontrol edildi.",
-							"importFailed": "Sevilen parçaların içe aktarılamadı. Bağlantını kontrol et ve tekrar dene."
+							"importTruncated_other": "Yalnızca en son {{count}} sevdiğin kontrol edildi."
 						},
 						"recommendations": {
 							"poweredBy": "Last.fm desteğiyle"
@@ -1411,8 +1419,6 @@
 							"title": "Last.fm'in",
 							"entryLabel": "İstatistikler",
 							"entryDescription": "En çok dinlediğin sanatçılar, albümler ve parçalar ile son zamanlarda scrobble ettiklerin.",
-							"scrobbles_one": "{{formattedCount}} scrobble",
-							"scrobbles_other": "{{formattedCount}} scrobble",
 							"since": "{{date}} tarihinden beri scrobble ediliyor",
 							"ranges": {
 								"7day": "Hafta",
@@ -1427,17 +1433,19 @@
 							"recentTracksDescription": "Yukarıda hangi dönem seçili olursa olsun en son scrobble'ların.",
 							"nowPlaying": "Şimdi",
 							"unreachable": "Last.fm'e ulaşılamadı.",
-							"noData": "Bu dönemde henüz hiçbir şey scrobble edilmedi."
+							"noData": "Bu dönemde henüz hiçbir şey scrobble edilmedi.",
+							"scrobbles_one": "{{formattedCount}} scrobble",
+							"scrobbles_other": "{{formattedCount}} scrobble"
 						},
 						"queue": {
 							"pendingLabel": "Gönderilmeyi bekliyor",
+							"pendingDescriptionEmpty": "Çaldığın her şey gönderildi.",
+							"syncAction": "Şimdi gönder",
+							"syncingAction": "Gönderiliyor…",
 							"pendingDescription_one": "{{count}} çalma henüz Last.fm'e ulaşmadı.",
 							"pendingDescription_other": "{{count}} çalma henüz Last.fm'e ulaşmadı.",
 							"pendingWaitingForWifi_one": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder.",
-							"pendingWaitingForWifi_other": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder.",
-							"pendingDescriptionEmpty": "Çaldığın her şey gönderildi.",
-							"syncAction": "Şimdi gönder",
-							"syncingAction": "Gönderiliyor…"
+							"pendingWaitingForWifi_other": "{{count}} çalma Wi-Fi bekliyor. Bunun yerine mobil veri kullanmak için şimdi gönder."
 						}
 					},
 					"audiobookshelf": {
@@ -1478,8 +1486,6 @@
 						"signInAction": "Giriş yap",
 						"deviceLabel": "Cihaz",
 						"deviceHint": "Bu sunucu abonelikleri cihaz bazında tutar. Wavio'nun podcast'lerini paylaşacağı cihazı seç veya yeni bir tane başlat.",
-						"deviceSubscriptions_one": "{{caption}} · {{count}} abonelik",
-						"deviceSubscriptions_other": "{{caption}} · {{count}} abonelik",
 						"newDevice": "Wavio için yeni cihaz",
 						"nextcloudSignInAction": "Nextcloud ile giriş yap",
 						"nextcloudBrowserHint": "Tarayıcıda erişimi onayla, ardından geri dönmek için tarayıcıyı kapat.",
@@ -1502,7 +1508,9 @@
 						"onDeviceOnlyNote": "Yalnızca akış URL'siyle eklediğin podcast'ler eşitlenir. Taddy dizini üzerinden keşfedilen podcast'ler eşitlenmez.",
 						"removedMessage": "Podcast eşitleme bağlantısı kesildi",
 						"removeTitle": "Podcast eşitleme bağlantısını kes",
-						"removeDescription": "Podcast'lerin ve ilerlemen bu cihazda ve eşitleme sunucusunda kalır. Yalnızca eşitleme durur."
+						"removeDescription": "Podcast'lerin ve ilerlemen bu cihazda ve eşitleme sunucusunda kalır. Yalnızca eşitleme durur.",
+						"deviceSubscriptions_one": "{{caption}} · {{count}} abonelik",
+						"deviceSubscriptions_other": "{{caption}} · {{count}} abonelik"
 					}
 				},
 				"downloaders": {
@@ -1628,8 +1636,6 @@
 						},
 						"album": "Albüm",
 						"artist": "Sanatçı",
-						"trackCount_one": "{{count}} parça",
-						"trackCount_other": "{{count}} parça",
 						"downloadAction": "İndir",
 						"downloadAllAlbumsAction": "Tüm albümleri indir",
 						"queuedMessage": "Tidarr kuyruğuna eklendi",
@@ -1653,7 +1659,9 @@
 						"cancelFailed": "Bu indirme iptal edilemedi.",
 						"retryFailedAction": "Başarısızları yeniden dene",
 						"retriedMessage": "Başarısız indirmeler yeniden sıraya alındı",
-						"retryFailed": "Başarısız indirmeler yeniden denenemedi."
+						"retryFailed": "Başarısız indirmeler yeniden denenemedi.",
+						"trackCount_one": "{{count}} parça",
+						"trackCount_other": "{{count}} parça"
 					},
 					"discovery": {
 						"title": "Keşfet",
@@ -1679,9 +1687,9 @@
 						"addFailed": "Bu albüm eklenemedi.",
 						"inLibrary": "Kitaplığında",
 						"noRootFolder": "Yapılandırılmış bir Lidarr kök klasörü yok.",
+						"chooseReleaseAction": "Yayın seç",
 						"trackCount_one": "{{count}} parça",
-						"trackCount_other": "{{count}} parça",
-						"chooseReleaseAction": "Yayın seç"
+						"trackCount_other": "{{count}} parça"
 					},
 					"release": {
 						"title": "Bir yayın seç",
@@ -1719,26 +1727,16 @@
 					"autoDownloadLikedSongsDescription": "Beğendiğin her şarkıyı indir. Bir şarkının beğenisini kaldırmak indirmesini siler.",
 					"autoDownloadLikedAlbumsLabel": "Beğenilen albümler",
 					"autoDownloadLikedAlbumsDescription": "Beğendiğin her albümü indir. Bir albümün beğenisini kaldırmak indirmesini siler.",
-					"autoDownloadLikedAlbumsStatus_one": "{{count}} albüm indirildi",
-					"autoDownloadLikedAlbumsStatus_other": "{{count}} albüm indirildi",
 					"autoDownloadPlaylistsLabel": "Çalma listeleri",
 					"autoDownloadPlaylistsDescription": "Çalma listelerini indir ve sunucuyla uyumlu tut. Akıllı çalma listeleri, sen seçmedikçe dahil edilmez.",
-					"autoDownloadPlaylistsStatus_one": "{{count}} çalma listesi indirildi",
-					"autoDownloadPlaylistsStatus_other": "{{count}} çalma listesi indirildi",
 					"autoDownloadChoosePlaylistsLabel": "Çalma listelerini seç",
 					"autoDownloadChoosePlaylistsDescription": "Hangi çalma listelerinin indirileceğini seç",
 					"autoDownloadChoosePlaylistsAction": "Seç",
 					"autoDownloadPlaylistsSheetTitle": "İndirilecek çalma listeleri",
 					"autoDownloadPlaylistsSheetDescription": "Yalnızca kendi çalma listelerin listelenir. Akıllı çalma listeleri her yenilendiğinde değişebilir, bu yüzden sen açmadıkça kapalı kalırlar.",
-					"autoDownloadPlaylistSongs_one": "{{count}} şarkı",
-					"autoDownloadPlaylistSongs_other": "{{count}} şarkı",
-					"autoDownloadSmartPlaylistSongs_one": "Akıllı çalma listesi · {{count}} şarkı",
-					"autoDownloadSmartPlaylistSongs_other": "Akıllı çalma listesi · {{count}} şarkı",
 					"autoDownloadPlaylistsEmpty": "Henüz hiç çalma listen yok",
 					"autoDownloadPlaylistsError": "Çalma listelerin yüklenemedi",
 					"autoDownloadExclusionsLabel": "Hariç tutulan öğeler",
-					"autoDownloadExclusionsDescription_one": "Kaldırdığın {{count}} albüm veya şarkı tekrar indirilmeyecek",
-					"autoDownloadExclusionsDescription_other": "Kaldırdığın {{count}} albüm veya şarkı tekrar indirilmeyecek",
 					"autoDownloadExclusionsAction": "Yönet",
 					"autoDownloadExclusionsSheetTitle": "Otomatik indirmelerden hariç tutulanlar",
 					"autoDownloadExclusionsSheetDescription": "İndirmelerinden kaldırdığın albümler ve şarkılar. İndirmek için birini yeniden dahil et.",
@@ -1750,8 +1748,6 @@
 					"autoDownloadLikedSongsDisableConfirmDescription": "Beğendiğin için indirilen şarkılar bu cihazdan silinecek. Kendi kaydettiğin veya başka bir indirmeye ait şarkılar korunur.",
 					"autoDownloadLikedAlbumsDisableConfirmDescription": "Beğendiğin için indirilen albümler bu cihazdan silinecek. Kendi kaydettiğin her şey korunur.",
 					"autoDownloadPlaylistsDisableConfirmDescription": "Otomatik olarak indirilen çalma listeleri bu cihazdan silinecek. Kendi kaydettiğin her şey korunur.",
-					"downloadedTracksProgress_one": "{{done}}/{{count}} parça indirildi ({{size}})",
-					"downloadedTracksProgress_other": "{{done}}/{{count}} parça indirildi ({{size}})",
 					"clearDownloadsLabel": "İndirmeleri temizle",
 					"clearDownloadsDescription": "İndirilen tüm parçaları cihazdan kaldır",
 					"clearDownloadsSuccessMessage": "Tüm indirmeler temizlendi",
@@ -1769,12 +1765,8 @@
 					"streamOverLossyDownloadsOnMobileDataDescription": "O bağlantının ses kalitesi ve akış biçimi orijinali değiştirmiyorsa, kayıpsız orijinali mobil veride ve ölçülü Wi-Fi'da da akışla çal. Kayıpsız dosyalar büyüktür: bir saatlik CD kalitesinde müzik yaklaşık 300 ila 600 MB veri kullanır, yüksek çözünürlük çok daha fazlasını.",
 					"trackCacheLabel": "Sıradaki parçaları önceden getir",
 					"trackCacheDescription": "Zayıf çekimde çalmanın devam etmesi için kuyruktaki sonraki birkaç parçayı sessizce indir. Bu kopyalar geçicidir ve dinledikçe değiştirilir; kayıtlı indirme değildir.",
-					"trackCacheUsage_one": "{{count}} parça önceden getirildi · {{size}}",
-					"trackCacheUsage_other": "{{count}} parça önceden getirildi · {{size}}",
 					"trackCacheCountLabel": "Önceden getirilecek parçalar",
 					"trackCacheCountDescription": "Çalan parçanın ne kadar ilerisinin getirileceği. Aşağıdaki depolama sınırına sığmazlarsa daha az parça getirilir.",
-					"trackCacheCountValue_one": "{{count}} parça",
-					"trackCacheCountValue_other": "{{count}} parça",
 					"trackCacheBudgetLabel": "Önceden getirme depolama sınırı",
 					"trackCacheBudgetDescription": "Bundan fazlasını asla kullanma. Dolduğunda önce en az çalınan parçalar kaldırılır.",
 					"trackCacheBudgetMb": "{{size}} MB",
@@ -1807,25 +1799,13 @@
 					"http3StatusMobileNetwork": "HTTP/3, mevcut ağındaki bu sunucunun özel adresiyle kullanılamaz, bu yüzden normal bağlantıda kalır.",
 					"http3StatusUnavailable": "HTTP/3 bu cihazda kullanılamıyor.",
 					"pendingChangesLabel": "Bekleyen değişiklikler",
-					"pendingChangesDescription_one": "Çevrimdışıyken yapılan {{count}} değişiklik eşitlenmeyi bekliyor",
-					"pendingChangesDescription_other": "Çevrimdışıyken yapılan {{count}} değişiklik eşitlenmeyi bekliyor",
 					"pendingChangesAction": "Görüntüle",
 					"extendedOfflineLabel": "Tüm kitaplığı önbelleğe al",
 					"extendedOfflineDescription": "Tüm kitaplığın çevrimdışıyken de göz atılabilir ve çalınabilir kalması için bu sunucudaki her şeyi aşamalı olarak indir",
-					"extendedOfflineSyncingProgress_one": "Kitaplık eşitleniyor — {{done}}/{{count}} parça ({{size}})",
-					"extendedOfflineSyncingProgress_other": "Kitaplık eşitleniyor — {{done}}/{{count}} parça ({{size}})",
-					"extendedOfflineArtworkProgress_one": "Kapaklar önbelleğe alınıyor — {{done}}/{{count}} kapak",
-					"extendedOfflineArtworkProgress_other": "Kapaklar önbelleğe alınıyor — {{done}}/{{count}} kapak",
-					"extendedOfflineComplete_one": "Kitaplık güncel — {{count}} parça ({{size}})",
-					"extendedOfflineComplete_other": "Kitaplık güncel — {{count}} parça ({{size}})",
 					"extendedOfflinePausedOffline": "Duraklatıldı — sunucuya ulaşılamıyor",
 					"extendedOfflinePausedWifi": "Duraklatıldı — Wi-Fi bekleniyor",
 					"extendedOfflinePausedDisk": "Duraklatıldı — cihaz depolaması neredeyse dolu",
 					"extendedOfflineSyncError": "Eşitleme hatası — otomatik olarak yeniden deneniyor",
-					"extendedOfflineCompletedToast_one": "Kitaplığın tamamen önbelleğe alındı — {{count}} parça çevrimdışı kullanılabilir",
-					"extendedOfflineCompletedToast_other": "Kitaplığın tamamen önbelleğe alındı — {{count}} parça çevrimdışı kullanılabilir",
-					"idMigrationCompletedToast_one": "Sunucun parçaları tanımlama şeklini değiştirdi — {{count}} referans yeniden bağlandı, indirmelerin sağlam",
-					"idMigrationCompletedToast_other": "Sunucun parçaları tanımlama şeklini değiştirdi — {{count}} referans yeniden bağlandı, indirmelerin sağlam",
 					"extendedOfflineUnsupported": "Bu sunucu tam kitaplık eşitlemesini desteklemiyor",
 					"extendedOfflineDisableConfirmTitle": "Önbelleğe alınan kitaplık kaldırılsın mı?",
 					"extendedOfflineDisableConfirmDescription": "Kitaplık eşitlemesiyle önbelleğe alınan parçalar ve kapaklar bu cihazdan silinecek. Çevrimdışı için tek tek kaydettiğin albümler, çalma listeleri ve parçalar korunur.",
@@ -1833,7 +1813,35 @@
 					"downloadFormatLabel": "İndirme biçimi",
 					"downloadFormatDescription": "Çevrimdışı indirmelerin saklandığı biçim. Orijinal, sunucudaki dosyanın aynısını tutar; diğer biçimler yer kazanmak için dönüştürülür.",
 					"downloadBitRateLabel": "İndirme kalitesi",
-					"downloadBitRateDescription": "Dönüştürülen indirmeler için en yüksek bit hızı"
+					"downloadBitRateDescription": "Dönüştürülen indirmeler için en yüksek bit hızı",
+					"autoDownloadLikedAlbumsStatus_one": "{{count}} albüm indirildi",
+					"autoDownloadLikedAlbumsStatus_other": "{{count}} albüm indirildi",
+					"autoDownloadPlaylistsStatus_one": "{{count}} çalma listesi indirildi",
+					"autoDownloadPlaylistsStatus_other": "{{count}} çalma listesi indirildi",
+					"autoDownloadPlaylistSongs_one": "{{count}} şarkı",
+					"autoDownloadPlaylistSongs_other": "{{count}} şarkı",
+					"autoDownloadSmartPlaylistSongs_one": "Akıllı çalma listesi · {{count}} şarkı",
+					"autoDownloadSmartPlaylistSongs_other": "Akıllı çalma listesi · {{count}} şarkı",
+					"autoDownloadExclusionsDescription_one": "Kaldırdığın {{count}} albüm veya şarkı tekrar indirilmeyecek",
+					"autoDownloadExclusionsDescription_other": "Kaldırdığın {{count}} albüm veya şarkı tekrar indirilmeyecek",
+					"downloadedTracksProgress_one": "{{done}}/{{count}} parça indirildi ({{size}})",
+					"downloadedTracksProgress_other": "{{done}}/{{count}} parça indirildi ({{size}})",
+					"trackCacheUsage_one": "{{count}} parça önceden getirildi · {{size}}",
+					"trackCacheUsage_other": "{{count}} parça önceden getirildi · {{size}}",
+					"trackCacheCountValue_one": "{{count}} parça",
+					"trackCacheCountValue_other": "{{count}} parça",
+					"pendingChangesDescription_one": "Çevrimdışıyken yapılan {{count}} değişiklik eşitlenmeyi bekliyor",
+					"pendingChangesDescription_other": "Çevrimdışıyken yapılan {{count}} değişiklik eşitlenmeyi bekliyor",
+					"extendedOfflineSyncingProgress_one": "Kitaplık eşitleniyor — {{done}}/{{count}} parça ({{size}})",
+					"extendedOfflineSyncingProgress_other": "Kitaplık eşitleniyor — {{done}}/{{count}} parça ({{size}})",
+					"extendedOfflineArtworkProgress_one": "Kapaklar önbelleğe alınıyor — {{done}}/{{count}} kapak",
+					"extendedOfflineArtworkProgress_other": "Kapaklar önbelleğe alınıyor — {{done}}/{{count}} kapak",
+					"extendedOfflineComplete_one": "Kitaplık güncel — {{count}} parça ({{size}})",
+					"extendedOfflineComplete_other": "Kitaplık güncel — {{count}} parça ({{size}})",
+					"extendedOfflineCompletedToast_one": "Kitaplığın tamamen önbelleğe alındı — {{count}} parça çevrimdışı kullanılabilir",
+					"extendedOfflineCompletedToast_other": "Kitaplığın tamamen önbelleğe alındı — {{count}} parça çevrimdışı kullanılabilir",
+					"idMigrationCompletedToast_one": "Sunucun parçaları tanımlama şeklini değiştirdi — {{count}} referans yeniden bağlandı, indirmelerin sağlam",
+					"idMigrationCompletedToast_other": "Sunucun parçaları tanımlama şeklini değiştirdi — {{count}} referans yeniden bağlandı, indirmelerin sağlam"
 				},
 				"updatesSettings": {
 					"title": "Güncellemeler",
@@ -1954,8 +1962,6 @@
 					"showEmptyHomeSectionsDescription": "İçeriği olmayan ana sayfa bölümlerini gizlemek yerine göster",
 					"homeSectionsLabel": "Ana sayfa bölümleri",
 					"homeSectionsDescription": "Ana ekranda hangi bölümlerin hangi sırayla görüneceğini seç",
-					"homeSectionsCount_one": "{{count}} gösteriliyor",
-					"homeSectionsCount_other": "{{count}} gösteriliyor",
 					"homeSectionsSheetTitle": "Ana sayfa bölümleri",
 					"homeSectionsSheetDescription": "Ana ekrandan gizlemek için bölümleri kapat",
 					"homeSectionsReorderHint": "Akıştaki konumunu değiştirmek için bir bölümü basılı tut ve sürükle",
@@ -1989,8 +1995,6 @@
 					"swipeActionDescription": "Bir listede bir parçayı sağa kaydırdığında tetiklenen eylem",
 					"lyricsDisplayLabel": "Şarkı sözü görünümü",
 					"lyricsDisplayDescription": "Her şarkı sözü katmanının sırası, boyutu ve görünürlüğü",
-					"lyricsLayersCount_one": "{{count}} katman",
-					"lyricsLayersCount_other": "{{count}} katman",
 					"swipeActionOptions": {
 						"off": "Kapalı",
 						"addToQueue": "Kuyruğa ekle",
@@ -1999,7 +2003,11 @@
 						"rate": "Puanla",
 						"showInfo": "Bilgi al",
 						"addToPlaylist": "Çalma listesine ekle"
-					}
+					},
+					"homeSectionsCount_one": "{{count}} gösteriliyor",
+					"homeSectionsCount_other": "{{count}} gösteriliyor",
+					"lyricsLayersCount_one": "{{count}} katman",
+					"lyricsLayersCount_other": "{{count}} katman"
 				},
 				"featureSettings": {
 					"title": "Özellikler",
@@ -2036,9 +2044,9 @@
 					"countryAutomatic": "Otomatik",
 					"tagsLabel": "Tür satırları",
 					"tagsDescription": "Radyo istasyonları ekranında hangi tür satırlarının görüneceğini seç.",
+					"tagsSheetTitle": "Tür satırları",
 					"tagsCount_one": "{{count}} seçildi",
-					"tagsCount_other": "{{count}} seçildi",
-					"tagsSheetTitle": "Tür satırları"
+					"tagsCount_other": "{{count}} seçildi"
 				},
 				"playbackSettings": {
 					"title": "Çalma",
@@ -2341,8 +2349,6 @@
 					"connectAction": "Last.fm'i bağla",
 					"settingsAction": "Last.fm ayarları"
 				},
-				"plays_one": "{{count}} parça çalındı",
-				"plays_other": "{{count}} parça çalındı",
 				"sections": {
 					"today": "Bugün",
 					"yesterday": "Dün",
@@ -2353,44 +2359,46 @@
 					"album": "Albüm",
 					"artist": "Sanatçı",
 					"playlist": "Çalma listesi"
-				}
+				},
+				"plays_one": "{{count}} parça çalındı",
+				"plays_other": "{{count}} parça çalındı"
 			},
 			"offlineDownloads": {
 				"title": "Çevrimdışı indirmeler",
 				"empty": "Henüz parça indirilmedi.",
-				"totalTracks_one": "{{count}} parça",
-				"totalTracks_other": "{{count}} parça",
 				"totalSize": "Toplam boyut: {{size}}",
 				"clearAll": "Tümünü temizle",
 				"searchPlaceholder": "İndirmelerde ara",
 				"deleting": "Siliniyor {{done}} / {{total}}",
+				"totalTracks_one": "{{count}} parça",
+				"totalTracks_other": "{{count}} parça",
 				"downloadingHint_one": "{{count}} parça daha indiriliyor. Bittiğinde liste güncellenir.",
 				"downloadingHint_other": "{{count}} parça daha indiriliyor. Bittiklerinde liste güncellenir."
 			},
 			"pendingChanges": {
 				"title": "Bekleyen değişiklikler",
 				"empty": "Bekleyen değişiklik yok.",
-				"totalCount_one": "{{count}} bekleyen değişiklik",
-				"totalCount_other": "{{count}} bekleyen değişiklik",
 				"autoSyncHint": "Sunucuna tekrar ulaşılabildiğinde otomatik olarak eşitlenir",
 				"syncNow": "Şimdi eşitle",
 				"clearAll": "Tümünü temizle",
 				"clearConfirmTitle": "Bekleyen tüm değişiklikleri atmak istediğinden emin misin?",
 				"clearConfirmDescription": "Bu değişiklikler asla sunucuna gönderilmeyecek. Bu işlem geri alınamaz.",
-				"syncFailedMessage_one": "Çevrimdışı yapılan {{count}} değişiklik eşitlenemedi",
-				"syncFailedMessage_other": "Çevrimdışı yapılan {{count}} değişiklik eşitlenemedi",
 				"actions": {
 					"star": "Favorilere ekle",
 					"unstar": "Favorilerden kaldır",
 					"setRating": "{{rating}}/5 puan ver",
+					"playlistEdit": "Çalma listesi ayrıntılarını düzenle",
+					"playlistDelete": "Çalma listesini sil",
+					"scrobble": "Çalmayı bildir",
 					"playlistAddSongs_one": "Çalma listesine {{count}} şarkı ekle",
 					"playlistAddSongs_other": "Çalma listesine {{count}} şarkı ekle",
 					"playlistRemoveSongs_one": "Çalma listesinden {{count}} şarkı kaldır",
-					"playlistRemoveSongs_other": "Çalma listesinden {{count}} şarkı kaldır",
-					"playlistEdit": "Çalma listesi ayrıntılarını düzenle",
-					"playlistDelete": "Çalma listesini sil",
-					"scrobble": "Çalmayı bildir"
-				}
+					"playlistRemoveSongs_other": "Çalma listesinden {{count}} şarkı kaldır"
+				},
+				"totalCount_one": "{{count}} bekleyen değişiklik",
+				"totalCount_other": "{{count}} bekleyen değişiklik",
+				"syncFailedMessage_one": "Çevrimdışı yapılan {{count}} değişiklik eşitlenemedi",
+				"syncFailedMessage_other": "Çevrimdışı yapılan {{count}} değişiklik eşitlenemedi"
 			},
 			"queue": {
 				"title": "Kuyruk",
@@ -2440,10 +2448,6 @@
 				"addedLabel": "Kuyruk tarzın tarafından eklendi",
 				"status": {
 					"off": "Kapalı. Sonsuz çalma ve radyo benzer şarkılar ekler.",
-					"between_one": "Seninkilerin arasına {{count}} şarkı ekleniyor.",
-					"between_other": "Seninkilerin arasına {{count}} şarkı ekleniyor.",
-					"betweenAndEnd_one": "Seninkilerin arasına {{count}} şarkı, kuyruk bittiğinde de daha fazlası ekleniyor.",
-					"betweenAndEnd_other": "Seninkilerin arasına {{count}} şarkı, kuyruk bittiğinde de daha fazlası ekleniyor.",
 					"end": "Kuyruk bittiğinde şarkı ekleniyor.",
 					"notMusic": "Duraklatıldı: yalnızca müzik çalarken çalışır.",
 					"offline": "Duraklatıldı: sunucuna bağlantı gerekir.",
@@ -2452,7 +2456,11 @@
 					"repeatOne": "Bir şarkı tekrarlanırken duraklatıldı.",
 					"repeatAll": "Duraklatıldı: kuyruk tekrardayken şarkılar yalnızca seninkilerin arasına eklenebilir.",
 					"jukebox": "Duraklatıldı: jukebox ile şarkılar yalnızca kuyruk bittiğinde eklenebilir.",
-					"jukeboxRepeatAll": "Duraklatıldı: jukebox ile şarkılar yalnızca kuyruk bittiğinde eklenebilir ve kuyruk tekrarda."
+					"jukeboxRepeatAll": "Duraklatıldı: jukebox ile şarkılar yalnızca kuyruk bittiğinde eklenebilir ve kuyruk tekrarda.",
+					"between_one": "Seninkilerin arasına {{count}} şarkı ekleniyor.",
+					"between_other": "Seninkilerin arasına {{count}} şarkı ekleniyor.",
+					"betweenAndEnd_one": "Seninkilerin arasına {{count}} şarkı, kuyruk bittiğinde de daha fazlası ekleniyor.",
+					"betweenAndEnd_other": "Seninkilerin arasına {{count}} şarkı, kuyruk bittiğinde de daha fazlası ekleniyor."
 				},
 				"styles": {
 					"similar": {
@@ -2506,10 +2514,6 @@
 					"device": "bu cihazdan",
 					"share": "ağ paylaşımından"
 				},
-				"songCount_one": "{{count}} şarkı",
-				"songCount_other": "{{count}} şarkı",
-				"albumCount_one": "{{count}} albüm",
-				"albumCount_other": "{{count}} albüm",
 				"cannotBeUndone": "Bu işlem geri alınamaz.",
 				"loadFailed": "Silinecek şarkılar yüklenemedi.",
 				"nothingToDelete": "Silinecek şarkı yok.",
@@ -2517,10 +2521,6 @@
 				"progress": "Siliniyor: {{done}} / {{total}}…",
 				"stop": "Durdur",
 				"stopping": "Durduruluyor…",
-				"deletedMessage_one": "{{count}} dosya silindi.",
-				"deletedMessage_other": "{{count}} dosya silindi.",
-				"stoppedMessage_one": "{{count}} dosya silindikten sonra durduruldu.",
-				"stoppedMessage_other": "{{count}} dosya silindikten sonra durduruldu.",
 				"partialMessage": "{{total}} dosyadan {{deleted}} tanesi silindi.",
 				"failedMessage": "Dosyalar silinemedi.",
 				"reasons": {
@@ -2534,7 +2534,15 @@
 				"settingsDescription": "Dosyalarını kalıcı olarak silmek için şarkı, albüm ve sanatçı menülerine bir “Tehlikeli işlemler” bölümü ekler.",
 				"enableTitle": "Dosya silmeye izin verilsin mi?",
 				"enableDescription": "Silinen dosyalar diskten tamamen kaldırılır. Wavio her silme işleminden önce onay ister, ancak dosyaları geri getiremez.",
-				"enableConfirm": "İzin ver"
+				"enableConfirm": "İzin ver",
+				"songCount_one": "{{count}} şarkı",
+				"songCount_other": "{{count}} şarkı",
+				"albumCount_one": "{{count}} albüm",
+				"albumCount_other": "{{count}} albüm",
+				"deletedMessage_one": "{{count}} dosya silindi.",
+				"deletedMessage_other": "{{count}} dosya silindi.",
+				"stoppedMessage_one": "{{count}} dosya silindikten sonra durduruldu.",
+				"stoppedMessage_other": "{{count}} dosya silindikten sonra durduruldu."
 			},
 			"hiddenTracks": {
 				"hideTrack": "Şarkıyı gizle",
@@ -2555,10 +2563,6 @@
 				"settingsDescription": "Gizlediğin şarkıları ve sanatçıları, ayrıca radyo, miksler ve karışık çalmaların dışında tuttuğun şarkıları, sanatçıları, albümleri ve türleri gözden geçir.",
 				"settingsAction": "Yönet",
 				"screenTitle": "Gizlenenler ve önerilmeyenler",
-				"blockedArtistsHeading_one": "{{count}} engellenen sanatçı",
-				"blockedArtistsHeading_other": "{{count}} engellenen sanatçı",
-				"hiddenTracksHeading_one": "{{count}} gizlenen şarkı",
-				"hiddenTracksHeading_other": "{{count}} gizlenen şarkı",
 				"empty": "Gizlenen veya dışarıda bırakılan bir şey yok",
 				"emptyHint": "Bir şarkıyı menüsünden gizle veya önerilmesini durdur. Bir sanatçının sayfasında her iki seçenek de vardır; albüm ve tür sayfalarında ise önerilmelerini durdurabilirsin.",
 				"unrecommendTrack": "Bu şarkıyı önerme",
@@ -2571,10 +2575,6 @@
 				"trackRecommendedMessage": "“{{title}}” yeniden radyoya, mikslere ve karışık çalmalara eklenebilir.",
 				"artistUnrecommendedMessage": "{{name}} şarkıları radyoya, mikslere veya karışık çalmalara eklenmeyecek.",
 				"artistRecommendedMessage": "{{name}} şarkıları yeniden radyoya, mikslere ve karışık çalmalara eklenebilir.",
-				"unrecommendedArtistsHeading_one": "Önerilmeyen {{count}} sanatçı",
-				"unrecommendedArtistsHeading_other": "Önerilmeyen {{count}} sanatçı",
-				"unrecommendedTracksHeading_one": "Önerilmeyen {{count}} şarkı",
-				"unrecommendedTracksHeading_other": "Önerilmeyen {{count}} şarkı",
 				"unrecommendAlbum": "Bu albümü önerme",
 				"recommendAlbum": "Bu albümü yeniden öner",
 				"unrecommendGenre": "Bu türü önerme",
@@ -2585,14 +2585,22 @@
 				"albumRecommendedMessage": "“{{name}}” albümündeki şarkılar yeniden radyoya, mikslere ve karışık çalmalara eklenebilir.",
 				"genreUnrecommendedMessage": "{{name}} şarkıları radyoya, mikslere veya karışık çalmalara eklenmeyecek.",
 				"genreRecommendedMessage": "{{name}} şarkıları yeniden radyoya, mikslere ve karışık çalmalara eklenebilir.",
-				"unrecommendedAlbumsHeading_one": "Önerilmeyen {{count}} albüm",
-				"unrecommendedAlbumsHeading_other": "Önerilmeyen {{count}} albüm",
-				"unrecommendedGenresHeading_one": "Önerilmeyen {{count}} tür",
-				"unrecommendedGenresHeading_other": "Önerilmeyen {{count}} tür",
 				"clearAll": "Listeyi temizle",
 				"clearAllConfirmTitle": "Tüm liste temizlensin mi?",
 				"clearAllConfirmDescription": "Bu sunucudaki her gizli şarkı ve engellenen sanatçı yeniden çalınacak; radyo, miksler ve karışık çalmalar yeniden her şeyi içerebilecek.",
-				"clearAllSuccessMessage": "Liste temizlendi."
+				"clearAllSuccessMessage": "Liste temizlendi.",
+				"blockedArtistsHeading_one": "{{count}} engellenen sanatçı",
+				"blockedArtistsHeading_other": "{{count}} engellenen sanatçı",
+				"hiddenTracksHeading_one": "{{count}} gizlenen şarkı",
+				"hiddenTracksHeading_other": "{{count}} gizlenen şarkı",
+				"unrecommendedArtistsHeading_one": "Önerilmeyen {{count}} sanatçı",
+				"unrecommendedArtistsHeading_other": "Önerilmeyen {{count}} sanatçı",
+				"unrecommendedTracksHeading_one": "Önerilmeyen {{count}} şarkı",
+				"unrecommendedTracksHeading_other": "Önerilmeyen {{count}} şarkı",
+				"unrecommendedAlbumsHeading_one": "Önerilmeyen {{count}} albüm",
+				"unrecommendedAlbumsHeading_other": "Önerilmeyen {{count}} albüm",
+				"unrecommendedGenresHeading_one": "Önerilmeyen {{count}} tür",
+				"unrecommendedGenresHeading_other": "Önerilmeyen {{count}} tür"
 			},
 			"tracks": {
 				"addToFavorites": "Favorilere ekle",
@@ -2602,17 +2610,14 @@
 				"alreadyInPlaylistMessage": "Zaten “{{name}}” listesinde",
 				"selectMultiple": "Birden fazla seç",
 				"selection": {
-					"selectedCount_one": "{{count}} seçildi",
-					"selectedCount_other": "{{count}} seçildi",
 					"selectAll": "Tümünü seç",
-					"deselectAll": "Tüm seçimi kaldır"
+					"deselectAll": "Tüm seçimi kaldır",
+					"selectedCount_one": "{{count}} seçildi",
+					"selectedCount_other": "{{count}} seçildi"
 				},
 				"removeFromPlaylist": "Çalma listesinden kaldır",
 				"playNext": "Sıradaki olarak çal",
 				"addToQueue": "Kuyruğa ekle",
-				"goToArtist": "Sanatçıya git",
-				"goToArtist_one": "Sanatçıya git",
-				"goToArtist_other": "Sanatçılara git",
 				"goToAlbum": "Albüme git",
 				"rate": "Puanla",
 				"share": "Paylaş",
@@ -2682,7 +2687,9 @@
 					"unknownDuration": "Bilinmiyor",
 					"neverPlayed": "Hiç",
 					"lastPlayedDistance": "{{distance}} önce"
-				}
+				},
+				"goToArtist_one": "Sanatçıya git",
+				"goToArtist_other": "Sanatçılara git"
 			},
 			"player": {
 				"title": "Şu an çalıyor",
@@ -2760,8 +2767,6 @@
 				"sleepTimerOff": "Kapalı",
 				"sleepTimerEndOfTrack": "Parçanın sonunda",
 				"sleepTimerEndOfChapter": "Bölümün sonunda",
-				"sleepTimerMinutes_one": "{{count}} dakika",
-				"sleepTimerMinutes_other": "{{count}} dakika",
 				"sleepTimerActive": "Uyku zamanlayıcısı · {{label}}",
 				"sleepTimerCustom": "Özel",
 				"sleepTimerHours": "Saat",
@@ -2815,12 +2820,12 @@
 				"outputAirPlay": "AirPlay",
 				"outputAirPlayHint": "Ağındaki hoparlörler ve TV'ler",
 				"outputCastingUnavailable": "Chromecast ve ağ hoparlörleri bu kitaplığı henüz bu cihazdan çalamıyor.",
-				"outputCastingUseAirPlay": "Bir hoparlörde veya TV'de çalmak için AirPlay kullan."
+				"outputCastingUseAirPlay": "Bir hoparlörde veya TV'de çalmak için AirPlay kullan.",
+				"sleepTimerMinutes_one": "{{count}} dakika",
+				"sleepTimerMinutes_other": "{{count}} dakika"
 			},
 			"shares": {
 				"title": "Paylaşımlar",
-				"visitCount_one": "{{count}} ziyaret",
-				"visitCount_other": "{{count}} ziyaret",
 				"editShare": "Paylaşımı düzenle",
 				"deleteShare": "Paylaşımı sil",
 				"editShareSuccessMessage": "Paylaşım güncellendi",
@@ -2850,7 +2855,9 @@
 				"create": "Bağlantı oluştur",
 				"formatReadOnly": "Biçim: {{format}} · {{bitrate}} kbps",
 				"formatReadOnlyNoBitRate": "Biçim: {{format}}",
-				"formatReadOnlyHelp": "Paylaşım oluşturulduktan sonra biçim değiştirilemez."
+				"formatReadOnlyHelp": "Paylaşım oluşturulduktan sonra biçim değiştirilemez.",
+				"visitCount_one": "{{count}} ziyaret",
+				"visitCount_other": "{{count}} ziyaret"
 			},
 			"libraries": {
 				"title": "Kitaplıklar",
@@ -2859,9 +2866,9 @@
 				"empty": "Kullanılabilir kitaplık yok",
 				"pickOneOrMore": "Bir veya daha fazlasını seç",
 				"selectionSeparator": ",",
+				"searchCoversAll": "Arama yine de tüm kitaplıklarda yapılır.",
 				"selectionMore_one": "+{{count}}",
-				"selectionMore_other": "+{{count}}",
-				"searchCoversAll": "Arama yine de tüm kitaplıklarda yapılır."
+				"selectionMore_other": "+{{count}}"
 			},
 			"servers": {
 				"oidcToggleHelp": "Bu sunucuya parola yerine önündeki kimlik sağlayıcısı üzerinden giriş yap. Bir sonraki girişten itibaren geçerlidir.",
@@ -2993,28 +3000,12 @@
 					"removeErrorMessage": "Çevrimdışı indirmeler kaldırılırken bir hata oluştu",
 					"removingDownloads": "İndirmeler kaldırılıyor…",
 					"removeConfirmTitle": "Çevrimdışı indirmeler kaldırılsın mı?",
+					"removeConfirmAction": "Kaldır",
 					"removeConfirmDescription_one": "İndirilen {{count}} şarkı bu cihazdan silinecek. Başka bir albümde veya çalma listesinde de kayıtlı olan şarkılar korunur.",
-					"removeConfirmDescription_other": "İndirilen {{count}} şarkı bu cihazdan silinecek. Başka bir albümde veya çalma listesinde de kayıtlı olan şarkılar korunur.",
-					"removeConfirmAction": "Kaldır"
+					"removeConfirmDescription_other": "İndirilen {{count}} şarkı bu cihazdan silinecek. Başka bir albümde veya çalma listesinde de kayıtlı olan şarkılar korunur."
 				},
 				"favorites": "Favoriler",
-				"album_one": "Albüm",
-				"album_other": "Albümler",
-				"artist_one": "Sanatçı",
-				"artist_other": "Sanatçılar",
-				"playlist_one": "Çalma listesi",
-				"playlist_other": "Çalma listeleri",
-				"podcast_one": "Podcast",
-				"podcast_other": "Podcast'ler",
-				"radioStation_one": "Radyo istasyonu",
-				"radioStation_other": "Radyo istasyonları",
-				"folder_one": "Klasör",
-				"folder_other": "Klasörler",
 				"playlistFolder": "Çalma listesi klasörü",
-				"playlistCount_one": "{{count}} çalma listesi",
-				"playlistCount_other": "{{count}} çalma listesi",
-				"song_one": "Şarkı",
-				"song_other": "Şarkılar",
 				"filters": {
 					"albums": "Albümler",
 					"artists": "Sanatçılar",
@@ -3032,17 +3023,9 @@
 				"seeAll": "Tümünü gör",
 				"noData": "Boş",
 				"noDataOffline": "Çevrimdışı kullanılabilir bir şey yok",
-				"albumCount_one": "{{count}} albüm",
-				"albumCount_other": "{{count}} albüm",
-				"songCount_one": "{{count}} şarkı",
-				"songCount_other": "{{count}} şarkı",
 				"toastSuccessTitle": "Başarılı",
 				"toastErrorTitle": "Hata",
 				"toastInfoTitle": "Dikkat",
-				"addedToQueueMessage_one": "Kuyruğa 1 şarkı eklendi",
-				"addedToQueueMessage_other": "Kuyruğa {{count}} şarkı eklendi",
-				"addedToPlayNextMessage_one": "1 şarkı sıradaki olarak eklendi",
-				"addedToPlayNextMessage_other": "{{count}} şarkı sıradaki olarak eklendi",
 				"rateSuccessMessage": "Puan verildi",
 				"rateErrorMessage": "Puan verilirken bir hata oluştu",
 				"shareUrlCopiedMessage": "Paylaşım URL'si panoya kopyalandı",
@@ -3079,7 +3062,31 @@
 					"EB",
 					"ZB",
 					"YB"
-				]
+				],
+				"album_one": "Albüm",
+				"album_other": "Albümler",
+				"artist_one": "Sanatçı",
+				"artist_other": "Sanatçılar",
+				"playlist_one": "Çalma listesi",
+				"playlist_other": "Çalma listeleri",
+				"podcast_one": "Podcast",
+				"podcast_other": "Podcast'ler",
+				"radioStation_one": "Radyo istasyonu",
+				"radioStation_other": "Radyo istasyonları",
+				"folder_one": "Klasör",
+				"folder_other": "Klasörler",
+				"playlistCount_one": "{{count}} çalma listesi",
+				"playlistCount_other": "{{count}} çalma listesi",
+				"song_one": "Şarkı",
+				"song_other": "Şarkılar",
+				"albumCount_one": "{{count}} albüm",
+				"albumCount_other": "{{count}} albüm",
+				"songCount_one": "{{count}} şarkı",
+				"songCount_other": "{{count}} şarkı",
+				"addedToQueueMessage_one": "Kuyruğa 1 şarkı eklendi",
+				"addedToQueueMessage_other": "Kuyruğa {{count}} şarkı eklendi",
+				"addedToPlayNextMessage_one": "1 şarkı sıradaki olarak eklendi",
+				"addedToPlayNextMessage_other": "{{count}} şarkı sıradaki olarak eklendi"
 			},
 			"localLibrary": {
 				"unsupported": "Yerel kitaplık bu işlemi desteklemiyor"
@@ -3093,12 +3100,6 @@
 				"pruning": "Temizleniyor…",
 				"finishing": "Neredeyse bitti…",
 				"countLabel": "{{processed}} / {{total}} parça",
-				"folderCountLabel_one": "{{count}} klasör tarandı",
-				"folderCountLabel_other": "{{count}} klasör tarandı",
-				"partialScanWarning_one": "{{count}} klasör okunamadı, bu yüzden kitaplığın eksik olabilir. Hiçbir şey kaldırılmadı; sunucuya ulaşılabildiğinde yeniden taramayı dene.",
-				"partialScanWarning_other": "{{count}} klasör okunamadı, bu yüzden kitaplığın eksik olabilir. Hiçbir şey kaldırılmadı; sunucuya ulaşılabildiğinde yeniden taramayı dene.",
-				"hiddenFoldersNotice_one": "{{count}} klasör bir .ignore, .ndignore veya .nomedia dosyasıyla gizlendiği için kitaplığının dışında bırakıldı. Geri getirmek için o dosyayı sil ve yeniden tara.",
-				"hiddenFoldersNotice_other": "{{count}} klasör bir .ignore, .ndignore veya .nomedia dosyasıyla gizlendiği için kitaplığının dışında bırakıldı. Geri getirmek için bu dosyaları sil ve yeniden tara.",
 				"errorTitle": "Kitaplığın oluşturulamadı",
 				"errors": {
 					"meteredNetwork": "Tarama yalnızca Wi-Fi olarak ayarlı ve mobil veridesin. Wi-Fi'a bağlan veya Ayarlar → Müzik kitaplığı bölümünden yalnızca Wi-Fi ayarını kapat.",
@@ -3112,7 +3113,13 @@
 				},
 				"retry": "Tekrar dene",
 				"continue": "Yine de devam et",
-				"stop": "Taramayı durdur"
+				"stop": "Taramayı durdur",
+				"folderCountLabel_one": "{{count}} klasör tarandı",
+				"folderCountLabel_other": "{{count}} klasör tarandı",
+				"partialScanWarning_one": "{{count}} klasör okunamadı, bu yüzden kitaplığın eksik olabilir. Hiçbir şey kaldırılmadı; sunucuya ulaşılabildiğinde yeniden taramayı dene.",
+				"partialScanWarning_other": "{{count}} klasör okunamadı, bu yüzden kitaplığın eksik olabilir. Hiçbir şey kaldırılmadı; sunucuya ulaşılabildiğinde yeniden taramayı dene.",
+				"hiddenFoldersNotice_one": "{{count}} klasör bir .ignore, .ndignore veya .nomedia dosyasıyla gizlendiği için kitaplığının dışında bırakıldı. Geri getirmek için o dosyayı sil ve yeniden tara.",
+				"hiddenFoldersNotice_other": "{{count}} klasör bir .ignore, .ndignore veya .nomedia dosyasıyla gizlendiği için kitaplığının dışında bırakıldı. Geri getirmek için bu dosyaları sil ve yeniden tara."
 			},
 			"serverSwitch": {
 				"title": "Sunucu değiştiriliyor",
@@ -3168,10 +3175,6 @@
 				},
 				"downloaded": "İndirilenler",
 				"emptyLibrary": "Bu kitaplıkta henüz kitap yok.",
-				"bookCount_one": "{{count}} kitap",
-				"bookCount_other": "{{count}} kitap",
-				"chapterCount_one": "{{count}} bölüm",
-				"chapterCount_other": "{{count}} bölüm",
 				"chapters": "Bölümler",
 				"narratedBy": "Anlatan: {{narrator}}",
 				"seriesSequence": "{{series}} #{{sequence}}",
@@ -3209,7 +3212,11 @@
 					"finished": "Bitti",
 					"genre": "Tür: {{genre}}",
 					"narrator": "Anlatıcı: {{narrator}}"
-				}
+				},
+				"bookCount_one": "{{count}} kitap",
+				"bookCount_other": "{{count}} kitap",
+				"chapterCount_one": "{{count}} bölüm",
+				"chapterCount_other": "{{count}} bölüm"
 			},
 			"wear": {
 				"tapToPlay": {
@@ -3295,6 +3302,10 @@
 				"apiKeyUsernameUnknown": "Sunucu API anahtarını kabul etti ama hangi hesaba ait olduğunu söylemedi. Bunun yerine parolanla giriş yap.",
 				"apiKeyRequired": "Bu sunucu uygulamalardan parola kabul etmiyor. Ayarlarından bir API anahtarı oluştur ve onunla giriş yap.",
 				"apiKeyServerHelp": "Bu sunucuda API anahtarı nasıl alınır",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Bu bir parola değil, bir API anahtarına benziyor. Wavio API anahtarıyla girişe geçti: kullanmak için Giriş yap'a dokun.",
 				"oidcToggle": "Çoklu oturum açma (OpenID Connect)",
 				"oidcToggleHelp": "Parola yerine sunucunun önündeki kimlik sağlayıcısı üzerinden giriş yap. Sunucu bunu duyurduğunda otomatik olarak açılır.",
