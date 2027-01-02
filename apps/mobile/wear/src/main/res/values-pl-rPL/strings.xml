@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Watch screen: keep it short -->
+  <string name="nothing_playing">Nic nie gra</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="open_on_phone">Otwórz Wavio na swoim telefonie</string>
+  <!-- Watch screen, two lines at most: nobody is signed in to Wavio on the phone -->
+  <string name="sign_in_on_phone">Zaloguj się do Wavio na telefonie</string>
+  <!-- Watch screen, one line: tapping the notification on the phone starts the music. Keep it short -->
+  <string name="tap_on_phone">Dotknij, aby grać na telefonie</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="phone_unreachable">Nie można połączyć się z telefonem</string>
+  <!-- Watch screen, shown when the phone has no Wavio, or one too old for the watch app -->
+  <string name="phone_app_missing">Zainstaluj lub zaktualizuj Wavio na telefonie</string>
+  <!-- Watch button: opens the Play Store or the download page on the phone. Keep it short -->
+  <string name="phone_app_open">Otwórz w telefonie</string>
+  <!-- Replaces the text of that button once the page is open on the phone. Keep it short -->
+  <string name="phone_app_opened">Sprawdź swój telefon</string>
+  <string name="unknown_track">Nieznany utwór</string>
+  <!-- Watch button: one word if possible -->
+  <string name="queue">Kolejka</string>
+  <string name="queue_empty">Kolejka jest pusta</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_play">Odtwórz</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_pause">Wstrzymaj</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_next">Następny utwór</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_previous">Poprzedni utwór</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_shuffle">Losuj</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_repeat">Powtórz</string>
+  <!-- Read aloud by the screen reader: shuffle is on -->
+  <string name="state_on">Włączone</string>
+  <!-- Read aloud by the screen reader: shuffle or repeat is off -->
+  <string name="state_off">Wyłączony</string>
+  <!-- Read aloud by the screen reader: repeat the whole queue -->
+  <string name="state_repeat_all">Wszystkie utwory</string>
+  <!-- Read aloud by the screen reader: repeat the current track -->
+  <string name="state_repeat_one">Ten utwór</string>
+</resources>

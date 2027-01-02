@@ -113,6 +113,8 @@
 				"songPathDescription": "Pasa gradualmente de una canción a otra",
 				"smartPlaylistTitle": "Lista de reproducción inteligente",
 				"smartPlaylistDescription": "Crea una lista de reproducción que se actualice automáticamente según unas reglas",
+				"queueStyleTitle": "Estilo de cola",
+				"queueStyleDescription": "Elige las canciones que Wavio añade a tu cola mientras escuchas",
 				"internetRadioStationTitle": "Emisora de radio por Internet",
 				"internetRadioStationDescription": "Crea una emisora de radio por Internet que puedas escuchar en streaming desde la aplicación",
 				"podcastChannelTitle": "Canal de podcasts",
@@ -828,6 +830,14 @@
 				"matchAny": "Coincida con cualquier",
 				"atLeastOneRule": "Añade al menos una regla",
 				"valuePlaceholder": "Valor",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "Mín.",
 				"rangeMax": "Max",
 				"boolValue": "Valor",
@@ -1185,6 +1195,28 @@
 							"refreshed": "Funcionalidades actualizadas",
 							"libraryAnalyzed_one": "{{count}} pista analizada",
 							"libraryAnalyzed_other": "{{count}} canciones analizadas"
+						},
+						"analysis": {
+							"label": "Analizar biblioteca",
+							"description": "AudioMuse-AI escucha las canciones que no ha analizado todavía.",
+							"action": "Analizar",
+							"running": "Analizando biblioteca",
+							"albums": "Álbumes: {{done}} / {{total}}",
+							"finishing": "Terminando",
+							"inProgress": "En curso",
+							"cancelAction": "Parar",
+							"confirmTitle": "¿Analizar tu biblioteca?",
+							"confirmDescription": "Esto se ejecuta en tu servidor AudioMuse-AI y utiliza gran parte de su procesador. El primer análisis de una biblioteca grande puede tardar muchas horas. Puedes salir de esta pantalla mientras se ejecuta.",
+							"cancelConfirmTitle": "¿Detener el análisis?",
+							"cancelConfirmDescription": "Los sonidos analizados hasta el momento son altos, y el siguiente análisis recoge desde ahí. Cualquier otra cosa de AudioMuse-AI se está ejecutando también.",
+							"started": "Análisis de biblioteca iniciado",
+							"busy": "AudioMuse-AI ya está ocupado con otra tarea. Inténtalo de nuevo una vez terminado.",
+							"succeeded": "Análisis de biblioteca finalizado",
+							"failed": "El análisis de la biblioteca falló. Revisa AudioMuse-AI por la razón.",
+							"stopped": "Análisis de la biblioteca detenido",
+							"ended": "El análisis de la biblioteca ya no se está ejecutando",
+							"startFailed": "No se pudo iniciar el análisis de la biblioteca.",
+							"cancelFailed": "No se pudo detener el análisis de la biblioteca."
 						},
 						"fingerprint": {
 							"title": "Huella acústica",
@@ -2020,6 +2052,7 @@
 					"title": "Reproducción",
 					"endlessPlaybackLabel": "Reproducción sin fin",
 					"endlessPlaybackDescription": "Cuando se acabe la lista de reproducción, añade automáticamente canciones similares para que la música siga sonando.",
+					"endlessPlaybackStyleDescription": "Cuando la cola termine, automáticamente añade pistas en tu estilo de cola ({{style}}) para mantener la música reproducida.",
 					"playerAudioQualityLabel": "Calidad de audio en el reproductor",
 					"playerAudioQualityDescription": "Mostrar el formato de origen, la velocidad de bits y la frecuencia de muestreo de la pista actual en la pantalla de reproducción, incluso cuando el servidor la esté transcodificando.",
 					"playerRatingLabel": "Valoración con estrellas en el reproductor",
@@ -2404,6 +2437,62 @@
 				"endsAround": "La cola termina más o menos en {{time}} · {{remaining}} a la izquierda",
 				"sleepStopsAt": "El temporizador de apagado automático detiene la reproducción cuando quedan {{time}} · {{remaining}} restantes",
 				"sleepStopsAround": "El temporizador de apagado automático detiene la reproducción cuando quedan aproximadamente {{time}} · {{remaining}} restantes"
+			},
+			"queueStyle": {
+				"title": "Estilo de cola",
+				"toggleLabel": "Usar un estilo de cola",
+				"action": "Estilo",
+				"buttonOff": "Estilo de cola, apagado",
+				"buttonActive": "Estilo de cola, en: {{style}}",
+				"buttonPaused": "Estilo de cola, activado, pero pausado: {{style}}",
+				"addedLabel": "Añadido por tu estilo de cola",
+				"status": {
+					"off": "Apagado. La reproducción interminable y la radio añaden canciones similares.",
+					"end": "Añadiendo canciones cuando termine la cola.",
+					"notMusic": "Pausa: sólo funciona mientras se reproduce la música.",
+					"offline": "Pausado: necesita una conexión con tu servidor.",
+					"nothingLeft": "Nada que añadir: las canciones van entre dos de las suyas, y no queda nada entre ellas.",
+					"nothingSelected": "Sólo la radio utiliza este estilo por ahora. Elige abajo dónde añadir canciones.",
+					"repeatOne": "Pausado mientras una canción está en repetición.",
+					"repeatAll": "Pausado: con la cola en repetir, las canciones sólo pueden ser añadidas entre las suyas.",
+					"jukebox": "Pausa: con el jukebox, las canciones sólo pueden ser añadidas cuando la cola termine.",
+					"jukeboxRepeatAll": "Pausa: con el jukebox, las canciones sólo pueden ser añadidas cuando la cola termine, y está en repetición.",
+					"between_one": "Añadiendo una canción {{count}} entre la tuya.",
+					"between_other": "Añadiendo canciones {{count}} entre el tuyo.",
+					"betweenAndEnd_one": "Añadiendo canción {{count}} entre tuyos, y más cuando termine la cola.",
+					"betweenAndEnd_other": "Añadiendo canciones {{count}} entre el tuyo, y más cuando termine la cola."
+				},
+				"styles": {
+					"similar": {
+						"label": "Similar",
+						"description": "Canciones que van bien con la jugando"
+					},
+					"sameArtist": {
+						"label": "Mismo artista",
+						"description": "Más canciones del artista tocando"
+					},
+					"sameDecade": {
+						"label": "Misma década",
+						"description": "Canciones de los mismos años, en el mismo género primero",
+						"unavailable": "Tu servidor no puede elegir canciones por año"
+					},
+					"eclectic": {
+						"label": "Ecléctica",
+						"description": "Selecciones menos obvias, de un artista diferente cada vez"
+					},
+					"path": {
+						"label": "Ruta suavizada",
+						"description": "Canciones que conducen gradualmente de uno de los tuyos a otro",
+						"unavailable": "Necesita un servidor con análisis sónicos, como AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Dónde añadir canciones",
+				"betweenLabel": "Entre tus canciones",
+				"betweenDescription": "Cuántos añadir después de cada una de tus canciones",
+				"betweenJukebox": "No disponible mientras se juega en el jukebox",
+				"betweenOff": "Apagado",
+				"endLabel": "Cuando termine la cola",
+				"endDescription": "Mantén la reproducción de la música. Esta es la configuración de reproducción sin fines."
 			},
 			"fileDeletion": {
 				"dangerZone": "Acciones peligrosas",
@@ -3128,6 +3217,15 @@
 				"bookCount_other": "{{count}} libros",
 				"chapterCount_one": "Capítulo {{count}}",
 				"chapterCount_other": "Capítulos {{count}}"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Toca para jugar desde tu reloj",
+					"title": "Toca para jugar",
+					"text": "Inicia la música desde tu reloj",
+					"action": "Jugar",
+					"starting": "Iniciando reproducción"
+				}
 			}
 		},
 		"auth": {
@@ -3204,6 +3302,10 @@
 				"apiKeyUsernameUnknown": "El servidor aceptó la clave API pero no dijo a qué cuenta pertenece. Inicie sesión con su contraseña en su lugar.",
 				"apiKeyRequired": "Este servidor no acepta las contraseñas de las aplicaciones. Cree una clave API en su configuración y inicie sesión con ella.",
 				"apiKeyServerHelp": "Cómo obtener una clave API en este servidor",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Esto parece una clave API, no una contraseña. Wavio cambió a la clave API: pulse Inicio de sesión para usarla.",
 				"oidcToggle": "Inicio de sesión único (OpenID Connect)",
 				"oidcToggleHelp": "Inicie sesión a través del proveedor de identidad frente a su servidor en lugar de con una contraseña. Se activa automáticamente cuando el servidor lo anuncia.",
@@ -3216,7 +3318,7 @@
 				"oidcTokenRejected": "Iniciado sesión, pero el proxy del servidor rechazó el token de acceso. Compruebe que el proxy acepte los tokens emitidos a Wavio (público y emisor).",
 				"oidcProxyRedirected": "El proxy del servidor respondió con una página de inicio de sesión en lugar de aceptar el token de acceso. Configurarlo para aceptar tokens de portador en /rest.",
 				"oidcExtAuthMissing": "El proxy aceptó su inicio de sesión, pero el servidor no confió en el usuario que transmitió. En Navidrome, agregue la dirección del proxy a ExtAuth.TrustedSources.",
-				"oidcNoServerAccount": "Has iniciado sesión, pero el servidor aún no tiene cuenta para ti. Abra la página web del servidor una vez a través de su proxy para crearla, luego vuelva a intentarlo.",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "Sesión iniciada, pero no se pudo decir qué cuenta de servidor es suya. Compruebe que su proxy pase en el mismo nombre de usuario que utiliza el servidor.",
 				"oidcSessionExpiredTitle": "Cerrado sesión",
 				"oidcSessionExpired": "Tu sesión de inicio de sesión ha terminado. Inicia sesión de nuevo para continuar.",

@@ -113,6 +113,8 @@
 				"songPathDescription": "Gleite sanft von einem Lied zum nächsten, Schritt für Schritt",
 				"smartPlaylistTitle": "Intelligente Wiedergabeliste",
 				"smartPlaylistDescription": "Erstelle eine Wiedergabeliste, die sich anhand von Regeln automatisch aktualisiert",
+				"queueStyleTitle": "Warteschlangenstil",
+				"queueStyleDescription": "Wähle die Songs aus, die Wavio zu deiner Warteschlange hinzufügt während du hörst",
 				"internetRadioStationTitle": "Internetradiosender",
 				"internetRadioStationDescription": "Erstelle einen Internetradiosender, den Du über die App streamen kannst",
 				"podcastChannelTitle": "Podcast-Kanal",
@@ -828,6 +830,14 @@
 				"matchAny": "Entspricht beliebigen",
 				"atLeastOneRule": "Fügen Sie mindestens eine Regel hinzu",
 				"valuePlaceholder": "Wert",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "Min",
 				"rangeMax": "Max",
 				"boolValue": "Wert",
@@ -1185,6 +1195,28 @@
 							"refreshed": "Funktionen aktualisiert",
 							"libraryAnalyzed_one": "{{count}} Titel analysiert",
 							"libraryAnalyzed_other": "{{count}} analysierte Titel"
+						},
+						"analysis": {
+							"label": "Bibliothek analysieren",
+							"description": "AudioMuse-AI hört auf die Songs, die es noch nicht analysiert hat.",
+							"action": "Analysieren",
+							"running": "Bibliothek wird analysiert",
+							"albums": "Alben: {{done}} / {{total}}",
+							"finishing": "Beendet",
+							"inProgress": "In Bearbeitung",
+							"cancelAction": "Stoppen",
+							"confirmTitle": "Bibliothek analysieren?",
+							"confirmDescription": "Dies läuft auf Ihrem AudioMuse-AI-Server und verwendet viele seiner Prozessoren. Die erste Analyse einer großen Bibliothek kann viele Stunden dauern. Sie können diesen Bildschirm verlassen, während er ausgeführt wird.",
+							"cancelConfirmTitle": "Schluss mit der Analyse?",
+							"cancelConfirmDescription": "Die bisher analysierten Songs werden beibehalten, und die nächste Analyse nimmt von dort ab und alles andere läuft auch mit der AudioMuse-AI.",
+							"started": "Bibliotheksanalyse gestartet",
+							"busy": "AudioMuse-AI ist bereits mit einer anderen Aufgabe beschäftigt. Versuchen Sie es erneut, sobald es fertig ist.",
+							"succeeded": "Analyse der Bibliothek abgeschlossen",
+							"failed": "Die Bibliotheksanalyse ist fehlgeschlagen. Überprüfen Sie die AudioMuse-AI aus dem Grund.",
+							"stopped": "Bibliotheksanalyse gestoppt",
+							"ended": "Die Bibliotheksanalyse wird nicht mehr ausgeführt",
+							"startFailed": "Die Bibliotheksanalyse konnte nicht gestartet werden.",
+							"cancelFailed": "Die Bibliotheksanalyse konnte nicht beendet werden."
 						},
 						"fingerprint": {
 							"title": "Schallfingerabdruck",
@@ -2020,6 +2052,7 @@
 					"title": "Wiedergabe",
 					"endlessPlaybackLabel": "Endlosschleife",
 					"endlessPlaybackDescription": "Wenn die Wiedergabeliste zu Ende ist, werden automatisch ähnliche Titel hinzugefügt, damit die Musik weiterläuft.",
+					"endlessPlaybackStyleDescription": "Wenn die Warteschlange beendet ist, fügen Sie automatisch Titel in Ihrem Warteschlangenstil ein ({{style}}), um die Musik spielen zu lassen.",
 					"playerAudioQualityLabel": "Audioqualität im Player",
 					"playerAudioQualityDescription": "Zeige das Quellformat, die Bitrate und die Abtastrate des aktuellen Titels auf dem Wiedergabebildschirm an, auch wenn der Server ihn gerade transkodiert.",
 					"playerRatingLabel": "Sternbewertung im Player",
@@ -2404,6 +2437,62 @@
 				"endsAround": "Die Warteschlange endet bei etwa {{time}} · {{remaining}} links",
 				"sleepStopsAt": "Der Sleep-Timer stoppt die Wiedergabe bei {{time}} · {{remaining}} verbleibend",
 				"sleepStopsAround": "Der Sleep-Timer beendet die Wiedergabe, wenn noch etwa {{time}} · {{remaining}} übrig sind"
+			},
+			"queueStyle": {
+				"title": "Warteschlangenstil",
+				"toggleLabel": "Stil der Warteschlange verwenden",
+				"action": "Stil",
+				"buttonOff": "Warteschlange, aus",
+				"buttonActive": "Warteschlange-Stil: {{style}}",
+				"buttonPaused": "Warteschlange, aber pausiert: {{style}}",
+				"addedLabel": "Durch Ihren Warteschlangenstil hinzugefügt",
+				"status": {
+					"off": "Aus. Endlose Wiedergabe und Radio fügen ähnliche Songs hinzu.",
+					"end": "Füge Lieder hinzu, wenn die Warteschlange endet.",
+					"notMusic": "Pausiert: funktioniert nur, während die Musik spielt.",
+					"offline": "Pausiert: benötigt eine Verbindung zu Ihrem Server.",
+					"nothingLeft": "Nichts hinzuzufügen: Songs gehen zwischen zwei Ihrer eigenen, und es gibt keine mehr zu gehen zwischen.",
+					"nothingSelected": "Nur Radio verwendet diesen Stil im Moment. Wählen Sie unten aus, wo Sie Lieder hinzufügen möchten.",
+					"repeatOne": "Pausiert, während ein Lied wiederholt wird.",
+					"repeatAll": "Pausiert: mit der Warteschlange bei Wiederholung, können Lieder nur zwischen Ihrem hinzugefügt werden.",
+					"jukebox": "Pausiert: mit der Jukebox können Lieder erst hinzugefügt werden, wenn die Warteschlange endet.",
+					"jukeboxRepeatAll": "Pausiert: mit der Jukebox können Lieder nur hinzugefügt werden, wenn die Warteschlange beendet ist, und es wird wiederholt.",
+					"between_one": "Füge {{count}} Lied zwischen dir hinzu.",
+					"between_other": "Fügen Sie {{count}} Lieder zwischen Ihren hinzu.",
+					"betweenAndEnd_one": "Füge {{count}} Lied zwischen dir und mehr hinzu, wenn die Warteschlange endet.",
+					"betweenAndEnd_other": "Füge {{count}} Lieder zwischen dir und mehr hinzu, wenn die Warteschlange endet."
+				},
+				"styles": {
+					"similar": {
+						"label": "Ähnlich",
+						"description": "Lieder die gut mit dem abgespielt werden"
+					},
+					"sameArtist": {
+						"label": "Gleicher Künstler",
+						"description": "Weitere Songs des Künstlers spielen"
+					},
+					"sameDecade": {
+						"label": "Gleiches Jahrzehnt",
+						"description": "Lieder aus den gleichen Jahren, im gleichen Genre zuerst",
+						"unavailable": "Ihr Server kann Lieder nicht von Jahr zu Jahr auswählen"
+					},
+					"eclectic": {
+						"label": "Eklektisch",
+						"description": "Weniger offensichtliche Picks, von einem anderen Künstler jedes Mal"
+					},
+					"path": {
+						"label": "Glatter Pfad",
+						"description": "Lieder die Schritt für Schritt von einem Ihrer zum nächsten führen",
+						"unavailable": "Benötigt einen Server mit Klanganalyse, wie AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Wo können Titel hinzugefügt werden",
+				"betweenLabel": "Zwischen Ihren Liedern",
+				"betweenDescription": "Wie viele nach jedem Ihrer Songs hinzugefügt werden",
+				"betweenJukebox": "Während der Jukebox nicht verfügbar",
+				"betweenOff": "Aus",
+				"endLabel": "Wenn die Warteschlange endet",
+				"endDescription": "Behalten Sie die Musik abgespielt. Dies ist die Endlos-Wiedergabeeinstellung."
 			},
 			"fileDeletion": {
 				"dangerZone": "Gefährliche Aktionen",
@@ -3128,6 +3217,15 @@
 				"bookCount_other": "{{count}} Bücher",
 				"chapterCount_one": "{{count}} Kapitel",
 				"chapterCount_other": "{{count}} Kapitel"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Tippen, um von deiner Uhr zu spielen",
+					"title": "Zum Abspielen tippen",
+					"text": "Startet die Musik von deiner Uhr",
+					"action": "Abspielen",
+					"starting": "Wiedergabe starten"
+				}
 			}
 		},
 		"auth": {
@@ -3204,6 +3302,10 @@
 				"apiKeyUsernameUnknown": "Der Server akzeptierte den API-Schlüssel, sagte aber nicht, zu welchem Konto er gehört. Melde dich stattdessen mit deinem Passwort an.",
 				"apiKeyRequired": "Dieser Server akzeptiert keine Passwörter von Apps. Erstellen Sie einen API-Schlüssel in seinen Einstellungen und melden Sie sich stattdessen damit an.",
 				"apiKeyServerHelp": "Wie man einen API-Schlüssel auf diesem Server erhält",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Das sieht aus wie ein API-Schlüssel, kein Passwort. Wavio wechselte zu API-Schlüssel-Anmeldung: Tippe auf Anmelden, um ihn zu verwenden.",
 				"oidcToggle": "Single Sign-On (OpenID Connect)",
 				"oidcToggleHelp": "Melden Sie sich über den Identifikationsanbieter vor Ihrem Server an anstatt mit einem Passwort an. Wird automatisch eingeschaltet, wenn der Server darauf wirbt.",
@@ -3216,7 +3318,7 @@
 				"oidcTokenRejected": "Eingeloggt, aber der Proxy des Servers lehnte den Zugangs-Token ab. Überprüfen Sie, ob der Proxy Token akzeptiert, die an Wavio ausgestellt wurden (Publikum und Aussteller).",
 				"oidcProxyRedirected": "Der Proxy des Servers antwortete mit einer Anmeldeseite statt dem Access-Token zu akzeptieren. Konfiguriere ihn, um Token des Inhabers auf /rest zu akzeptieren.",
 				"oidcExtAuthMissing": "Der Proxy akzeptierte deine Anmeldung, aber der Server vertraute nicht dem übergebenen Benutzer. In Navidrome füge die Adresse des Proxys zu ExtAuth.TrustedSources hinzu.",
-				"oidcNoServerAccount": "Du bist angemeldet, aber der Server hat noch keinen Account für dich. Öffne die Webseite des Servers einmal durch deinen Proxy um sie zu erstellen und versuche es erneut.",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "Eingeloggt, aber konnte nicht angeben, welches Serverkonto Ihnen gehört. Überprüfen Sie, ob Ihr Proxy denselben Benutzernamen übergibt, den der Server verwendet.",
 				"oidcSessionExpiredTitle": "Abgemeldet",
 				"oidcSessionExpired": "Ihre einzige Anmeldesitzung ist beendet. Melden Sie sich erneut an, um fortzufahren.",

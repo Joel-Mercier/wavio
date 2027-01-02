@@ -113,6 +113,8 @@
 				"songPathDescription": "Переходите от одной песни к другой постепенно, шаг за шагом",
 				"smartPlaylistTitle": "Умный плейлист",
 				"smartPlaylistDescription": "Создай плейлист, который обновляется автоматически по заданным правилам",
+				"queueStyleTitle": "Стиль очереди",
+				"queueStyleDescription": "Выберите песни Wavio добавляемые в вашу очередь при прослушивании",
 				"internetRadioStationTitle": "Интернет-радио",
 				"internetRadioStationDescription": "Добавь радиостанцию, которую можно слушать прямо из приложения",
 				"podcastChannelTitle": "Подкаст",
@@ -862,6 +864,14 @@
 				"matchAny": "Соответствует любому",
 				"atLeastOneRule": "Добавьте хотя бы одно правило",
 				"valuePlaceholder": "Значение",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "Мин.",
 				"rangeMax": "Макс.",
 				"boolValue": "Значение",
@@ -1227,6 +1237,28 @@
 							"libraryAnalyzed_few": "{{count}} проанализированные треки",
 							"libraryAnalyzed_many": "{{count}} проанализированные треки",
 							"libraryAnalyzed_other": "{{count}} проанализированные треки"
+						},
+						"analysis": {
+							"label": "Анализ библиотеки",
+							"description": "AudioMuse-AI прослушивает песни, которые он еще не проанализировал и которые знают только об проанализированных песнях.",
+							"action": "Анализ",
+							"running": "Анализ библиотеки",
+							"albums": "Альбомы: {{done}} / {{total}}",
+							"finishing": "Завершение работы",
+							"inProgress": "Активные",
+							"cancelAction": "Остановить",
+							"confirmTitle": "Анализировать вашу библиотеку?",
+							"confirmDescription": "Это работает на вашем сервере AudioMuse-AI и использует много своего процессора. Первый анализ большой библиотеки может занять много часов. Вы можете покинуть этот экран, пока он запущен.",
+							"cancelConfirmTitle": "Остановить анализ?",
+							"cancelConfirmDescription": "Треки, проанализированные до сих пор, сохраняются, и следующий анализ подбирает оттуда. Остальные треки AudioMuse-AI тоже останавливаются.",
+							"started": "Анализ библиотеки начат",
+							"busy": "AudioMuse-AI уже занят другой задачей. Попробуйте еще раз, как только это будет сделано.",
+							"succeeded": "Анализ библиотеки завершен",
+							"failed": "Не удалось выполнить анализ библиотеки. Проверьте AudioMuse-AI по причине.",
+							"stopped": "Анализ библиотеки остановлен",
+							"ended": "Библиотечный анализ больше не запущен",
+							"startFailed": "Не удалось запустить анализ библиотеки.",
+							"cancelFailed": "Не удалось остановить анализ библиотеки."
 						},
 						"fingerprint": {
 							"title": "Звуковой отпечаток",
@@ -2142,6 +2174,7 @@
 					"title": "Воспроизведение",
 					"endlessPlaybackLabel": "Музыка нон-стоп",
 					"endlessPlaybackDescription": "Включать что-нибудь похожее, когда контент заканчивается.",
+					"endlessPlaybackStyleDescription": "Когда очередь закончится, автоматически добавляйте треки в ваш стиль очереди ({{style}}), чтобы сохранить воспроизведение музыки.",
 					"playerAudioQualityLabel": "Качество звука в плеере",
 					"playerAudioQualityDescription": "Отображать формат исходного файла, битрейт и частоту дискретизации текущего трека на экране воспроизведения, в том числе и в том случае, если сервер осуществляет его транскодирование.",
 					"playerRatingLabel": "Оценка звездами в плеере",
@@ -2540,6 +2573,66 @@
 				"endsAround": "Очередь заканчивается примерно на сайте {{time}} · {{remaining}}",
 				"sleepStopsAt": "Таймер сна остановит воспроизведение, когда останется {{time}} · {{remaining}}",
 				"sleepStopsAround": "Таймер сна останавливает воспроизведение примерно через {{time}} · {{remaining}} оставшегося времени"
+			},
+			"queueStyle": {
+				"title": "Стиль очереди",
+				"toggleLabel": "Использовать стиль очереди",
+				"action": "Стиль",
+				"buttonOff": "Стиль очереди, выкл",
+				"buttonActive": "Стиль очереди: {{style}}",
+				"buttonPaused": "Стиль очереди, на паузе: {{style}}",
+				"addedLabel": "Добавлен вашим стилем очереди",
+				"status": {
+					"off": "Выкл. Бесконечное воспроизведение и радио добавляют аналогичные песни.",
+					"end": "Добавляются треки при окончании очереди.",
+					"notMusic": "Пауза: работает только во время воспроизведения музыки.",
+					"offline": "Приостановлено: требуется соединение с сервером.",
+					"nothingLeft": "Нечего добавить: песни идут между двумя вашими собственными, и нет ни одного для того чтобы идти между ними.",
+					"nothingSelected": "Только радио использует этот стиль сейчас. Выберите ниже для добавления песен.",
+					"repeatOne": "Приостановлена, когда песня повторяется.",
+					"repeatAll": "Пауза: в очереди на повторение, песни могут быть добавлены только между вами.",
+					"jukebox": "Пауза: с джокебом песни могут быть добавлены только после окончания очереди.",
+					"jukeboxRepeatAll": "Пауза: с автоматом песни могут быть добавлены только после окончания очереди, и они повторяются.",
+					"between_one": "Добавление {{count}} песни между вами.",
+					"between_few": "Добавление {{count}} песен между вами.",
+					"between_many": "Добавление {{count}} песен между вами.",
+					"between_other": "Добавление {{count}} песен между вами.",
+					"betweenAndEnd_one": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_few": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_many": "Добавление {{count}} песен между вашими и более по окончании очереди.",
+					"betweenAndEnd_other": "Добавление {{count}} песен между вашими и более по окончании очереди."
+				},
+				"styles": {
+					"similar": {
+						"label": "Похожие",
+						"description": "Треки, которые хорошо ходят с одной игры"
+					},
+					"sameArtist": {
+						"label": "Тот же художник",
+						"description": "Больше песен от исполнителя, играющего"
+					},
+					"sameDecade": {
+						"label": "То же десятилетие",
+						"description": "Песни из тех же лет, в том же жанре первый",
+						"unavailable": "Ваш сервер не может выбрать песни по году"
+					},
+					"eclectic": {
+						"label": "Эклектика",
+						"description": "Менее очевидный выбор от разных художников каждый раз"
+					},
+					"path": {
+						"label": "Гладкий путь",
+						"description": "Песни, которые постепенно ведут от одного из ваших к следующему",
+						"unavailable": "Нужно сервер с звуковым анализом, таким как AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Где добавлять песни",
+				"betweenLabel": "Между вашими песнями",
+				"betweenDescription": "Сколько добавлять после каждой вашей песни",
+				"betweenJukebox": "Недоступно во время игры на автомате",
+				"betweenOff": "Выключено",
+				"endLabel": "Когда очередь заканчивается",
+				"endDescription": "Держите воспроизведение музыки. Это настройка бесконечного воспроизведения."
 			},
 			"fileDeletion": {
 				"dangerZone": "Опасные действия",
@@ -3336,6 +3429,15 @@
 				"chapterCount_few": "Главы {{count}}",
 				"chapterCount_many": "Главы {{count}}",
 				"chapterCount_other": "Главы {{count}}"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Нажмите, чтобы воспроизвести ваши часы",
+					"title": "Коснитесь, чтобы играть",
+					"text": "Запускает музыку с ваших часов",
+					"action": "Играть",
+					"starting": "Запуск воспроизведения"
+				}
 			}
 		},
 		"auth": {
@@ -3412,6 +3514,10 @@
 				"apiKeyUsernameUnknown": "Сервер принял API-ключ, но не говорил, какую учетную запись он принадлежат. Вместо этого войдите в свой пароль.",
 				"apiKeyRequired": "Этот сервер не принимает пароли из приложений. Создайте API-ключ в его настройках и войдите в него с помощью этого пароля.",
 				"apiKeyServerHelp": "Как получить API ключ на этом сервере",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Похоже, что ключ API, а не пароль. Вавио переключился на вход с API: нажмите «Войти», чтобы использовать его.",
 				"oidcToggle": "Единый вход (OpenID Connect)",
 				"oidcToggleHelp": "Войдите через поставщика идентификации перед сервером, а не с помощью пароля. Включается автоматически, когда сервер рекламирует его.",
@@ -3424,7 +3530,7 @@
 				"oidcTokenRejected": "Вход в систему, но прокси сервера отказал в доступе к токену. Проверьте, что прокси принимает токены, выданные Вавио (аудитория и эмитент).",
 				"oidcProxyRedirected": "Прокси сервера ответил со страницей входа в сеть вместо того, чтобы принять токен доступа. Настройте его на /rest.",
 				"oidcExtAuthMissing": "Прокси принял ваш вход, но сервер не доверяет пользователю. В Navidrome, добавьте адрес прокси-сервера в ExtAuth.TrustedSources.",
-				"oidcNoServerAccount": "Вы вошли в систему, но на сервере пока нет учетной записи для вас. Откройте веб-страницу сервера один раз через ваш прокси для его создания, а затем повторите попытку.",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "Вход в систему, но не могу сказать, какая учетная запись сервера ваш. Проверьте, что ваш прокси пароль используется сервером.",
 				"oidcSessionExpiredTitle": "Выполнен выход",
 				"oidcSessionExpired": "Ваш сеанс единого входа закончился. Войдите снова, чтобы продолжить.",

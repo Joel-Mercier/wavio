@@ -113,6 +113,8 @@
 				"songPathDescription": "Passe gradualmente de uma música para outra, um pequeno passo de cada vez",
 				"smartPlaylistTitle": "Lista de reprodução inteligente",
 				"smartPlaylistDescription": "Crie uma lista de reprodução que seja atualizada automaticamente com base em regras",
+				"queueStyleTitle": "Estilo da fila",
+				"queueStyleDescription": "Escolha as músicas Wavio adiciona à sua fila enquanto você escuta",
 				"internetRadioStationTitle": "Estação de rádio pela internet",
 				"internetRadioStationDescription": "Crie uma estação de rádio na internet que você possa ouvir pelo aplicativo",
 				"podcastChannelTitle": "Canal de podcast",
@@ -828,6 +830,14 @@
 				"matchAny": "Corresponder a qualquer um",
 				"atLeastOneRule": "Adicione pelo menos uma regra",
 				"valuePlaceholder": "Valor",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "Mín.",
 				"rangeMax": "Max",
 				"boolValue": "Valor",
@@ -1185,6 +1195,28 @@
 							"refreshed": "Recursos atualizados",
 							"libraryAnalyzed_one": "{{count}} faixa analisada",
 							"libraryAnalyzed_other": "{{count}} faixas analisadas"
+						},
+						"analysis": {
+							"label": "Analisar biblioteca",
+							"description": "O AudioMuse-AI escuta as músicas que ainda não foram analisadas. Seus recursos só sabem sobre músicas analisadas.",
+							"action": "Analisar",
+							"running": "Analisando biblioteca",
+							"albums": "Álbuns: {{done}} / {{total}}",
+							"finishing": "Concluindo",
+							"inProgress": "Em andamento",
+							"cancelAction": "Interromper",
+							"confirmTitle": "Analisar sua biblioteca?",
+							"confirmDescription": "Isto é executado no servidor do seu AudioMuse-AI e utiliza muitos de seu processador. A primeira análise de uma grande biblioteca pode levar muitas horas. Você pode sair dessa tela enquanto ela é executada.",
+							"cancelConfirmTitle": "Parar a análise?",
+							"cancelConfirmDescription": "As músicas analisadas até agora são mantidas, e a próxima análise pega de lá. Qualquer outra coisa que o AudioMuse-AI está sendo executado também.",
+							"started": "Análise da biblioteca iniciada",
+							"busy": "O AudioMuse-AI já está ocupado com outra tarefa. Tente novamente assim que terminar.",
+							"succeeded": "Análise da biblioteca concluída",
+							"failed": "A análise da biblioteca falhou. Verifique o AudioMuse-AI pelo motivo.",
+							"stopped": "Análise da biblioteca interrompida",
+							"ended": "A análise de biblioteca não está mais sendo executada",
+							"startFailed": "Não foi possível iniciar a análise da biblioteca.",
+							"cancelFailed": "Não foi possível interromper a análise da biblioteca."
 						},
 						"fingerprint": {
 							"title": "Impressão digital sonora",
@@ -2020,6 +2052,7 @@
 					"title": "Reprodução",
 					"endlessPlaybackLabel": "Reprodução contínua",
 					"endlessPlaybackDescription": "Quando a fila terminar, adicione automaticamente faixas semelhantes para que a música continue tocando.",
+					"endlessPlaybackStyleDescription": "Quando a fila terminar, adicione automaticamente faixas em seu estilo de fila ({{style}}) para manter a música tocando.",
 					"playerAudioQualityLabel": "Qualidade de áudio no reprodutor",
 					"playerAudioQualityDescription": "Exibir o formato de origem, a taxa de bits e a taxa de amostragem da faixa atual na tela de reprodução, inclusive quando o servidor estiver realizando a transcodificação.",
 					"playerRatingLabel": "Classificação por estrelas no reprodutor",
@@ -2404,6 +2437,62 @@
 				"endsAround": "A fila termina por volta de {{time}} · {{remaining}} restantes",
 				"sleepStopsAt": "O temporizador de desligamento interrompe a reprodução quando restarem {{time}} · {{remaining}}",
 				"sleepStopsAround": "O temporizador de desligamento interrompe a reprodução quando restarem cerca de {{time}} · {{remaining}}"
+			},
+			"queueStyle": {
+				"title": "Estilo da fila",
+				"toggleLabel": "Use um estilo de fila",
+				"action": "Estilo",
+				"buttonOff": "Estilo da fila, desativado",
+				"buttonActive": "Estilo da fila, em: {{style}}",
+				"buttonPaused": "Estilo da fila, ligado, mas pausado: {{style}}",
+				"addedLabel": "Adicionado pelo seu estilo de fila",
+				"status": {
+					"off": "Desligado. Reprodução e rádio sem fim adicione músicas semelhantes.",
+					"end": "Adicionando músicas quando a fila terminar.",
+					"notMusic": "Pausado: somente funciona enquanto a música está tocando.",
+					"offline": "Pausado: precisa de uma conexão com o seu servidor.",
+					"nothingLeft": "Nada a acrescentar: as músicas vão entre duas próprias, e não há mais nenhuma coisa a ser entregue.",
+					"nothingSelected": "Apenas o rádio usa este estilo por enquanto. Escolha abaixo para adicionar músicas.",
+					"repeatOne": "Pausado enquanto uma música está se repetindo.",
+					"repeatAll": "Pausado: com a fila em repetição, canções só podem ser adicionadas entre as suas.",
+					"jukebox": "Pausado: com jukebox, músicas só podem ser adicionadas quando a fila terminar.",
+					"jukeboxRepeatAll": "Pausado: com a caixa de jukebox, as músicas só podem ser adicionadas quando a fila terminar, e está em repetição.",
+					"between_one": "Adicionando música {{count}} entre a sua.",
+					"between_other": "Adicionando a música {{count}} entre as suas.",
+					"betweenAndEnd_one": "Adicionando música {{count}} entre a sua e mais quando a fila terminar.",
+					"betweenAndEnd_other": "Adicionando músicas {{count}} entre suas e mais quando a fila terminar."
+				},
+				"styles": {
+					"similar": {
+						"label": "Parecido",
+						"description": "Músicas que vão bem com a que está jogando"
+					},
+					"sameArtist": {
+						"label": "Mesmo artista",
+						"description": "Mais músicas do artista tocando"
+					},
+					"sameDecade": {
+						"label": "Mesma década",
+						"description": "Músicas do mesmo ano, no mesmo gênero primeiro",
+						"unavailable": "Seu servidor não pode escolher músicas por ano"
+					},
+					"eclectic": {
+						"label": "Eclectico",
+						"description": "Escolhas menos óbvias, de um artista diferente a cada vez"
+					},
+					"path": {
+						"label": "Caminho suave",
+						"description": "Músicas que conduzem gradualmente de uma de suas para a outra",
+						"unavailable": "Precisa de um servidor com análise sonora, como AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Onde adicionar músicas",
+				"betweenLabel": "Entre suas músicas",
+				"betweenDescription": "Quanto a ser somado após cada uma de suas músicas",
+				"betweenJukebox": "Não disponível enquanto estiver jogando no jukebox",
+				"betweenOff": "Desligado",
+				"endLabel": "Quando a fila terminar",
+				"endDescription": "Mantenha a música tocando. Esta é a configuração de reprodução sem fios."
 			},
 			"fileDeletion": {
 				"dangerZone": "Ações perigosas",
@@ -3128,6 +3217,15 @@
 				"bookCount_other": "{{count}} books",
 				"chapterCount_one": "Capítulo {{count}}",
 				"chapterCount_other": "Capítulos {{count}}"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Toque para jogar do seu relógio",
+					"title": "Toque para reproduzir",
+					"text": "Inicia a música a partir do seu relógio",
+					"action": "Reproduzir",
+					"starting": "Iniciando reprodução"
+				}
 			}
 		},
 		"auth": {
@@ -3204,6 +3302,10 @@
 				"apiKeyUsernameUnknown": "O servidor aceitou a chave da API, mas não disse a qual conta pertence. Faça o login com a sua senha em vez disso.",
 				"apiKeyRequired": "Este servidor não aceita senhas de aplicativos. Crie uma chave de API em suas configurações e conecte-se com isso em vez disso.",
 				"apiKeyServerHelp": "Como obter uma chave de API neste servidor",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Isto parece uma chave de API, não uma senha. Wavio alternou para o login da chave API: toque em Login para usá-la.",
 				"oidcToggle": "Login único (OpenID Connect)",
 				"oidcToggleHelp": "Entre através do provedor de identidade na frente do seu servidor em vez de usar uma senha. Ativado automaticamente quando o servidor anunciar.",
@@ -3216,7 +3318,7 @@
 				"oidcTokenRejected": "Conectado, mas o proxy do servidor recusou o token de acesso. Verifique se o proxy aceita tokens emitidos para Wavio (público e emissor).",
 				"oidcProxyRedirected": "O proxy do servidor respondeu com uma página de login ao invés de aceitar o token de acesso. Configure-o para aceitar tokens de portador em /rest.",
 				"oidcExtAuthMissing": "O proxy aceitou seu login, mas o servidor não confiou no usuário que passou. Em Navidrome, adicione o endereço do proxy ao ExtAuth.TrustedSources.",
-				"oidcNoServerAccount": "Você está conectado, mas o servidor ainda não tem nenhuma conta para você. Abra a página web do servidor uma vez através do seu proxy para criá-lo e tente novamente.",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "Conectado, mas não foi possível informar qual é a conta do servidor. Verifique se seu proxy passa no mesmo nome de usuário usado pelo servidor.",
 				"oidcSessionExpiredTitle": "Encerrado a sessão",
 				"oidcSessionExpired": "Sua sessão de login único terminou. Faça login novamente para continuar.",
