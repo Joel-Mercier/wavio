@@ -5,7 +5,7 @@ import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import { useSectionEnabled } from "@/components/home/enabledSections";
 import HomeSection from "@/components/home/sections/HomeSection";
-import { SONG_CAROUSEL_SKELETON } from "@/components/home/sections/skeletons";
+import { NOW_PLAYING_CAROUSEL_SKELETON } from "@/components/home/sections/skeletons";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -86,7 +86,7 @@ function NowPlayingSection({ sectionIndex }: { sectionIndex: number }) {
       isLoading={!enabled || isLoading}
       error={error}
       isEmpty={!entries?.length}
-      skeleton={SONG_CAROUSEL_SKELETON}
+      skeleton={NOW_PLAYING_CAROUSEL_SKELETON}
     >
       {entries?.map((entry) => (
         <NowPlayingCard key={`${entry.id}-${entry.username}`} entry={entry} />

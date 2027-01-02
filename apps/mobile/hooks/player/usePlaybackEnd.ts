@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { getPlaybackSnapshot } from "@/hooks/player/playbackSnapshot";
 import { useIsPlaying } from "@/hooks/player/useIsPlaying";
+import { useQueueStyleState } from "@/hooks/useQueueStyle";
 import {
   audiobookChapterEndAt,
   bookTimeOf,
   isAudiobookTrack,
 } from "@/services/audiobookPlayback";
 import { getPlaybackRateFor } from "@/services/player";
+import { repeatPass } from "@/services/queueStyle/repeatPass";
 import { isSleepTimerActive, useSleepTimer } from "@/services/sleepTimer";
 import useApp from "@/stores/app";
 import useJukebox from "@/stores/jukebox";
@@ -43,7 +45,11 @@ function upcomingTracks({
     return [...after, ...queue.slice(0, currentIndex).reverse()];
   }
   if (repeatMode === "all") {
-    return [...after, ...queue.slice(0, currentIndex + 1)];
+    const pass = new Set(repeatPass(queue));
+    return [
+      ...after,
+      ...queue.slice(0, currentIndex + 1).filter((track) => pass.has(track)),
+    ];
   }
   return after;
 }
@@ -91,6 +97,7 @@ export function usePlaybackEndProjector(
   const shuffle = useQueue((s) => s.shuffle);
   const removePlayed = useQueue((s) => s.removePlayed);
   const endless = useApp((s) => s.endlessPlaybackEnabled);
+  const { inserting: insertsSongs } = useQueueStyleState();
   const playing = useIsPlaying();
   const jukeboxActive = useJukebox((s) => s.active);
   const podcastRate = useApp((s) => s.podcastPlaybackRate);
@@ -140,6 +147,7 @@ export function usePlaybackEndProjector(
       cycle: loops,
       cycleReordered: loops && repeatMode === "all" && shuffle,
       openEnded: endless && repeatMode === "off" && !current.isRadio,
+      insertsSongs,
       until,
       finishTrack:
         finishTrack && canFinishTrack(current, playing, jukeboxActive),

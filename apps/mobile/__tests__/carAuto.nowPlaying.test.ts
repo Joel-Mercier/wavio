@@ -211,6 +211,36 @@ describe("queue window", () => {
   });
 });
 
+describe("radio", () => {
+  it("shows the song a station announces, on its queue row too", () => {
+    const station = { id: "r", title: "91.3 WYEP", isRadio: true };
+    mockQueueState = {
+      queue: [station],
+      currentIndex: 0,
+      shuffle: false,
+      repeatMode: "off",
+      getCurrent: () => station,
+    };
+    nowPlaying.startPlaybackMirror();
+    mockSetNowPlaying.mockClear();
+    mockSetQueue.mockClear();
+
+    const store = require("@/stores/radioNowPlaying").default;
+    store
+      .getState()
+      .setSong({ stationId: "r", title: "Hound", artist: "Julien Baker" });
+
+    const song = {
+      id: "r",
+      title: "Hound",
+      artist: "Julien Baker",
+      album: "91.3 WYEP",
+    };
+    expect(mockSetNowPlaying.mock.lastCall?.[0]).toMatchObject(song);
+    expect(mockSetQueue.mock.lastCall?.[0].tracks[0]).toMatchObject(song);
+  });
+});
+
 describe("downloads", () => {
   it("re-sends the queue when a track in the window finishes downloading", () => {
     setQueue(500, 200);

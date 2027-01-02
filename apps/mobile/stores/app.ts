@@ -8,6 +8,7 @@ import {
 } from "@/config/homeShortcuts";
 import i18n, { applyZodLocale, type TSupportedLanguages } from "@/config/i18n";
 import { zustandStorage } from "@/config/storage";
+import type { QueueStyle, SongsBetween } from "@/services/queueStyle/styles";
 import { type AlbumSortType, DEFAULT_ALBUM_SORT } from "@/utils/albumSort";
 import { type ArtistSortType, DEFAULT_ARTIST_SORT } from "@/utils/artistSort";
 import createSelectors from "@/utils/createSelectors";
@@ -387,6 +388,16 @@ interface AppStore {
   setPodcastPlaybackRate: (podcastPlaybackRate: number) => void;
   endlessPlaybackEnabled: boolean;
   setEndlessPlaybackEnabled: (enabled: boolean) => void;
+  // Picks what the app adds to the queue: between the listener's songs, at its
+  // end (endlessPlaybackEnabled) and in radio. Off means similar songs, at the
+  // end and in radio only.
+  queueStyleEnabled: boolean;
+  setQueueStyleEnabled: (enabled: boolean) => void;
+  queueStyle: QueueStyle;
+  /** Picking a style is also asking for it. */
+  pickQueueStyle: (style: QueueStyle) => void;
+  queueStyleSongsBetween: SongsBetween;
+  setQueueStyleSongsBetween: (count: SongsBetween) => void;
   sleepTimerFinishTrack: boolean;
   setSleepTimerFinishTrack: (enabled: boolean) => void;
   sleepTimerLastCustomMinutes: number;
@@ -753,6 +764,14 @@ export const useAppBase = create<AppStore>()(
       setEndlessPlaybackEnabled: (endlessPlaybackEnabled: boolean) => {
         set({ endlessPlaybackEnabled });
       },
+      queueStyleEnabled: false,
+      setQueueStyleEnabled: (queueStyleEnabled) => set({ queueStyleEnabled }),
+      queueStyle: "similar",
+      pickQueueStyle: (queueStyle) =>
+        set({ queueStyle, queueStyleEnabled: true }),
+      queueStyleSongsBetween: 1,
+      setQueueStyleSongsBetween: (queueStyleSongsBetween) =>
+        set({ queueStyleSongsBetween }),
       sleepTimerFinishTrack: false,
       setSleepTimerFinishTrack: (sleepTimerFinishTrack: boolean) => {
         set({ sleepTimerFinishTrack });

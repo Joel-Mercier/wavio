@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { createDynamicScopedStorage } from "@/config/storage";
+import { repeatPass } from "@/services/queueStyle/repeatPass";
+import type { TailStyle } from "@/services/queueStyle/styles";
 import { currentAuthScope } from "@/stores/auth";
 import { withoutHidden } from "@/stores/hiddenTracks";
 import createSelectors from "@/utils/createSelectors";
@@ -54,6 +56,16 @@ export type QueueTrack = {
   // the current track that plays before the rest of the context and is never
   // shuffled — see normalizeLane for the invariant.
   queuedManually?: true;
+  // Queued by the app rather than the listener: radio, endless playback and
+  // the songs a queue style adds.
+  autoQueued?: boolean;
+  // Added by a queue style between two of the listener's songs (always
+  // autoQueued too). It belongs to that one transition, so it goes when the
+  // style or the order ahead changes, and never outlives a repeat-all pass.
+  mixedIn?: true;
+  // The style radio or endless playback asked for when it queued this one.
+  // Absent means similar songs.
+  pickedStyle?: TailStyle;
   // Allow extra metadata without the store needing to know its shape
   // biome-ignore lint/suspicious/noExplicitAny: allow arbitrary metadata for tracks
   [key: string]: any;
@@ -103,6 +115,16 @@ interface QueueStore {
   enqueueNext: (track: QueueTrack | QueueTrack[]) => number;
   addToQueue: (track: QueueTrack | QueueTrack[]) => number;
   enqueueEnd: (track: QueueTrack | QueueTrack[]) => number;
+  // Between the current track and the next one, and only while they still are
+  // `afterId` and `beforeId`: the songs were picked for that transition.
+  insertMixedIn: (
+    afterId: string,
+    beforeId: string,
+    tracks: QueueTrack[],
+  ) => number;
+  removeUpcomingMixedIn: () => void;
+  // Swaps what radio or endless playback queued after `seedId` in one write.
+  replaceAutoTail: (seedId: string, tracks: QueueTrack[]) => void;
   playNow: (
     tracks: QueueTrack[] | QueueTrack,
     startIndex?: number,
@@ -277,6 +299,25 @@ function makeRoomFor(
   return { queue: next, currentIndex: index };
 }
 
+// Mixed-in songs come on top of a full queue rather than push the listener's own
+// out of it: a repeat-all pass drops the former, but would never get the latter
+// back. The ones already played go first, so only a few are ever over the cap.
+function dropPlayedMixedIn(
+  queue: QueueTrack[],
+  currentIndex: number,
+): { queue: QueueTrack[]; currentIndex: number } {
+  let dropped = 0;
+  const overflow = queue.length - MAX_QUEUE_TRACKS;
+  if (overflow <= 0) return { queue, currentIndex };
+  const kept = queue.filter((track, i) => {
+    if (dropped === overflow || i >= currentIndex || !track.mixedIn)
+      return true;
+    dropped++;
+    return false;
+  });
+  return { queue: kept, currentIndex: currentIndex - dropped };
+}
+
 // Group same-artist tracks apart rather than drawing positions independently —
 // a uniform shuffle regularly stacks three tracks by one artist in a row, which
 // reads as broken. Falls back to the artist name, then to nothing (each such
@@ -306,10 +347,10 @@ function reshuffleForNewPass(queue: QueueTrack[]): QueueTrack[] {
 
 // Keep the pre-shuffle order in step with a queue whose contents changed:
 // dropped ids fall out, ids added while shuffled (enqueues) land at the end so
-// turning shuffle off doesn't lose them — except the manual lane, which is
-// pinned right behind the current track so it still plays next once the
-// source order is restored, not after the whole context. Only meaningful
-// while shuffle is on.
+// turning shuffle off doesn't lose them. Two exceptions: a song a queue style
+// mixed in stays with the one it follows, and the manual lane is pinned right
+// behind the current track so it still plays next once the source order is
+// restored, not after the whole context. Only meaningful while shuffle is on.
 function reconcileOriginalOrder(
   previous: string[] | null,
   queue: QueueTrack[],
@@ -318,9 +359,13 @@ function reconcileOriginalOrder(
   const present = new Set(queue.map((t) => t.id));
   const order = previous ? previous.filter((id) => present.has(id)) : [];
   const known = new Set(order);
-  for (const track of queue) {
-    if (!known.has(track.id)) order.push(track.id);
-  }
+  queue.forEach((track, at) => {
+    if (known.has(track.id)) return;
+    known.add(track.id);
+    const before = track.mixedIn ? queue[at - 1] : undefined;
+    if (before) order.splice(order.indexOf(before.id) + 1, 0, track.id);
+    else order.push(track.id);
+  });
   const laneIds = queue
     .slice(laneStart(currentIndex), manualLaneEnd(queue, currentIndex))
     .map((t) => t.id);
@@ -382,6 +427,33 @@ function normalizeLane(
     next[i] = rest;
   }
   return next ?? queue;
+}
+
+/** A mixed-in song the listener placed themselves is one of theirs from then on. */
+export function claimMixedIn(track: QueueTrack): QueueTrack {
+  if (!track.mixedIn) return track;
+  const { mixedIn: _, autoQueued: __, ...own } = track;
+  return own;
+}
+
+// Without the songs a queue style added ahead of the cursor.
+function withoutUpcomingMixedIn(
+  queue: QueueTrack[],
+  currentIndex: number | null,
+): QueueTrack[] {
+  const start = laneStart(currentIndex);
+  const kept = queue.filter((track, i) => i < start || !track.mixedIn);
+  return kept.length === queue.length ? queue : kept;
+}
+
+/** What radio or endless playback queued and hasn't been reached yet. */
+export function replaceableAutoTail(
+  queue: QueueTrack[],
+  currentIndex: number | null,
+): QueueTrack[] {
+  return queue
+    .slice(laneStart(currentIndex))
+    .filter((t) => t.autoQueued && !t.mixedIn && !t.queuedManually);
 }
 
 function flagManual(items: QueueTrack[]): QueueTrack[] {
@@ -544,27 +616,33 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
         enabled,
       );
 
+      const queue = withoutUpcomingMixedIn(state.queue, state.currentIndex);
       if (enabled) {
         // The manual lane stays put too: only the context behind it is
         // randomised.
-        const tailStart = manualLaneEnd(state.queue, state.currentIndex);
-        const tail = state.queue.slice(tailStart);
+        const tailStart = manualLaneEnd(queue, state.currentIndex);
+        const tail = queue.slice(tailStart);
         return {
           shuffle: true,
           shuffledSources,
-          originalOrderIds: state.queue.map((t) => t.id),
+          originalOrderIds: queue.map((t) => t.id),
           queue:
             tail.length > 1
-              ? [...state.queue.slice(0, tailStart), ...shuffleTracks(tail)]
-              : state.queue,
+              ? [...queue.slice(0, tailStart), ...shuffleTracks(tail)]
+              : queue,
         } as Partial<QueueStore>;
       }
 
       const order = state.originalOrderIds;
-      if (!order || state.queue.length === 0) {
-        return { shuffle: false, shuffledSources, originalOrderIds: null };
+      if (!order || queue.length === 0) {
+        return {
+          shuffle: false,
+          shuffledSources,
+          originalOrderIds: null,
+          queue,
+        };
       }
-      const byId = new Map(state.queue.map((t) => [t.id, t]));
+      const byId = new Map(queue.map((t) => [t.id, t]));
       const restored: QueueTrack[] = [];
       for (const id of order) {
         const track = byId.get(id);
@@ -574,13 +652,11 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
         }
       }
       // Anything the snapshot never learned about keeps its relative position.
-      for (const track of state.queue) {
+      for (const track of queue) {
         if (byId.has(track.id)) restored.push(track);
       }
       const currentId =
-        state.currentIndex != null
-          ? state.queue[state.currentIndex]?.id
-          : undefined;
+        state.currentIndex != null ? queue[state.currentIndex]?.id : undefined;
       const found = currentId
         ? restored.findIndex((t) => t.id === currentId)
         : -1;
@@ -589,7 +665,11 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
         shuffle: false,
         shuffledSources,
         originalOrderIds: null,
-        queue: normalizeLane(restored, nextIndex),
+        // The source order can put songs already played back ahead.
+        queue: normalizeLane(
+          withoutUpcomingMixedIn(restored, nextIndex),
+          nextIndex,
+        ),
         currentIndex: nextIndex,
       } as Partial<QueueStore>;
     });
@@ -659,6 +739,82 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
       } as Partial<QueueStore>;
     });
     return inserted;
+  },
+
+  insertMixedIn: (afterId, beforeId, tracks) => {
+    let inserted = 0;
+    set((state) => {
+      const { queue, currentIndex } = state;
+      if (currentIndex == null) return state;
+      const at = currentIndex + 1;
+      if (queue[currentIndex]?.id !== afterId) return state;
+      if (queue[at]?.id !== beforeId || queue[at].queuedManually) return state;
+      const queued = new Set(queue.map((t) => t.id));
+      const items = withoutHidden(tracks)
+        .filter((t) => !queued.has(t.id))
+        .map((t) => ({ ...t, autoQueued: true, mixedIn: true as const }));
+      if (items.length === 0) return state;
+      const merged = queue.slice();
+      merged.splice(at, 0, ...items);
+      const fitted = dropPlayedMixedIn(merged, currentIndex);
+      inserted = items.length;
+      return {
+        queue: fitted.queue,
+        currentIndex: fitted.currentIndex,
+        originalOrderIds: state.shuffle
+          ? reconcileOriginalOrder(
+              state.originalOrderIds,
+              fitted.queue,
+              fitted.currentIndex,
+            )
+          : null,
+      } as Partial<QueueStore>;
+    });
+    return inserted;
+  },
+
+  removeUpcomingMixedIn: () => {
+    set((state) => {
+      const queue = withoutUpcomingMixedIn(state.queue, state.currentIndex);
+      if (queue === state.queue) return state;
+      return {
+        queue,
+        originalOrderIds: state.shuffle
+          ? reconcileOriginalOrder(
+              state.originalOrderIds,
+              queue,
+              state.currentIndex,
+            )
+          : null,
+      } as Partial<QueueStore>;
+    });
+  },
+
+  replaceAutoTail: (seedId, tracks) => {
+    set((state) => {
+      const tail = new Set(
+        replaceableAutoTail(state.queue, state.currentIndex),
+      );
+      const kept = state.queue.filter((t) => !tail.has(t));
+      // Playback may have moved into the tail meanwhile: what it reached stays.
+      if (tail.size === 0 || !kept.some((t) => t.id === seedId)) return state;
+      const queued = new Set(kept.map((t) => t.id));
+      const items = withoutHidden(tracks)
+        .filter((t) => !queued.has(t.id))
+        .slice(0, Math.max(0, MAX_QUEUE_TRACKS - kept.length));
+      if (items.length === 0) return state;
+      const queue = [...kept, ...items];
+      return {
+        queue,
+        originalOrderIds: state.shuffle
+          ? reconcileOriginalOrder(
+              state.originalOrderIds,
+              queue,
+              state.currentIndex,
+            )
+          : null,
+      } as Partial<QueueStore>;
+    });
   },
 
   // The entry point for "start playing this list". With shuffle on, the track
@@ -902,12 +1058,22 @@ const useQueueBase = create<QueueStore>()((set, get) => ({
       }
       if (state.repeatMode !== "all") return { currentIndex: null };
       // Repeat-all wrap. Shuffled, the next pass gets a fresh random order.
+      const pass = repeatPass(state.queue);
       return {
         currentIndex: 0,
         queue: normalizeLane(
-          state.shuffle ? reshuffleForNewPass(state.queue) : state.queue,
+          state.shuffle ? reshuffleForNewPass(pass) : pass,
           0,
         ),
+        ...(pass !== state.queue && state.shuffle
+          ? {
+              originalOrderIds: reconcileOriginalOrder(
+                state.originalOrderIds,
+                pass,
+                null,
+              ),
+            }
+          : {}),
       } as Partial<QueueStore>;
     });
   },
@@ -987,7 +1153,7 @@ export function peekNextTrack(): QueueTrack | null {
   if (s.currentIndex + 1 < s.queue.length)
     return s.queue[s.currentIndex + 1] ?? null;
   if (s.repeatMode !== "all") return null;
-  return s.shuffle ? null : (s.queue[0] ?? null);
+  return s.shuffle ? null : (repeatPass(s.queue)[0] ?? null);
 }
 
 /**
@@ -1031,18 +1197,12 @@ export function peekNextTracks(count: number): QueueTrack[] {
     return result;
   }
 
-  const len = s.queue.length;
-  let index = s.currentIndex;
-  let scanned = 0;
-  while (result.length < count && scanned < len) {
-    index += 1;
-    scanned += 1;
-    if (index >= len) {
-      if (s.repeatMode !== "all" || s.shuffle) break;
-      index = 0;
-    }
-    const next = s.queue[index];
-    if (!next || seen.has(next.id)) break;
+  const ahead = s.queue.slice(s.currentIndex + 1, s.currentIndex + 1 + count);
+  if (ahead.length < count && s.repeatMode === "all" && !s.shuffle) {
+    ahead.push(...repeatPass(s.queue));
+  }
+  for (const next of ahead) {
+    if (result.length >= count || seen.has(next.id)) break;
     seen.add(next.id);
     result.push(next);
   }

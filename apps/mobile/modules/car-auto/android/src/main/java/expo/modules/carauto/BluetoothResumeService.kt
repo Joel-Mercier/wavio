@@ -8,9 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
@@ -121,7 +119,7 @@ class BluetoothResumeService : Service() {
       }
       if (device.delaySec > 0) delay(device.delaySec * 1000L)
       device.volumePct?.let(::applyVolume)
-      if (!test && !canTakeAudioFocus()) {
+      if (!test && !AudioFocusProbe.isGranted(this)) {
         CarAutoLog.d("bluetooth: audio focus refused for ${device.name}, asking for a tap")
         showPrompt(device)
         return
@@ -140,24 +138,6 @@ class BluetoothResumeService : Service() {
   }
 
   private fun inCall() = audioManager.mode != AudioManager.MODE_NORMAL
-
-  // Asks for focus the way the player is about to, then hands it straight
-  // back: transient and duckable, so whatever else is playing only dips.
-  private fun canTakeAudioFocus(): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true
-    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-      .setAudioAttributes(
-        AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_MEDIA)
-          .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-          .build(),
-      )
-      .build()
-    val granted =
-      audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    audioManager.abandonAudioFocusRequest(request)
-    return granted
-  }
 
   private fun showPrompt(device: BluetoothResumeConfig.Device) {
     val manager = getSystemService(NotificationManager::class.java)

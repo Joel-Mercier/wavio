@@ -26,6 +26,7 @@ const release = [
   asset("wavio-1.5.0-armeabi-v7a.apk"),
   asset("wavio-1.5.0-x86_64.apk"),
   asset("wavio-1.5.0-x86_64.apk.sha256"),
+  asset("wavio-1.5.0-wear.apk"),
 ];
 
 describe("appUpdate/arch pickApkAsset", () => {
@@ -63,6 +64,11 @@ describe("appUpdate/arch pickApkAsset", () => {
     expect(pickApkAsset(release.slice(0, 2))?.name).toBe(
       "wavio-1.5.0-arm64-v8a.apk",
     );
+  });
+
+  it("never offers the watch build to a phone", () => {
+    mockDevice.supportedCpuArchitectures = ["arm64-v8a", "armeabi-v7a"];
+    expect(pickApkAsset([asset("wavio-1.5.0-wear.apk")])).toBeNull();
   });
 
   it("returns null for a 32-bit x86 device", () => {

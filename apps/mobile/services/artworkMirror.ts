@@ -77,7 +77,7 @@ function coverIdentity(url: string): string {
 // and synchronous — the cache-hit path has to answer during a track change, so
 // an async digest (expo-crypto) would force the first notification of every
 // track to go out without artwork.
-function cacheKey(url: string): string {
+export function artworkIdentity(url: string): string {
   const basis = coverIdentity(url);
   let a = 0x811c9dc5;
   let b = 0xc59d1c81;
@@ -196,7 +196,7 @@ export function createArtworkMirror(
     { verify = false }: { verify?: boolean } = {},
   ): string | undefined {
     if (!isRemoteArtwork(remoteUrl)) return undefined;
-    const key = cacheKey(remoteUrl);
+    const key = artworkIdentity(remoteUrl);
     const modified = entries().get(key);
     if (modified == null || !isFresh(modified)) return undefined;
     if (verify) {
@@ -238,7 +238,7 @@ export function createArtworkMirror(
   function retain(remoteUrls: Iterable<string>): void {
     const keys = new Set<string>();
     for (const url of remoteUrls) {
-      if (isRemoteArtwork(url)) keys.add(cacheKey(url));
+      if (isRemoteArtwork(url)) keys.add(artworkIdentity(url));
     }
     pinned = keys;
   }
@@ -325,7 +325,7 @@ export function createArtworkMirror(
 
         const dir = artworkDir();
         dir.create({ idempotent: true, intermediates: true });
-        const key = cacheKey(remoteUrl);
+        const key = artworkIdentity(remoteUrl);
         const target = fileFor(key);
         // A stale-but-present file would keep its old modification time, which
         // is what the TTL reads; delete so the refresh really is a new entry.

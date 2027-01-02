@@ -3,6 +3,7 @@ import CircleMinus from "lucide-react-native/icons/circle-minus";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import MixedInBadge from "@/components/queue/MixedInBadge";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -67,9 +68,12 @@ export default function QueueEditTrackItem({
           >
             {item.title}
           </Heading>
-          <Text className="text-primary-100 text-sm" numberOfLines={1}>
-            {item.artist}
-          </Text>
+          <HStack className="items-center">
+            {item.mixedIn && <MixedInBadge accessible className="mr-2" />}
+            <Text className="text-primary-100 text-sm" numberOfLines={1}>
+              {item.artist}
+            </Text>
+          </HStack>
         </VStack>
       </HStack>
       {pinned ? (

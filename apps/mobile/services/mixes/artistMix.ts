@@ -209,7 +209,7 @@ export async function resolveMixArtists(
 // Top songs alone would make every mix the same ten hits per artist — and come
 // back empty on a Navidrome without an external agent — so they are topped up
 // with whole albums picked at random.
-async function artistPool(
+export async function artistPool(
   artist: MixArtist,
   albumSamples: number,
   rand: () => number,

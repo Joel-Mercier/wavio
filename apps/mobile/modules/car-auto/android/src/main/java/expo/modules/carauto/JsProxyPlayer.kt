@@ -78,11 +78,12 @@ class JsProxyPlayer(
 
   fun applyNowPlaying(np: NowPlaying?) = runOnMain {
     val trackChanged = np?.id != nowPlaying?.id
+    val position = estimatedPositionMs()
     nowPlaying = np
     if (np == null) {
       playback = playback.copy(playing = false, positionMs = 0L)
-    } else if (trackChanged) {
-      playback = playback.copy(positionMs = 0L)
+    } else {
+      playback = playback.copy(positionMs = if (trackChanged) 0L else position)
     }
     positionAt = System.currentTimeMillis()
     invalidateState()

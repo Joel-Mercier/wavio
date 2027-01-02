@@ -1,5 +1,8 @@
 import { reportError } from "@/services/errorReporting";
 import type { Child } from "@/services/openSubsonic/types";
+import { fetchStyledSongs } from "@/services/queueStyle/candidates";
+import { currentQueueStyle } from "@/services/queueStyle/current";
+import { type TailStyle, tailStyleOf } from "@/services/queueStyle/styles";
 import {
   selectedMusicFolderIds,
   withinSelectedLibraries,
@@ -12,12 +15,54 @@ import { childToTrack } from "@/utils/childToTrack";
 
 const FETCH_COUNT = 20;
 
+// Marked as picked by the app rather than by the listener. Last.fm's
+// track.scrobble takes this as `chosenByUser` and weights its
+// recommendations with it, defaulting to "the user chose this" — so an
+// untagged endless-radio play quietly overstates the listener's intent.
+const toAutoQueued = (songs: Child[], style: TailStyle): QueueTrack[] =>
+  songs.map((s) => ({
+    ...childToTrack(s),
+    autoQueued: true,
+    ...(style !== "similar" && { pickedStyle: style }),
+  }));
+
 // `kept` is what stays in the queue around the extension; its tracks are left
 // out of it. It defaults to the whole queue, which is right when appending.
 export async function fetchEndlessExtension(
   seed: QueueTrack,
-  { kept }: { kept?: QueueTrack[] } = {},
+  options: { kept?: QueueTrack[] } = {},
 ): Promise<QueueTrack[]> {
+  for (;;) {
+    const style = tailStyleOf(currentQueueStyle());
+    const songs = await fetchExtensionSongs(style, seed, options);
+    // Another style picked while these loaded: they are no longer wanted.
+    if (tailStyleOf(currentQueueStyle()) === style) {
+      return toAutoQueued(songs, style);
+    }
+  }
+}
+
+async function fetchExtensionSongs(
+  style: TailStyle,
+  seed: QueueTrack,
+  { kept }: { kept?: QueueTrack[] },
+): Promise<Child[]> {
+  if (style !== "similar") {
+    const queue = kept ?? useQueue.getState().queue;
+    try {
+      const styled = await fetchStyledSongs(style, {
+        seed,
+        queue,
+        at: queue.length,
+        count: FETCH_COUNT,
+      });
+      if (styled.length > 0) return styled;
+    } catch (error) {
+      reportError(error, { area: "api", endpoint: "queueStyle" });
+    }
+    // Out of songs in this style: similar ones keep the music going.
+  }
+
   const usable = (candidates: Child[]) => {
     const existingIds = new Set(
       (kept ?? useQueue.getState().queue).map((t) => t.id),
@@ -67,9 +112,5 @@ export async function fetchEndlessExtension(
     }
   }
 
-  // Marked as picked by the app rather than by the listener. Last.fm's
-  // track.scrobble takes this as `chosenByUser` and weights its
-  // recommendations with it, defaulting to "the user chose this" — so an
-  // untagged endless-radio play quietly overstates the listener's intent.
-  return songs.map((s) => ({ ...childToTrack(s), autoQueued: true }));
+  return songs;
 }

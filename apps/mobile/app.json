@@ -106,6 +106,7 @@
       ],
       "./plugins/withAndroidAuto",
       "./plugins/withWidgets",
+      "./plugins/withWearOS",
       "./plugins/withShortcuts",
       "./plugins/withMediaControlIcons",
       "./plugins/withDependenciesInfo",

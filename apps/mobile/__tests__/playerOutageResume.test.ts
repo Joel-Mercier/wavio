@@ -251,6 +251,7 @@ beforeEach(() => {
   player.currentTime = 0;
   player.duration = 0;
   player.playing = false;
+  player.currentStatus = { playbackState: "ready" };
   armResume(null);
   useOffline.setState({ downloadedTracks: {} } as never);
   net.set(true);
@@ -409,6 +410,81 @@ describe("a track that did not fail", () => {
     togglePlayPause();
     expect(player.replace).not.toHaveBeenCalled();
     expect(player.play).toHaveBeenCalled();
+  });
+});
+
+// A headset or car sending STOP to the media session leaves the engine idle
+// without an error, where play alone does nothing (issue #365).
+describe("a paused track whose engine went idle", () => {
+  function stopWhilePaused(track: QueueTrack, at: number) {
+    playTracks([track], 0);
+    player.playing = true;
+    emitStatus({ playing: true, currentTime: at, duration: 1200 });
+    pause();
+    player.playing = false;
+    player.currentTime = at;
+    player.currentStatus = { playbackState: "idle" };
+    emitStatus({ currentTime: at, playbackState: "idle" });
+    player.replace.mockClear();
+    player.seekTo.mockClear();
+    player.play.mockClear();
+  }
+
+  test.each([
+    ["togglePlayPause", togglePlayPause],
+    ["play", play],
+  ])("%s loads it again where it stopped", (_name, press) => {
+    stopWhilePaused(song("a"), 300);
+    press();
+    expectReloadedAt(300);
+    expect(player.play).toHaveBeenCalled();
+  });
+
+  test("a seek made while it is idle is where it starts", () => {
+    stopWhilePaused(song("a"), 300);
+    seekTo(500);
+    player.currentTime = 500;
+    togglePlayPause();
+    expectReloadedAt(500);
+  });
+
+  test("a track taken back to the start starts there, not where it last played", () => {
+    stopWhilePaused(song("a"), 300);
+    seekTo(0);
+    player.currentTime = 0;
+    player.seekTo.mockClear();
+    togglePlayPause();
+    expectReloadedAt(0);
+    expect(player.seekTo).not.toHaveBeenCalledWith(300);
+  });
+
+  test("the engine is paused first, so the new source waits for play", () => {
+    stopWhilePaused(song("a"), 300);
+    player.pause.mockClear();
+    togglePlayPause();
+    const [paused] = player.pause.mock.invocationCallOrder;
+    const [replaced] = player.replace.mock.invocationCallOrder;
+    const [played] = player.play.mock.invocationCallOrder;
+    expect(paused).toBeLessThan(replaced);
+    expect(replaced).toBeLessThan(played);
+  });
+
+  test("a radio station reconnects without a seek", () => {
+    stopWhilePaused({ ...song("r"), isRadio: true }, 300);
+    togglePlayPause();
+    expect(player.replace).toHaveBeenCalledTimes(1);
+    expect(player.seekTo).not.toHaveBeenCalled();
+    expect(player.play).toHaveBeenCalled();
+  });
+
+  test("a radio station stays loaded when the device is offline", () => {
+    const station = { ...song("r"), url: "https://radio/live", isRadio: true };
+    stopWhilePaused(station, 300);
+    net.set(false);
+    player.clearLockScreenControls.mockClear();
+    togglePlayPause();
+    expect(player.replace).toHaveBeenCalledTimes(1);
+    expect(player.clearLockScreenControls).not.toHaveBeenCalled();
   });
 });
 

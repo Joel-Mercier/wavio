@@ -94,6 +94,23 @@ describe("reportError classifier", () => {
     expect(mockCapture).not.toHaveBeenCalled();
   });
 
+  it("suppresses a 409 only when conflictIsExpected", () => {
+    const conflict = () => {
+      const error = new axios.AxiosError("Conflict");
+      error.response = { status: 409 } as never;
+      return error;
+    };
+    reportError(conflict(), {
+      area: "api",
+      api: "audiomuse",
+      conflictIsExpected: true,
+    });
+    expect(mockCapture).not.toHaveBeenCalled();
+
+    reportError(conflict(), { area: "api", api: "audiomuse" });
+    expect(mockCapture).toHaveBeenCalledTimes(1);
+  });
+
   it("suppresses a 400 only when badRequestIsExpected", () => {
     const badRequest = () => {
       const error = new axios.AxiosError("Bad Request");

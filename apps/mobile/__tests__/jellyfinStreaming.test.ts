@@ -196,6 +196,21 @@ describe("streamUrl negotiation params", () => {
   });
 });
 
+// Kodi cuts a URL at a raw `|`, losing the rest of the query.
+describe("the accept-list separator", () => {
+  it.each([
+    ["streamUrl", () => streamUrl("1")],
+    ["hlsStreamUrl", () => hlsStreamUrl("1")],
+    ["offlineStreamUrl", () => offlineStreamUrl("1", "raw", null)],
+  ])("%s encodes it", (_name, build) => {
+    authState.serverType = "jellyfin";
+    appState.streamingFormat = "raw";
+    expect(build()).toContain(
+      "Container=mp3,aac,m4a%7Caac,m4a%7Calac,flac,ogg,opus,wav&",
+    );
+  });
+});
+
 // Jellyfin 12 turns `EnableLegacyAuthorization` off by default (PR #16992), and
 // the legacy `api_key` query param is gated behind it. `ApiKey` is the ungated
 // spelling and is read all the way back to 10.8, so these URLs must never

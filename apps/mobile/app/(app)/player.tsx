@@ -42,6 +42,11 @@ import PlaybackSlider from "@/components/player/PlaybackSlider";
 import PlayerBookmarks from "@/components/player/PlayerBookmarks";
 import PlayerSheets from "@/components/player/PlayerSheets";
 import PodcastSeekButton from "@/components/player/PodcastSeekButton";
+import QueueStyleIcon from "@/components/player/QueueStyleIcon";
+import {
+  openQueueStyleSheet,
+  useQueueStyleButtonLabel,
+} from "@/components/player/QueueStyleSheet";
 import RepeatToggle from "@/components/RepeatToggle";
 import ShuffleToggle from "@/components/ShuffleToggle";
 import StarRating from "@/components/StarRating";
@@ -65,6 +70,7 @@ import {
   useAdjacentTrack,
   useIsPlaying,
   useIsTwoColumnPlayer,
+  useLiveRadioSong,
   usePlayingTrack,
   useSyncedLyrics,
 } from "@/hooks/player";
@@ -91,8 +97,8 @@ import useJukebox from "@/stores/jukebox";
 import usePodcasts from "@/stores/podcasts";
 import useQueue, { nextRepeatMode, type QueueTrack } from "@/stores/queue";
 import useUpnp from "@/stores/upnp";
+import { playerTint } from "@/utils/artworkTint";
 import { formatAudioQuality } from "@/utils/audioQuality";
-import { HEADER_TINT_COLOR } from "@/utils/headerGradient";
 import { hasLyricContent, isSyncedLyrics } from "@/utils/lyrics";
 import { cn } from "@/utils/tailwind";
 import { TOAST_DURATION } from "@/utils/toastDuration";
@@ -182,8 +188,7 @@ type CarouselState = {
 };
 
 export default function PlayerScreen() {
-  const [black, emerald500, gray800] = Uniwind.getCSSVariable([
-    "--color-black",
+  const [emerald500, gray800] = Uniwind.getCSSVariable([
     "--color-emerald-500",
     "--color-gray-800",
   ]) as string[];
@@ -222,6 +227,7 @@ export default function PlayerScreen() {
   const prevTrack = useAdjacentTrack(-1);
   const nextTrack = useAdjacentTrack(1);
   const isRadio = !!playingTrack?.isRadio;
+  const radioSong = useLiveRadioSong(playingTrack);
   const isPodcast = playingTrack?.source === "podcast";
   const isAudiobook = playingTrack?.source === "audiobook";
   const features = useEnabledFeatures();
@@ -230,6 +236,7 @@ export default function PlayerScreen() {
     : !isPodcast || features.podcasts;
   const artistOpensScreen = !isPodcast || features.podcasts;
   const isSpokenWord = isSpokenWordTrack(playingTrack);
+  const queueStyleLabel = useQueueStyleButtonLabel();
   const podcastSeries = isPodcast ? playingTrack?.podcastSeries : null;
   const showSource = !!source && !isSpokenWord && !isRadio;
   const audiobookChapter = useAudiobookChapterPlaying();
@@ -265,13 +272,7 @@ export default function PlayerScreen() {
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   } as const;
-  const topColor =
-    (colors?.platform === "ios"
-      ? colors.primary
-      : colors?.muted === black
-        ? colors?.darkVibrant
-        : colors?.muted) || HEADER_TINT_COLOR;
-  const animatedTopColor = useAnimatedColor(topColor);
+  const animatedTopColor = useAnimatedColor(playerTint(colors));
   const backgroundStyle = useAnimatedStyle(() => ({
     backgroundColor: animatedTopColor.value,
   }));
@@ -724,7 +725,7 @@ export default function PlayerScreen() {
       <Text className="text-white text-2xl font-bold font-heading">
         {isAudiobook
           ? playingTrack?.album || playingTrack?.title
-          : playingTrack?.title}
+          : (radioSong ?? playingTrack)?.title}
       </Text>
     </MovingText>
   );
@@ -733,7 +734,7 @@ export default function PlayerScreen() {
     <MovingText animate={isPlaying}>
       <Text className="text-white/80 text-lg">
         {(isAudiobook && chapterTitle) ||
-          playingTrack?.artist ||
+          (radioSong ?? playingTrack)?.artist ||
           (!isSpokenWord && !isRadio ? t("app.shared.unknownArtist") : "")}
       </Text>
     </MovingText>
@@ -910,7 +911,21 @@ export default function PlayerScreen() {
                   ) : (
                     titleLine
                   )}
-                  {artistOpensScreen ? (
+                  {radioSong ? (
+                    <>
+                      {!!radioSong.artist && artistLine}
+                      <HStack className="items-center gap-x-2 mt-2">
+                        <RadioIcon size={18} color="white" />
+                        <Box className="flex-1">
+                          <MovingText animate={isPlaying}>
+                            <Text className="text-white text-lg font-bold">
+                              {playingTrack?.title}
+                            </Text>
+                          </MovingText>
+                        </Box>
+                      </HStack>
+                    </>
+                  ) : artistOpensScreen ? (
                     <FadeOut onPress={handleArtistPress}>{artistLine}</FadeOut>
                   ) : (
                     artistLine
@@ -1086,6 +1101,16 @@ export default function PlayerScreen() {
                         <Box className="bg-emerald-500 rounded-full size-1" />
                       </Box>
                     )}
+                  </FadeOut>
+                )}
+                {!isRadio && !isSpokenWord && (
+                  <FadeOut
+                    testID="player-queue-style-button"
+                    hitSlop={ICON_HIT_SLOP}
+                    onPress={openQueueStyleSheet}
+                    accessibilityLabel={queueStyleLabel}
+                  >
+                    <QueueStyleIcon />
                   </FadeOut>
                 )}
                 <FadeOut

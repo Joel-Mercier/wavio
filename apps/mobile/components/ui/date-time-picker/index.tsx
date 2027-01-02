@@ -203,6 +203,8 @@ function DateTimePickerNativeWrapper({
   const handleChange = useCallback(
     (event: DateTimePickerEvent, selectedDate?: Date) => {
       setIsOpen(false);
+      // A cancelled dialog still hands back the date it opened on.
+      if (event.type === "dismissed") return;
       onChange(event, selectedDate);
     },
     [onChange, setIsOpen],
@@ -272,8 +274,8 @@ function AndroidDateTimePicker({
   }, [isOpen, value]);
 
   const handleDateChange = React.useCallback(
-    (_event: DateTimePickerEvent, selectedDate?: Date) => {
-      if (selectedDate) {
+    (event: DateTimePickerEvent, selectedDate?: Date) => {
+      if (selectedDate && event.type !== "dismissed") {
         setTempDate(selectedDate);
         setStep("time");
       } else {
@@ -287,6 +289,7 @@ function AndroidDateTimePicker({
     (event: DateTimePickerEvent, selectedTime?: Date) => {
       setIsOpen(false);
       setStep(null);
+      if (event.type === "dismissed") return;
       if (selectedTime && tempDate) {
         // Combine date and time
         const combinedDate = new Date(tempDate);
@@ -351,44 +354,44 @@ function IOSDateTimePicker({
   const { isOpen, setIsOpen } = useDateTimePicker();
   const [tempValue, setTempValue] = React.useState(value || new Date());
 
-  // Update temp value when picker opens
+  // Only on opening: callers pass a new Date on each render, which would
+  // otherwise put the spinner back where it started.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   React.useEffect(() => {
     if (isOpen) {
       setTempValue(value || new Date());
     }
-  }, [isOpen, value]);
+  }, [isOpen]);
 
+  // In the modal nothing reaches the caller before Done, so Cancel has nothing
+  // to undo. Inline there is no Done.
   const handleChange = React.useCallback(
     (event: DateTimePickerEvent, selectedDate?: Date) => {
       if (selectedDate) {
         setTempValue(selectedDate);
-        // Update the parent immediately for live feedback
-        onChange(event, selectedDate);
+        if (display === "inline") onChange(event, selectedDate);
       }
     },
-    [onChange],
+    [onChange, display],
   );
 
   const handleDone = React.useCallback(() => {
     setIsOpen(false);
-  }, [setIsOpen]);
+    onChange(
+      {
+        type: "set",
+        nativeEvent: {
+          timestamp: tempValue.getTime(),
+          utcOffset: -tempValue.getTimezoneOffset(),
+        },
+      },
+      tempValue,
+    );
+  }, [setIsOpen, onChange, tempValue]);
 
   const handleCancel = React.useCallback(() => {
     setIsOpen(false);
-    // Revert to original value
-    if (value) {
-      onChange(
-        {
-          type: "dismissed",
-          nativeEvent: {
-            timestamp: value.getTime(),
-            utcOffset: -value.getTimezoneOffset(),
-          },
-        },
-        value,
-      );
-    }
-  }, [setIsOpen, onChange, value]);
+  }, [setIsOpen]);
 
   if (!isOpen) return null;
 

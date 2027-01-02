@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.wearbridge'
+version = '0.0.1'
+
+android {
+  namespace "expo.modules.wearbridge"
+  buildFeatures {
+    buildConfig true
+  }
+}
+
+dependencies {
+  // ReactHostBoot, to start JS when a watch tap finds the app closed.
+  implementation project(':car-auto')
+  // Data Layer only (DataClient / MessageClient / CapabilityClient). This must
+  // stay the phone side's *only* Wear dependency — the watch app in
+  // apps/mobile/wear is a separate APK and shares no code with this module.
+  implementation "com.google.android.gms:play-services-wearable:18.2.0"
+}

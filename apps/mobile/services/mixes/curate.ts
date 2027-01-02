@@ -1,3 +1,4 @@
+import { isLocalArtistId } from "@/services/local/keys";
 import { normalize, normalizeLoose } from "@/services/musicbrainz/match";
 import type { Child } from "@/services/openSubsonic/types";
 import { shuffle } from "@/utils/shuffle";
@@ -29,12 +30,14 @@ function titleKey(value: string): string {
 }
 
 // The track's own artist, never `artistId`: that is the album artist, so every
-// track off a compilation would count against one "Various Artists" cap.
+// track off a compilation would count against one "Various Artists" cap. The
+// local library credits its artists with that same album-artist id, so there
+// only the name tells them apart.
 export function mixArtistKey(track: Child): string {
-  return (
-    track.artists?.[0]?.id ??
-    `name:${artistNameKey(track.artist ?? "") || track.id}`
-  );
+  const credited = track.artists?.[0];
+  if (credited?.id && !isLocalArtistId(credited.id)) return credited.id;
+  const name = credited?.name || track.artist || "";
+  return `name:${artistNameKey(name) || track.id}`;
 }
 
 // Both keys an artist's tracks can land under: by id when the backend credits
@@ -50,7 +53,7 @@ function mixAlbumKey(track: Child): string {
 
 // The same recording turns up on the album, a best-of and a deluxe reissue, each
 // under its own id — the title and artist are what make them one song.
-function songKey(track: Child): string | null {
+export function songKey(track: Child): string | null {
   const title = titleKey(track.title ?? "");
   return title ? `${mixArtistKey(track)}|${title}` : null;
 }
@@ -63,7 +66,7 @@ function isTooShort(track: Child): boolean {
   );
 }
 
-function dedupe(tracks: readonly Child[]): Child[] {
+export function dedupeSongs(tracks: readonly Child[]): Child[] {
   const seenIds = new Set<string>();
   const seenSongs = new Set<string>();
   const out: Child[] = [];
@@ -183,7 +186,7 @@ export function curateMix(
   options: CurateMixOptions,
   rand: () => number,
 ): Child[] {
-  const pool = dedupe(
+  const pool = dedupeSongs(
     shuffle(
       candidates.filter((track) => !isTooShort(track)),
       rand,

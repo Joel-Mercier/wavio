@@ -99,6 +99,10 @@ jest.mock("@/services/endlessRadio", () => ({
   fetchEndlessExtension: (...args: unknown[]) =>
     mockFetchEndlessExtension(...args),
 }));
+const mockMaybeMixBetween = jest.fn();
+jest.mock("@/services/queueStyle/mixBetween", () => ({
+  maybeMixBetween: (...args: unknown[]) => mockMaybeMixBetween(...args),
+}));
 let mockConnectionType = "wifi";
 jest.mock("@/services/network", () => ({
   getConnectionType: () => mockConnectionType,
@@ -219,6 +223,25 @@ beforeEach(() => {
     shuffle: false,
     originalOrderIds: null,
     source: null,
+  });
+});
+
+describe("queue style between songs", () => {
+  test("follows this device's playback, not a paused one", () => {
+    playTracks([song("a"), song("b")], 0);
+    emitStatus({ playing: false, currentTime: 12, duration: 240 });
+    expect(mockMaybeMixBetween).not.toHaveBeenCalled();
+    emitStatus({ playing: true, currentTime: 12, duration: 240 });
+    expect(mockMaybeMixBetween).toHaveBeenCalledWith(12);
+  });
+
+  test("follows the receiver while casting, not the parked engine", () => {
+    playTracks([song("a"), song("b")], 0);
+    remoteUpdate({ active: true, playing: true, currentTime: 30 });
+    expect(mockMaybeMixBetween).toHaveBeenLastCalledWith(30);
+    mockMaybeMixBetween.mockClear();
+    emitStatus({ playing: true, currentTime: 99, duration: 240 });
+    expect(mockMaybeMixBetween).not.toHaveBeenCalled();
   });
 });
 
@@ -346,6 +369,38 @@ describe("Play while the extension loads on this device", () => {
       expect(useQueue.getState().getCurrent()?.id).toBe("lp");
     },
   );
+
+  test("loads the finished track again when the engine was stopped meanwhile", async () => {
+    let resolveFetch: (tracks: QueueTrack[]) => void = () => {};
+    mockFetchEndlessExtension.mockReturnValueOnce(
+      new Promise<QueueTrack[]>((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    playTracks([song("stopped")], 0);
+    emitStatus({
+      playing: false,
+      currentTime: 240,
+      duration: 240,
+      didJustFinish: true,
+    });
+    player.currentTime = 240;
+    player.currentStatus = { playbackState: "idle" };
+    player.replace.mockClear();
+    player.seekTo.mockClear();
+    player.play.mockClear();
+    try {
+      togglePlayPause();
+      expect(player.replace).toHaveBeenCalledTimes(1);
+      expect(player.seekTo).toHaveBeenCalledWith(0);
+      expect(player.play).toHaveBeenCalled();
+    } finally {
+      player.currentTime = 0;
+      player.currentStatus = undefined;
+      resolveFetch([]);
+      await flush();
+    }
+  });
 });
 
 describe("endless playback on a remote output (issue #347)", () => {

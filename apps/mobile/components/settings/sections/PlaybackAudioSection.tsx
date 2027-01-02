@@ -22,12 +22,14 @@ import SettingsScreenScaffold from "@/components/settings/SettingsScreenScaffold
 import { Divider } from "@/components/ui/divider";
 import { VStack } from "@/components/ui/vstack";
 import { useCapabilities } from "@/hooks/useCapabilities";
+import { useQueueStyle } from "@/hooks/useQueueStyle";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
 import { isAudioWaveformAvailable } from "@/modules/audio-waveform";
 import {
   isEqualizerAvailable,
   openSystemEqualizer,
 } from "@/services/equalizer";
+import { tailStyleOf } from "@/services/queueStyle/styles";
 import { clearWaveformMemory } from "@/services/waveform";
 import { clearWaveforms } from "@/services/waveform/cache";
 import useApp, {
@@ -111,6 +113,9 @@ export default function PlaybackAudioSection() {
   const endlessPlaybackEnabled = useApp(
     (store) => store.endlessPlaybackEnabled,
   );
+  const queueStyleEnabled = useApp((store) => store.queueStyleEnabled);
+  const { style: pickedStyle } = useQueueStyle();
+  const queueStyle = tailStyleOf(pickedStyle);
   const setEndlessPlaybackEnabled = useApp(
     (store) => store.setEndlessPlaybackEnabled,
   );
@@ -313,9 +318,14 @@ export default function PlaybackAudioSection() {
         />
         <SettingsToggleRow
           label={t("app.settings.playbackSettings.endlessPlaybackLabel")}
-          description={t(
-            "app.settings.playbackSettings.endlessPlaybackDescription",
-          )}
+          description={
+            queueStyleEnabled
+              ? t(
+                  "app.settings.playbackSettings.endlessPlaybackStyleDescription",
+                  { style: t(`app.queueStyle.styles.${queueStyle}.label`) },
+                )
+              : t("app.settings.playbackSettings.endlessPlaybackDescription")
+          }
           value={endlessPlaybackEnabled}
           onToggle={(value) => setEndlessPlaybackEnabled(value)}
         />

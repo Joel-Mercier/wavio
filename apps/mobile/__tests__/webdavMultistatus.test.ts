@@ -195,6 +195,19 @@ describe("parseMultistatus", () => {
     expect(entry.path).toBe("webdav:/Music/Sigur Rós.flac");
   });
 
+  it("decodes XML entities in names, but not ones the file is really called", () => {
+    const xml = multistatus(
+      file("/dav/Don&#39;t%20Stop.flac", 1) +
+        file("/dav/Beyonc&#xE9; &amp; Jay.flac", 1) +
+        file("/dav/a%26%2339%3Bb.flac", 1),
+    );
+    expect(parseMultistatus(xml, "/dav", "/").map((e) => e.path)).toEqual([
+      "webdav:/Don't Stop.flac",
+      "webdav:/Beyoncé & Jay.flac",
+      "webdav:/a&#39;b.flac",
+    ]);
+  });
+
   it("works with an empty base path (share served at the origin root)", () => {
     const xml = multistatus(collection("/Music/") + file("/Music/a.flac", 1));
     expect(parseMultistatus(xml, "", "/Music").map((e) => e.path)).toEqual([

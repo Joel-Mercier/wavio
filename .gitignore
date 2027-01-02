@@ -21,6 +21,10 @@ android/.gradle/
 **/wear/build/
 **/wear/.gradle/
 **/modules/car-auto/android/build/
+**/modules/wear-bridge/android/build/
+# The Wear OS companion lives outside android/, so it needs its own entries.
+apps/mobile/wear/build/
+apps/mobile/wear/.gradle/
 **/modules/audio-tagger/native/.build/
 **/modules/audio-tagger/native/.taglib/
 **/modules/alac-decoder/native/.build/

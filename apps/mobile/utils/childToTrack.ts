@@ -49,6 +49,7 @@ export function childToTrack(child: Child) {
     artists: child.artists,
     albumId: child.albumId,
     track: child.track,
+    year: child.year,
     musicBrainzId: child.musicBrainzId,
     replayGain: child.replayGain,
     // Add offline indicator
@@ -81,6 +82,7 @@ export function trackToChild(track: QueueTrack): Child {
     artists: track.artists,
     albumId: track.albumId,
     track: track.track,
+    year: track.year,
     musicBrainzId: track.musicBrainzId,
     replayGain: track.replayGain,
   } as Child;

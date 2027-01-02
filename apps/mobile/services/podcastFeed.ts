@@ -1,4 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
+import { decode } from "html-entities";
 import { USER_AGENT } from "@/utils/userAgent";
 
 // Backend-agnostic RSS podcast-feed fetcher + parser. Deliberately free of any
@@ -56,6 +57,10 @@ const parser = new XMLParser({
   // Tag/attribute namespaces (itunes:*, etc.) are preserved as part of the key,
   // which is what we key off below.
   trimValues: true,
+  // Without this only the five named XML entities are decoded, and the numeric
+  // ones WordPress and others write (`&#8217;`, `&#39;`) stay in the text.
+  htmlEntities: true,
+  parseTagValue: false,
 });
 
 export async function fetchAndParseFeed(url: string): Promise<ParsedFeed> {
@@ -94,7 +99,7 @@ export function parseFeed(xml: string): ParsedFeed {
     .filter((item): item is ParsedFeedItem => item !== null);
 
   return {
-    title: textOf(channel.title),
+    title: plainTextOf(channel.title),
     description:
       textOf(channel.description) ?? textOf(channel["itunes:summary"]),
     author: authorOf(channel),
@@ -108,16 +113,16 @@ export function parseFeed(xml: string): ParsedFeed {
 // <itunes:name>, then the RSS <managingEditor> (often an email) as a last resort.
 function authorOf(channel: Record<string, unknown>): string | undefined {
   return (
-    textOf(channel["itunes:author"]) ??
+    plainTextOf(channel["itunes:author"]) ??
     ownerNameOf(channel["itunes:owner"]) ??
-    textOf(channel.managingEditor)
+    plainTextOf(channel.managingEditor)
   );
 }
 
 function ownerNameOf(owner: unknown): string | undefined {
   const node = first(owner);
   if (node && typeof node === "object") {
-    return textOf((node as Record<string, unknown>)["itunes:name"]);
+    return plainTextOf((node as Record<string, unknown>)["itunes:name"]);
   }
   return undefined;
 }
@@ -139,7 +144,7 @@ function parseItem(item: unknown): ParsedFeedItem | null {
 
   return {
     guid,
-    title: textOf(it.title),
+    title: plainTextOf(it.title),
     description: textOf(it.description) ?? textOf(it["itunes:summary"]),
     publishedAt: Number.isNaN(published) ? undefined : published,
     durationSeconds: parseDuration(textOf(it["itunes:duration"])),
@@ -173,6 +178,14 @@ function textOf(value: unknown): string | undefined {
     if (typeof text === "number") return String(text);
   }
   return undefined;
+}
+
+// For fields shown as is. Some publishers HTML-encode them a second time, or
+// inside CDATA, where XML leaves the codes alone. Never for guids or URLs, which
+// must stay exactly as written. "strict" ignores codes without a semicolon.
+function plainTextOf(value: unknown): string | undefined {
+  const text = textOf(value);
+  return text && (decode(text, { scope: "strict" }).trim() || undefined);
 }
 
 function attr(

@@ -72,6 +72,9 @@ export const localAlbumId = (key: string): string =>
 export const localArtistId = (key: string): string =>
   `${ARTIST_PREFIX}${encodePayload(key)}`;
 
+export const isLocalArtistId = (id: string): boolean =>
+  id.startsWith(ARTIST_PREFIX);
+
 /** Recover the file URI from a local track id, or null if it isn't one. */
 export const parseLocalTrackId = (id: string): string | null =>
   id.startsWith(TRACK_PREFIX)

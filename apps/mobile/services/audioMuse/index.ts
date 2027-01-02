@@ -53,6 +53,8 @@ export type AudioMuseRequestOptions = Omit<
   serviceUnavailableIsExpected?: boolean;
   /** A 400 rejects user-supplied input here (a silent clip), not a bug. */
   badRequestIsExpected?: boolean;
+  /** A 409 means the deployment is busy with another task, not a bug. */
+  conflictIsExpected?: boolean;
 };
 
 // Shared request wrapper for the section files: resolves the connection config,
@@ -67,6 +69,7 @@ export async function audioMuseRequest<T>(
     notFoundIsExpected,
     serviceUnavailableIsExpected,
     badRequestIsExpected,
+    conflictIsExpected,
     ...axiosConfig
   }: AudioMuseRequestOptions = {},
 ): Promise<T> {
@@ -110,6 +113,7 @@ export async function audioMuseRequest<T>(
       notFoundIsExpected,
       serviceUnavailableIsExpected,
       badRequestIsExpected,
+      conflictIsExpected,
       extra: serverMessage ? { serverMessage } : undefined,
     });
     throw error;

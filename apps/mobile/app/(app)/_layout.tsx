@@ -22,6 +22,7 @@ import OfflineMutationsSync from "@/components/OfflineMutationsSync";
 import CastController from "@/components/player/CastController";
 import OutputSheet from "@/components/player/OutputSheet";
 import PlaybackNoticeToast from "@/components/player/PlaybackNoticeToast";
+import QueueStyleSheet from "@/components/player/QueueStyleSheet";
 import ResumeDialogs from "@/components/player/ResumeDialogs";
 import SleepTimerSheet from "@/components/player/SleepTimerSheet";
 import ServerExtensionsSync from "@/components/ServerExtensionsSync";
@@ -487,6 +488,7 @@ export default function AppLayout() {
       <ResumeDialogs />
       <OutputSheet />
       <SleepTimerSheet />
+      <QueueStyleSheet />
       <CastController />
       <UpdateGate />
     </>

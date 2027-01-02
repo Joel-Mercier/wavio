@@ -28,7 +28,7 @@ Skip noise:
 
 Write for **users**, not developers. Say what changed for them and why it matters. Don't name files, functions or stores. Put the feature name in **bold** in each bullet. Link issues and PRs as `[#NNN](https://github.com/$REPO/issues/NNN)` (or `/pull/NNN`). Expand `$REPO` to the real value: the file must contain literal URLs.
 
-Nest related bullets under a short heading bullet (for example "Smart playlists:" or "Local, SMB and WebDAV libraries:"), as the previous notes do.
+Nest related bullets under a short heading bullet (for example "Smart playlists:" or "Local, SMB and WebDAV libraries:"), as the previous notes do. Changes to the watch app go under a "Wear OS:" one.
 
 ## Format
 
@@ -55,7 +55,7 @@ Want to help? Translations are open on [Crowdin](https://crowdin.com/project/wav
 
 ## Install
 
-<Copy this section from the previous notes. Change only the version in the filenames, and list exactly the three APKs this release attaches: arm64-v8a (64-bit phones; the one to try first), armeabi-v7a (32-bit), and x86_64 (Chromebooks, FydeOS, Android-x86 tablets). Keep the Play Store recommendation, the Sentry notice and the README link.>
+<Copy this section from the previous notes. Change only the version in the filenames, and list exactly the four APKs this release attaches: arm64-v8a (64-bit phones; the one to try first), armeabi-v7a (32-bit), x86_64 (Chromebooks, FydeOS, Android-x86 tablets), and wear (the watch app: installed on the watch, never on the phone, and it only works with the APK build of Wavio, not the Play Store one). Notes before the first watch release list three: add the fourth. Keep the Play Store recommendation, the Sentry notice and the README link.>
 ```
 
 Leave out any section that would be empty. If there were no external PRs, drop the "Thanks to …" sentence and start the contributors section with the issue reporters.

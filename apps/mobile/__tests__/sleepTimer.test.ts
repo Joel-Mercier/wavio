@@ -60,6 +60,22 @@ describe("projectPlaybackEnd", () => {
     expect(projectPlaybackEnd(input({ openEnded: true }))).toBeNull();
   });
 
+  it("has no queue end while songs are still being added on the way", () => {
+    expect(projectPlaybackEnd(input({ insertsSongs: true }))).toBeNull();
+    expect(
+      projectPlaybackEnd(input({ insertsSongs: true, upcoming: [] })),
+    ).toEqual({ at: NOW + 2 * MIN, approximate: false });
+  });
+
+  it("only estimates which added song the deadline falls in", () => {
+    const at = (until: number) =>
+      projectPlaybackEnd(
+        input({ insertsSongs: true, until, finishTrack: true }),
+      );
+    expect(at(NOW + MIN)).toEqual({ at: NOW + 2 * MIN, approximate: false });
+    expect(at(NOW + 5 * MIN)).toEqual({ at: NOW + 6 * MIN, approximate: true });
+  });
+
   it("marks a queue end with an unknown duration as approximate", () => {
     expect(projectPlaybackEnd(input({ upcoming: [240, null] }))).toEqual({
       at: NOW + 360 * 1000,

@@ -12,6 +12,7 @@ import ListMusic from "lucide-react-native/icons/list-music";
 import Podcast from "lucide-react-native/icons/mic-signal";
 import Radio from "lucide-react-native/icons/radio";
 import Sparkles from "lucide-react-native/icons/sparkles";
+import Turntable from "lucide-react-native/icons/turntable";
 import Wand2 from "lucide-react-native/icons/wand-sparkles";
 import Waypoints from "lucide-react-native/icons/waypoints";
 import { forwardRef } from "react";
@@ -19,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import CenteredBottomSheetModal from "@/components/CenteredBottomSheetModal";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
+import { openQueueStyleSheet } from "@/components/player/QueueStyleSheet";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { HStack } from "@/components/ui/hstack";
@@ -26,6 +28,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useCapabilities } from "@/hooks/useCapabilities";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useQueueStyleState } from "@/hooks/useQueueStyle";
 import { useEnabledFeatures } from "@/services/features";
 import useAudioMuse, {
   selectAiProvider,
@@ -43,7 +46,11 @@ import { supportsSmartPlaylists } from "@/utils/navidromeVersion";
 const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const [gray200] = Uniwind.getCSSVariable(["--color-gray-200"]) as string[];
+  const [gray200, emerald500] = Uniwind.getCSSVariable([
+    "--color-gray-200",
+    "--color-emerald-500",
+  ]) as string[];
+  const { active: queueStyleActive } = useQueueStyleState();
   const serverVersion = useAuth((s) => s.serverVersion);
   const capabilities = useCapabilities();
   const features = useEnabledFeatures();
@@ -120,6 +127,11 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
   const handleCreateMoodPlaylistPress = () => {
     dismiss();
     router.navigate("/playlists/new-mood");
+  };
+
+  const handleQueueStylePress = () => {
+    dismiss();
+    openQueueStyleSheet();
   };
 
   const handleCreateInternetRadioStationPress = () => {
@@ -292,6 +304,25 @@ const AddBottomSheet = forwardRef<BottomSheetModal>((_props, ref) => {
                 </HStack>
               </FadeOutScaleDown>
             )}
+            <FadeOutScaleDown
+              testID="create-queue-style"
+              onPress={handleQueueStylePress}
+            >
+              <HStack className="items-center">
+                <Turntable
+                  size={32}
+                  color={queueStyleActive ? emerald500 : gray200}
+                />
+                <VStack className="ml-4 flex-1">
+                  <Heading numberOfLines={1} className="text-white">
+                    {t("app.create.queueStyleTitle")}
+                  </Heading>
+                  <Text className="text-md text-gray-200 flex-1">
+                    {t("app.create.queueStyleDescription")}
+                  </Text>
+                </VStack>
+              </HStack>
+            </FadeOutScaleDown>
             {capabilities.internetRadio && features.internetRadio && (
               <FadeOutScaleDown
                 onPress={handleCreateInternetRadioStationPress}

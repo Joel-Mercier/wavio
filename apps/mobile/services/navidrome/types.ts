@@ -81,6 +81,9 @@ export interface NavidromeUser {
   createdAt?: string;
   updatedAt?: string;
   libraries?: NavidromeLibrary[];
+  // Navidrome chose the password and the user never saw it (single sign-on
+  // accounts), so it doesn't ask for it to set a new one. Since 0.66.
+  autogenPassword?: boolean;
 }
 
 export interface NavidromeLibrary {

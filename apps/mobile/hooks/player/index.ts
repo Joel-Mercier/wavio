@@ -5,6 +5,7 @@ export { useIsCurrentTrack } from "@/hooks/player/useIsCurrentTrack";
 export { useIsFloatingPlayerVisible } from "@/hooks/player/useIsFloatingPlayerVisible";
 export { useIsPlaying } from "@/hooks/player/useIsPlaying";
 export { useIsTwoColumnPlayer } from "@/hooks/player/useIsTwoColumnPlayer";
+export { useLiveRadioSong } from "@/hooks/player/useLiveRadioSong";
 export {
   usePlaybackDuration,
   usePlaybackProgress,

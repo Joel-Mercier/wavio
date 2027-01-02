@@ -7,6 +7,7 @@ import RuleConnector from "@/components/smartPlaylist/RuleConnector";
 import RuleGroupCard from "@/components/smartPlaylist/RuleGroupCard";
 import RuleRow from "@/components/smartPlaylist/RuleRow";
 import SortEditor from "@/components/smartPlaylist/SortEditor";
+import UnknownRuleRow from "@/components/smartPlaylist/UnknownRuleRow";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { ChevronDownIcon } from "@/components/ui/icon";
@@ -33,6 +34,7 @@ import {
   type FormNode,
   type FormSortEntry,
   isRuleGroup,
+  isUnknownRule,
   REFRESH_DELAY_PRESETS,
 } from "@/utils/smartPlaylist";
 
@@ -52,6 +54,8 @@ interface RuleEditorProps {
   refreshDelay: string;
   onRefreshDelayChange: (s: string) => void;
   serverVersion: string | null;
+  // Set once a save was refused, to point at fields still left empty.
+  showErrors: boolean;
 }
 
 export default function RuleEditor({
@@ -66,6 +70,7 @@ export default function RuleEditor({
   refreshDelay,
   onRefreshDelayChange,
   serverVersion,
+  showErrors,
 }: RuleEditorProps) {
   const { t } = useTranslation();
   // A delay authored elsewhere ("1d12h") isn't one of ours, but it must stay
@@ -111,12 +116,15 @@ export default function RuleEditor({
           // biome-ignore lint/suspicious/noArrayIndexKey: stable per index
           <Box key={i}>
             {i > 0 && <RuleConnector combinator={combinator} />}
-            {isRuleGroup(node) ? (
+            {isUnknownRule(node) ? (
+              <UnknownRuleRow rule={node} onRemove={() => removeNode(i)} />
+            ) : isRuleGroup(node) ? (
               <RuleGroupCard
                 group={node}
                 onChange={(next) => updateNode(i, next)}
                 onRemove={() => removeNode(i)}
                 serverVersion={serverVersion}
+                showErrors={showErrors}
               />
             ) : (
               <RuleRow
@@ -124,6 +132,7 @@ export default function RuleEditor({
                 onChange={(next) => updateNode(i, next)}
                 onRemove={() => removeNode(i)}
                 serverVersion={serverVersion}
+                showErrors={showErrors}
               />
             )}
           </Box>

@@ -34,10 +34,12 @@ const LIMIT_KEYS: Record<NavidromeNativeOnlyCapability, string> = {
 export default function ApiKeyNotice({
   serverType,
   helpUrl,
+  onCreateKey,
   onUsePassword,
 }: {
   serverType: ServerType;
   helpUrl?: string | null;
+  onCreateKey?: () => void;
   onUsePassword: () => void;
 }) {
   const { t } = useTranslation();
@@ -92,6 +94,13 @@ export default function ApiKeyNotice({
             {t("auth.login.apiKeyPlayerSettings")}
           </Text>
         </VStack>
+      )}
+      {onCreateKey && (
+        <FadeOutScaleDown onPress={onCreateKey} className="mt-3 self-start">
+          <Text className="text-emerald-500 text-sm font-bold">
+            {t("auth.login.apiKeyCreate")}
+          </Text>
+        </FadeOutScaleDown>
       )}
       {helpUrl && (
         <FadeOutScaleDown

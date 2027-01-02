@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Uniwind } from "uniwind";
 import * as z from "zod";
 import AudioMuseTokenHelpDialog from "@/components/audiomuse/AudioMuseTokenHelpDialog";
+import LibraryAnalysisRow from "@/components/audiomuse/LibraryAnalysisRow";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import FieldError, {
   handleFieldBlur,
@@ -30,6 +31,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useSettingsToast } from "@/hooks/useSettingsToast";
+import { refreshAnalysisCounts } from "@/services/audioMuse/analysisCounts";
 import {
   AudioMuseUnauthorizedError,
   connect,
@@ -328,6 +330,12 @@ export default function AudioMuseScreen() {
     }
   };
 
+  // The counts describe the selected media server.
+  const handleSelectServer = (selected: string | null) => {
+    setServerId(selected);
+    refreshAnalysisCounts();
+  };
+
   const serverOptions: SheetOption<string | null>[] = useMemo(
     () => [
       {
@@ -401,7 +409,7 @@ export default function AudioMuseScreen() {
             modalRef={serverSheetRef}
             options={serverOptions}
             selectedValue={serverId}
-            onSelect={setServerId}
+            onSelect={handleSelectServer}
             header={t("app.settings.integrations.audiomuse.server.label")}
             headerDescription={t(
               "app.settings.integrations.audiomuse.server.description",
@@ -688,6 +696,7 @@ export default function AudioMuseScreen() {
               detail={libraryDetail}
               available={(analyzedTrackCount ?? 0) > 0}
             />
+            <LibraryAnalysisRow />
             <SettingsActionRow
               label={t(
                 "app.settings.integrations.audiomuse.features.refreshLabel",

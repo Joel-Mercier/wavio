@@ -139,6 +139,7 @@ import {
   recordPodcastProgress,
   resetPodcastProgressRuntime,
 } from "@/services/podcastProgress";
+import { maybeMixBetween } from "@/services/queueStyle/mixBetween";
 import {
   armResume,
   armResumeAt,
@@ -187,6 +188,9 @@ import useQueue, {
   type QueueTrack,
   resolveSourceShuffle,
 } from "@/stores/queue";
+import useRadioNowPlaying, {
+  withLiveRadioSong,
+} from "@/stores/radioNowPlaying";
 import { queueTrackArtwork } from "@/utils/artwork";
 import {
   locateInBook,
@@ -194,6 +198,7 @@ import {
   previousChapterStart,
 } from "@/utils/audiobookTimeline";
 import { canFinishTrack } from "@/utils/playbackEnd";
+import { parseRadioStreamTitle } from "@/utils/radioStreamTitle";
 import { computeReplayGainFactor } from "@/utils/replayGain";
 import { isLibraryTrack, isSpokenWordTrack } from "@/utils/trackSource";
 
@@ -264,6 +269,9 @@ let endlessResume:
 // reports the track is ready, clearing it after the first application.
 let pendingResumeId: string | null = null;
 let pendingResumeAt = 0;
+// Where the user seeked to between the launch and the first play. That play
+// loads the restored track afresh, from its saved position otherwise.
+let pickedStart: { id: string; at: number } | null = null;
 // The track the engine last reported playing, so its position is known. Cleared
 // on every load: a pause reported after a skip or a server switch carries the
 // outgoing source's position, which must not be saved against the new track.
@@ -668,6 +676,8 @@ function countFinishedPlay(track: QueueTrack, played: number) {
 subscribeRemoteChange(() => {
   const remote = activeRemoteTarget();
   if (!remote) return;
+  // The receiver reads the stream itself, so nothing here hears its songs.
+  useRadioNowPlaying.getState().setSong(null);
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   const { playing, buffering, currentTime, duration } = remote.readSnapshot();
@@ -697,6 +707,7 @@ subscribeRemoteChange(() => {
   wasPlaying = true;
   maybeSubmitScrobble(true, currentTime, duration);
   maybePrefetchEndless(currentTime, duration);
+  maybeMixBetween(currentTime);
 });
 
 onRemoteTrackEnd((track) => {
@@ -1079,6 +1090,8 @@ let lockScreenActive = false;
 // because a remote target (jukebox, UPnP renderer) drives the controls while
 // nothing is loaded on the local engine at all.
 let lockScreenTrackId: string | null = null;
+// The artwork they carry, so a text-only refresh doesn't look it up again.
+let lockScreenArtwork: string | undefined;
 // The upcoming track whose cover warmNextLockScreenArtwork last mirrored.
 let warmedNextTrackId: string | null = null;
 
@@ -1087,10 +1100,11 @@ let warmedNextTrackId: string | null = null;
 // (returned for local tracks without cover art) throws MalformedURLException and
 // rejects the whole call.
 function toLockScreenMetadata(track: QueueTrack, artworkUrl?: string) {
+  const shown = withLiveRadioSong(track);
   return {
-    title: track.title || undefined,
-    artist: track.artist || undefined,
-    albumTitle: track.album || undefined,
+    title: shown.title || undefined,
+    artist: shown.artist || undefined,
+    albumTitle: shown.album || undefined,
     artworkUrl: artworkUrl || undefined,
     // Seconds → ms. Gives the media notification an authoritative duration so it
     // doesn't rely on the player's live content duration (which is unknown for
@@ -1126,6 +1140,7 @@ async function upgradeLockScreenArtwork(
   }
   try {
     p.updateLockScreenMetadata(toLockScreenMetadata(track, local));
+    lockScreenArtwork = local;
   } catch (error) {
     logSwallowed("upgradeLockScreenArtwork", error);
   }
@@ -1155,6 +1170,7 @@ function applyLockScreen(p: AudioPlayer, track: QueueTrack) {
     (remoteArtwork && nativeCanFetchArtwork(remoteArtwork)
       ? remoteArtwork
       : lockScreenPlaceholderUri());
+  lockScreenArtwork = initialArtwork;
   const metadata = toLockScreenMetadata(track, initialArtwork);
   // try/catch keeps a rejected metadata update from aborting playback.
   try {
@@ -1339,9 +1355,13 @@ export function pushLockScreenMetadata(track: QueueTrack | null) {
 }
 
 function loadTrack(track: QueueTrack | null, autoplay: boolean) {
+  const picked =
+    autoplay && pickedStart?.id === track?.id ? pickedStart?.at : null;
+  pickedStart = null;
   positionTrackId = null;
   forgetPosition();
   clearInterruption();
+  useRadioNowPlaying.getState().setSong(null);
   if (!track) {
     player.pause();
     clearLockScreen(player);
@@ -1362,13 +1382,15 @@ function loadTrack(track: QueueTrack | null, autoplay: boolean) {
   // resume path.
   // Podcasts resume from their own store on every play, not just for the launch
   // track — see services/podcastProgress.ts for why they can't use bookmarks.
-  const resumeAt = isAudiobookTrack(track)
-    ? getAudiobookResumePosition(track)
-    : isPodcastTrack(track)
-      ? getPodcastResumePosition(track)
-      : getResumePosition(track);
+  const resumeAt =
+    picked ??
+    (isAudiobookTrack(track)
+      ? getAudiobookResumePosition(track)
+      : isPodcastTrack(track)
+        ? getPodcastResumePosition(track)
+        : getResumePosition(track));
   // Only a play starts a track over: a silent load at 0 is no listening.
-  if (resumeAt == null && autoplay) noteFreshStart(track.id);
+  if (!resumeAt && autoplay) noteFreshStart(track.id);
   const transcodeResume =
     resumeAt != null && resumeAt > 0 && isTranscodedStream(track);
   streamStartOffset = transcodeResume ? resumeAt : 0;
@@ -1441,6 +1463,7 @@ function loadAndPlay(
     // Nothing playable in the queue right now.
     player.pause();
     clearLockScreen(player);
+    useRadioNowPlaying.getState().setSong(null);
     loadedTrackId = null;
     return;
   }
@@ -1588,7 +1611,8 @@ function cancelLocalEndlessWait(): boolean {
   return local;
 }
 
-function restartFinishedTrack() {
+function restartFinishedTrack(track: QueueTrack) {
+  if (reloadIdleEngine(track, 0)) return;
   seekTo(0);
   player.play();
 }
@@ -1777,6 +1801,9 @@ function canRetryAfterTokenRefresh(trackId: string): boolean {
 }
 
 function handlePlaybackStatus(status: AudioStatus) {
+  if ((status.error || status.didJustFinish) && !activeRemoteTarget()) {
+    useRadioNowPlaying.getState().setSong(null);
+  }
   if (!status.error && status.playbackState !== "idle") {
     playingBeforeError = status.playing;
     if (status.playing) {
@@ -2177,6 +2204,9 @@ function handlePlaybackStatus(status: AudioStatus) {
 
   if (status.playing) {
     maybePrefetchEndless(status.currentTime ?? 0, status.duration);
+    if (!activeRemoteTarget()) {
+      maybeMixBetween(effectivePosition(status.currentTime ?? 0));
+    }
   }
 
   // The local engine is parked while a remote target plays; whatever it says
@@ -2263,6 +2293,16 @@ function parkAfterSleepTrackEnd(finishedId: string | null) {
   }
 }
 
+// iOS reports the URL percent-encoded.
+function isSameUrl(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return decodeURI(a) === decodeURI(b);
+  } catch {
+    return false;
+  }
+}
+
 const remoteListeners: ReturnType<AudioPlayer["addListener"]>[] = [];
 const statusListeners: ReturnType<AudioPlayer["addListener"]>[] = [];
 
@@ -2332,6 +2372,38 @@ remoteListeners.push(
 statusListeners.push(
   player.addListener("playbackStatusUpdate", handlePlaybackStatus),
 );
+statusListeners.push(
+  player.addListener("streamTitle", ({ title, artist, url }) => {
+    const current = useQueue.getState().getCurrent();
+    if (!current?.isRadio || activeRemoteTarget()) return;
+    // An event from the station just left can land after the next one loaded.
+    if (url && !isSameUrl(url, current.url)) return;
+    const song = parseRadioStreamTitle(title, {
+      artist,
+      stationName: current.title,
+    });
+    useRadioNowPlaying
+      .getState()
+      .setSong(song && { ...song, stationId: current.id });
+  }),
+);
+
+const radioSongUnsub = useRadioNowPlaying.subscribe(() => {
+  const current = useQueue.getState().getCurrent();
+  if (
+    current?.isRadio &&
+    lockScreenActive &&
+    lockScreenTrackId === current.id
+  ) {
+    try {
+      player.updateLockScreenMetadata(
+        toLockScreenMetadata(current, lockScreenArtwork),
+      );
+    } catch (error) {
+      logSwallowed("radio song on lock screen", error);
+    }
+  }
+});
 
 const appUnsub = useAppBase.subscribe((state, prev) => {
   const cur = useQueue.getState().getCurrent();
@@ -2458,6 +2530,9 @@ if (
     } catch {}
     try {
       appUnsub();
+    } catch {}
+    try {
+      radioSongUnsub();
     } catch {}
     for (const sub of statusListeners) {
       try {
@@ -2638,6 +2713,26 @@ function resumeInterrupted(
   // may be what fails, and clearing the mark would bounce between the two loads
   // forever, so the transcode carries on from the stop position instead.
   if (sawOutage) clearTranscodeRetried(track.id);
+  reloadAt(track, at);
+  player.play();
+  return true;
+}
+
+// Android's engine goes idle when something outside the app stops the media
+// session (a headset or car sending STOP) and after a failure nothing recovered.
+// It keeps its position but holds no source, so the track is loaded again there,
+// with a current URL and headers (issue #365).
+function reloadIdleEngine(track: QueueTrack, at = getCurrentTime()): boolean {
+  if (player.currentStatus?.playbackState !== "idle") return false;
+  reportBreadcrumb("player", "idle-reload", { trackId: track.id });
+  lastReportedPlaybackError = null;
+  // An engine that failed mid-play still means to play, and would start the new
+  // source before play() has asked for audio focus.
+  player.pause();
+  if (track.isRadio) {
+    loadTrack(track, true);
+    return true;
+  }
   reloadAt(track, at);
   player.play();
   return true;
@@ -2868,6 +2963,23 @@ export async function startTrackRadio(seed: QueueTrack): Promise<boolean> {
   return true;
 }
 
+// The server stores ids alone, so a song a queue style added on this device
+// would come back as one of the listener's.
+function withLocalMixedIn(restored: QueueTrack[]): QueueTrack[] {
+  const mixedIn = new Set(
+    useQueue
+      .getState()
+      .queue.filter((track) => track.mixedIn)
+      .map((track) => track.id),
+  );
+  if (mixedIn.size === 0) return restored;
+  return restored.map((track) =>
+    mixedIn.has(track.id)
+      ? { ...track, autoQueued: true, mixedIn: true as const }
+      : track,
+  );
+}
+
 // Replace the queue with one restored from the server, positioned at `index`
 // and `positionSeconds`, without auto-playing. Resets playbackInitialized so
 // the user's first play re-loads the track (and applies the seek reliably).
@@ -2877,7 +2989,7 @@ export function restoreServerQueue(
   restoredPositionSeconds: number,
 ) {
   const { tracks, startIndex: index } = withoutHiddenFromStart(
-    restored,
+    withLocalMixedIn(restored),
     restoredIndex,
   );
   if (tracks.length === 0) return;
@@ -2995,7 +3107,7 @@ export function togglePlayPause() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   if (waitedAtTail) {
-    restartFinishedTrack();
+    restartFinishedTrack(current);
     return;
   }
   if (loadedTrackId !== current.id || !playbackInitialized) {
@@ -3003,6 +3115,7 @@ export function togglePlayPause() {
     return;
   }
   if (resumeInterrupted(current)) return;
+  if (reloadIdleEngine(current)) return;
   player.play();
 }
 
@@ -3107,7 +3220,7 @@ export function play() {
   const current = useQueue.getState().getCurrent();
   if (!current) return;
   if (waitedAtTail) {
-    restartFinishedTrack();
+    restartFinishedTrack(current);
     return;
   }
   if (loadedTrackId !== current.id || !playbackInitialized) {
@@ -3115,6 +3228,7 @@ export function play() {
     return;
   }
   if (resumeInterrupted(current)) return;
+  if (reloadIdleEngine(current)) return;
   player.play();
 }
 
@@ -3349,10 +3463,16 @@ export function seekTo(seconds: number) {
   const current = useQueue.getState().getCurrent();
   // The user chose a place: a failed stream on record no longer applies.
   clearInterruption();
+  if (current && !playbackInitialized) {
+    pickedStart = { id: current.id, at: seconds };
+  }
   if (current && isTranscodedStream(current)) {
     reloadAt(current, seconds);
     return;
   }
+  // A restored track still has its saved position to apply once it loads, which
+  // would undo this seek.
+  if (current && pendingResumeId === current.id) pendingResumeAt = seconds;
   player.seekTo(seconds);
 }
 
