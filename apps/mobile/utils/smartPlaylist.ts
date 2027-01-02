@@ -1,9 +1,12 @@
-import * as z from "zod";
+import { format } from "date-fns/format";
+import { isValid } from "date-fns/isValid";
+import { parseISO } from "date-fns/parseISO";
 import type {
   SmartPlaylistCriteria,
   SmartPlaylistNode,
 } from "@/services/navidrome/smartPlaylists";
 import {
+  parseServerVersion,
   supportsMultiFieldSort,
   supportsReplayGainCriteria,
   supportsTagPresenceOperators,
@@ -200,10 +203,102 @@ export interface FormRuleGroup {
   rules: FormNode[];
 }
 
-export type FormNode = FormRule | FormRuleGroup;
+// A rule (or group) the editor can't model without changing it, kept exactly as
+// the server sent it so that saving doesn't delete it.
+export interface FormUnknownRule {
+  raw: SmartPlaylistNode;
+}
+
+export type FormNode = FormRule | FormRuleGroup | FormUnknownRule;
 
 export function isRuleGroup(node: FormNode): node is FormRuleGroup {
   return "rules" in node;
+}
+
+export function isUnknownRule(node: FormNode): node is FormUnknownRule {
+  return "raw" in node;
+}
+
+export type RuleValueKind = "text" | "number" | "date" | "boolean" | "playlist";
+
+export function getRuleValueKind(
+  field: SmartPlaylistField,
+  op: RuleOperator,
+): RuleValueKind {
+  if (field.valueType === "playlist") return "playlist";
+  if (field.valueType === "boolean" || isTagPresenceOperator(op))
+    return "boolean";
+  if (field.valueType === "string") return "text";
+  if (field.valueType === "date")
+    return op === "inTheLast" || op === "notInTheLast" ? "number" : "date";
+  return "number";
+}
+
+// The timestamp forms Navidrome reads. Since 0.66 anything else makes the
+// playlist silently empty; before, it was compared as text and matched at random.
+const CRITERIA_DATE =
+  /^\d{4}(-\d{2}(-\d{2}([ T]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?)?)?$/;
+
+export function parseCriteriaDate(value: string): Date | null {
+  if (!CRITERIA_DATE.test(value)) return null;
+  const date = parseISO(value);
+  return isValid(date) ? date : null;
+}
+
+export function toCriteriaDate(date: Date): string {
+  return format(date, "yyyy-MM-dd");
+}
+
+export function hasCriteriaTime(value: string): boolean {
+  return value.length > "yyyy-MM-dd".length;
+}
+
+// Confirming the day a date already falls on keeps the time it carries, which
+// the picker can't show.
+export function pickCriteriaDate(current: string, picked: Date): string {
+  const day = toCriteriaDate(picked);
+  const before = parseCriteriaDate(current);
+  return before && hasCriteriaTime(current) && toCriteriaDate(before) === day
+    ? current
+    : day;
+}
+
+// Number pads type the region's separator. Only for decimals: in a whole number
+// a comma is more likely to group thousands.
+function ruleNumber(field: SmartPlaylistField, value: string): number {
+  const text = value.trim();
+  if (!text) return Number.NaN;
+  return Number(field.valueType === "decimal" ? text.replace(",", ".") : text);
+}
+
+export type RuleProblem = "date" | "number" | "playlist";
+
+export function getRuleProblem(rule: FormRule): RuleProblem | null {
+  const field = getFieldByKey(rule.field);
+  if (!field) return null;
+  switch (getRuleValueKind(field, rule.operator)) {
+    case "date":
+      return parseCriteriaDate(rule.value) ? null : "date";
+    case "number":
+      return Number.isFinite(ruleNumber(field, rule.value)) &&
+        (rule.operator !== "inTheRange" ||
+          Number.isFinite(ruleNumber(field, rule.valueMax)))
+        ? null
+        : "number";
+    case "playlist":
+      return rule.playlistId.trim() ? null : "playlist";
+    default:
+      return null;
+  }
+}
+
+export function hasRuleProblem(nodes: FormNode[]): boolean {
+  return nodes.some((node) => {
+    if (isUnknownRule(node)) return false;
+    return isRuleGroup(node)
+      ? hasRuleProblem(node.rules)
+      : getRuleProblem(node) !== null;
+  });
 }
 
 export interface FormSortEntry {
@@ -243,132 +338,38 @@ export interface SmartPlaylistFormState {
   passthrough?: SmartPlaylistPassthrough;
 }
 
-const ruleSchema = z
-  .object({
-    field: z.string().min(1),
-    operator: z.string().min(1),
-    value: z.string(),
-    valueMax: z.string(),
-    boolValue: z.boolean(),
-    playlistId: z.string(),
-  })
-  .superRefine((rule, ctx) => {
-    const field = getFieldByKey(rule.field);
-    if (!field) return;
-    const op = rule.operator as RuleOperator;
-    if (field.valueType === "boolean") return;
-    // isMissing/isPresent carry a boolean, not a typed value.
-    if (isTagPresenceOperator(op)) return;
-    if (field.valueType === "playlist") {
-      if (!rule.playlistId)
-        ctx.addIssue({
-          code: "custom",
-          message: "Playlist required",
-          path: ["playlistId"],
-        });
-      return;
-    }
-    if (op === "inTheRange") {
-      if (!rule.value || !rule.valueMax)
-        ctx.addIssue({
-          code: "custom",
-          message: "Range values required",
-          path: ["value"],
-        });
-      return;
-    }
-    if (!rule.value.trim()) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Value required",
-        path: ["value"],
-      });
-    }
-    if (
-      (field.valueType === "integer" ||
-        field.valueType === "decimal" ||
-        field.valueType === "rating" ||
-        op === "inTheLast" ||
-        op === "notInTheLast") &&
-      rule.value &&
-      Number.isNaN(Number(rule.value))
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Number required",
-        path: ["value"],
-      });
-    }
-  });
-
-type SchemaNode =
-  | z.infer<typeof ruleSchema>
-  | { combinator: "all" | "any"; rules: SchemaNode[] };
-
-const nodeSchema: z.ZodType<SchemaNode> = z.union([
-  ruleSchema,
-  z.object({
-    combinator: z.enum(["all", "any"]),
-    rules: z.lazy(() => z.array(nodeSchema).min(1)),
-  }),
-]);
-
-export const smartPlaylistFormSchema = z.object({
-  name: z.string().trim().min(1),
-  comment: z.string().optional(),
-  isPublic: z.boolean(),
-  combinator: z.enum(["all", "any"]),
-  rules: z.array(nodeSchema).min(1),
-  sorts: z.array(
-    z.object({
-      field: z.string().min(1),
-      direction: z.enum(["asc", "desc"]),
-    }),
-  ),
-  limit: z.string().optional(),
-  refreshDelay: z.string().optional(),
-});
-
-function coerceRuleValue(
-  rule: FormRule,
-): Record<string, never> | Record<string, unknown> | null {
+function coerceRuleValue(rule: FormRule): SmartPlaylistNode | null {
   const field = getFieldByKey(rule.field);
   if (!field) return null;
-  const op = rule.operator as RuleOperator;
-  if (field.valueType === "playlist") {
-    return { [op]: { id: rule.playlistId } } as Record<string, unknown>;
+  const op = rule.operator;
+  switch (getRuleValueKind(field, op)) {
+    case "playlist":
+      return { [op]: { id: rule.playlistId.trim() } };
+    case "boolean":
+      return { [op]: { [field.key]: rule.boolValue } };
+    case "number":
+      return {
+        [op]: {
+          [field.key]:
+            op === "inTheRange"
+              ? [
+                  ruleNumber(field, rule.value),
+                  ruleNumber(field, rule.valueMax),
+                ]
+              : ruleNumber(field, rule.value),
+        },
+      };
+    default:
+      return { [op]: { [field.key]: rule.value } };
   }
-  if (field.valueType === "boolean" || isTagPresenceOperator(op)) {
-    return { [op]: { [field.key]: rule.boolValue } } as Record<string, unknown>;
-  }
-  if (op === "inTheRange") {
-    const min = Number(rule.value);
-    const max = Number(rule.valueMax);
-    return {
-      [op]: { [field.key]: [min, max] },
-    } as Record<string, unknown>;
-  }
-  if (
-    field.valueType === "integer" ||
-    field.valueType === "decimal" ||
-    field.valueType === "rating" ||
-    op === "inTheLast" ||
-    op === "notInTheLast"
-  ) {
-    return {
-      [op]: { [field.key]: Number(rule.value) },
-    } as Record<string, unknown>;
-  }
-  return {
-    [op]: { [field.key]: rule.value },
-  } as Record<string, unknown>;
 }
 
 function serializeNodes(nodes: FormNode[]): SmartPlaylistNode[] {
   return nodes.flatMap((node): SmartPlaylistNode[] => {
+    if (isUnknownRule(node)) return [node.raw];
     if (!isRuleGroup(node)) {
       const rule = coerceRuleValue(node);
-      return rule ? [rule as SmartPlaylistNode] : [];
+      return rule ? [rule] : [];
     }
     const children = serializeNodes(node.rules);
     if (children.length === 0) return [];
@@ -394,10 +395,22 @@ export function toNavidromeCriteria(
   }
 
   if (form.sorts.length > 0) {
-    const allowMulti = supportsMultiFieldSort(serverVersion);
+    // An unreadable version (a "dev" build) must not cost the playlist a sort
+    // field it already had.
+    const allowMulti =
+      supportsMultiFieldSort(serverVersion) ||
+      parseServerVersion(serverVersion) === null;
     const sorts = allowMulti ? form.sorts : form.sorts.slice(0, 1);
-    criteria.sort = sorts.map((s) => s.field).join(",");
-    criteria.order = sorts.map((s) => s.direction).join(",");
+    if (sorts.length === 1) {
+      criteria.sort = sorts[0].field;
+      criteria.order = sorts[0].direction;
+    } else {
+      // `order` is one direction for the whole list; the server ignores a
+      // comma-separated one. Each field carries its own as a prefix instead.
+      criteria.sort = sorts
+        .map((s) => (s.direction === "desc" ? `-${s.field}` : s.field))
+        .join(",");
+    }
   }
 
   if (form.limit && form.limit.trim().length > 0) {
@@ -416,78 +429,94 @@ export function toNavidromeCriteria(
   return criteria;
 }
 
-// Rules and nested `all`/`any` groups parse to any depth, so a criteria authored
-// elsewhere (an .nsp file, another client) round-trips instead of being dropped.
+function entryOf(value: unknown): [string, unknown] | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entries = Object.entries(value);
+  return entries.length === 1 ? entries[0] : null;
+}
+
+function sameRuleValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((v, i) => sameRuleValue(v, b[i]));
+  const isScalar = (v: unknown) =>
+    typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+  return isScalar(a) && isScalar(b) && String(a) === String(b);
+}
+
+// Null when the form can't hold the rule and give it back unchanged: a field,
+// operator or value shape the editor has no control for.
+function parseRule(key: string, payload: unknown): FormRule | null {
+  const operator = getOperatorByKey(key);
+  const entry = entryOf(payload);
+  if (!operator || !entry) return null;
+  const [fieldKey, raw] = entry;
+  const field = getFieldByKey(fieldKey);
+  if (!field) return null;
+  if (
+    !isTagPresenceOperator(operator) &&
+    !OPERATORS_BY_VALUE_TYPE[field.valueType].includes(operator)
+  )
+    return null;
+
+  const rule: FormRule = {
+    ...defaultRule(),
+    field: field.key,
+    operator,
+  };
+  switch (getRuleValueKind(field, operator)) {
+    case "playlist":
+      rule.playlistId = String(raw ?? "");
+      break;
+    case "boolean":
+      rule.boolValue = Boolean(raw);
+      break;
+    default:
+      if (operator === "inTheRange" && Array.isArray(raw)) {
+        rule.value = String(raw[0] ?? "");
+        rule.valueMax = String(raw[1] ?? "");
+      } else {
+        rule.value = String(raw ?? "");
+      }
+  }
+
+  const saved = entryOf(entryOf(coerceRuleValue(rule))?.[1])?.[1];
+  return sameRuleValue(raw, saved) ? rule : null;
+}
+
+// Rules and nested `all`/`any` groups parse to any depth, and what the editor
+// can't model is carried as is, so a criteria authored elsewhere (an .nsp file,
+// another client) survives an edit.
 function parseNodes(nodes: SmartPlaylistNode[]): FormNode[] {
-  return nodes.flatMap((node): FormNode[] => {
-    const key = Object.keys(node)[0];
-    if (!key) return [];
+  return nodes.map((node): FormNode => {
+    const entry = entryOf(node);
+    if (!entry) return { raw: node };
+    const [key, payload] = entry;
     const conjunction = key.toLowerCase();
     if (conjunction === "all" || conjunction === "any") {
-      const children = (node as Record<string, SmartPlaylistNode[]>)[key];
-      if (!Array.isArray(children)) return [];
-      const rules = parseNodes(children);
-      // A group left with nothing we can model is dropped like an unknown rule:
-      // kept, it would serialize back to a conjunction the server rejects.
-      if (rules.length === 0) return [];
-      return [{ combinator: conjunction, rules }];
+      if (!Array.isArray(payload) || payload.length === 0) return { raw: node };
+      return { combinator: conjunction, rules: parseNodes(payload) };
     }
-    const op = getOperatorByKey(key);
-    if (!op) return [];
-    const payload = (node as Record<string, Record<string, unknown>>)[key];
-    if (!payload) return [];
-    if (op === "inPlaylist" || op === "notInPlaylist") {
-      const id = String(payload.id ?? "");
-      return [
-        {
-          field: SMART_PLAYLIST_PLAYLIST_REFS[0].key,
-          operator: op,
-          value: "",
-          valueMax: "",
-          boolValue: false,
-          playlistId: id,
-        },
-      ];
-    }
-    const fieldKey = Object.keys(payload)[0];
-    const fieldDef = getFieldByKey(fieldKey);
-    if (!fieldDef) return [];
-    const raw = payload[fieldKey];
-    if (fieldDef.valueType === "boolean" || isTagPresenceOperator(op)) {
-      return [
-        {
-          field: fieldDef.key,
-          operator: op,
-          value: "",
-          valueMax: "",
-          boolValue: Boolean(raw),
-          playlistId: "",
-        },
-      ];
-    }
-    if (op === "inTheRange" && Array.isArray(raw)) {
-      return [
-        {
-          field: fieldDef.key,
-          operator: op,
-          value: String(raw[0] ?? ""),
-          valueMax: String(raw[1] ?? ""),
-          boolValue: false,
-          playlistId: "",
-        },
-      ];
-    }
-    return [
-      {
-        field: fieldDef.key,
-        operator: op,
-        value: String(raw ?? ""),
-        valueMax: "",
-        boolValue: false,
-        playlistId: "",
-      },
-    ];
+    return parseRule(key, payload) ?? { raw: node };
   });
+}
+
+// A field's direction is its `+`/`-` prefix, reversed when `order` is "desc".
+// Wavio used to write one `order` per field instead, which no server applies:
+// read back as it was meant, so that saving repairs the playlist.
+function parseSorts(sort: string, order: string): FormSortEntry[] {
+  const orders = order.split(",").map((o) => o.trim().toLowerCase());
+  return sort
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .map((part, i) => {
+      const reversed = (orders.length > 1 ? orders[i] : orders[0]) === "desc";
+      const descending = part.startsWith("-") !== reversed;
+      return {
+        field: part.replace(/^[+-]\s*/, "") as SortableField,
+        direction: descending ? "desc" : "asc",
+      };
+    });
 }
 
 export function fromNavidromeCriteria(
@@ -500,18 +529,7 @@ export function fromNavidromeCriteria(
   const rawRules = combinator === "any" ? criteria?.any : criteria?.all;
   const rules = parseNodes(rawRules ?? []);
 
-  const sortFields = (criteria?.sort ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-  const orderFields = (criteria?.order ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter((s) => s.length > 0);
-  const sorts: FormSortEntry[] = sortFields.map((field, i) => ({
-    field: field as SortableField,
-    direction: (orderFields[i] === "desc" ? "desc" : "asc") as "asc" | "desc",
-  }));
+  const sorts = parseSorts(criteria?.sort ?? "", criteria?.order ?? "");
 
   const {
     all: _all,
@@ -545,5 +563,48 @@ export function defaultRule(): FormRule {
     valueMax: "",
     boolValue: false,
     playlistId: "",
+  };
+}
+
+export function ruleForField(
+  field: SmartPlaylistField,
+  operator: RuleOperator,
+): FormRule {
+  return {
+    ...defaultRule(),
+    field: field.key,
+    operator,
+    value:
+      getRuleValueKind(field, operator) === "date"
+        ? toCriteriaDate(new Date())
+        : "",
+  };
+}
+
+// Switching between "before a date" and "in the last N days" changes what the
+// value means, so the old one can't be carried over.
+export function withOperator(rule: FormRule, operator: RuleOperator): FormRule {
+  const field = getFieldByKey(rule.field);
+  if (
+    !field ||
+    getRuleValueKind(field, rule.operator) === getRuleValueKind(field, operator)
+  )
+    return { ...rule, operator };
+  return ruleForField(field, operator);
+}
+
+export function describeUnknownRule({ raw }: FormUnknownRule): {
+  field?: string;
+  operator?: RuleOperator;
+  value: string;
+} {
+  const [key, payload] = entryOf(raw) ?? [];
+  const operator = key ? getOperatorByKey(key) : undefined;
+  const [field, value] = entryOf(payload) ?? [];
+  if (!operator || !field) return { value: JSON.stringify(raw) };
+  return {
+    field,
+    operator,
+    value: typeof value === "string" ? value : JSON.stringify(value),
   };
 }

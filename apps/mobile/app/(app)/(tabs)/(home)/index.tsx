@@ -450,6 +450,9 @@ export default function HomeScreen() {
           // Every section keeps its container (above), so without clipping all
           // of them stay attached and every scroll frame redraws the whole feed.
           removeClippedSubviews
+          // Clipping also detaches the off-screen marker LegendList anchors on, so Android would anchor on
+          // the footer instead and open Home at the end of the feed.
+          maintainVisibleContentPosition={false}
           ListFooterComponent={musicCustomizeCard}
           onRefresh={handleRefresh}
           refreshing={refreshing}

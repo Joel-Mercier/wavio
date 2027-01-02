@@ -43,6 +43,7 @@ import {
   type FormNode,
   type FormSortEntry,
   fromNavidromeCriteria,
+  hasRuleProblem,
   type SmartPlaylistPassthrough,
   toNavidromeCriteria,
 } from "@/utils/smartPlaylist";
@@ -77,6 +78,7 @@ export default function EditSmartPlaylistScreen() {
   const [sorts, setSorts] = useState<FormSortEntry[]>([]);
   const [limit, setLimit] = useState<string>("");
   const [refreshDelay, setRefreshDelay] = useState<string>("");
+  const [showRuleErrors, setShowRuleErrors] = useState(false);
   const [passthrough, setPassthrough] = useState<SmartPlaylistPassthrough>({});
   const [hydrated, setHydrated] = useState(false);
 
@@ -89,6 +91,22 @@ export default function EditSmartPlaylistScreen() {
     validators: { onChange: metadataSchema },
     onSubmit: async ({ value }) => {
       if (!id) return;
+      if (hasRuleProblem(rules)) {
+        setShowRuleErrors(true);
+        toast.show({
+          placement: "top",
+          duration: TOAST_DURATION.default,
+          render: () => (
+            <Toast action="error">
+              <ToastTitle>{t("app.shared.toastErrorTitle")}</ToastTitle>
+              <ToastDescription>
+                {t("app.smartPlaylist.invalidRules")}
+              </ToastDescription>
+            </Toast>
+          ),
+        });
+        return;
+      }
       const criteria = toNavidromeCriteria(
         {
           name: value.name,
@@ -103,8 +121,8 @@ export default function EditSmartPlaylistScreen() {
         },
         serverVersion,
       );
-      // Guard on what actually ships: rules the server can't model are dropped
-      // while serializing, and Navidrome rejects an empty top-level conjunction.
+      // Guard on what actually ships: empty groups are dropped while serializing,
+      // and Navidrome rejects an empty top-level conjunction.
       if ((criteria.all ?? criteria.any ?? []).length === 0) {
         toast.show({
           placement: "top",
@@ -298,6 +316,7 @@ export default function EditSmartPlaylistScreen() {
               refreshDelay={refreshDelay}
               onRefreshDelayChange={setRefreshDelay}
               serverVersion={serverVersion}
+              showErrors={showRuleErrors}
             />
           </VStack>
         </KeyboardAwareScrollView>

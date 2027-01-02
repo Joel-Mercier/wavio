@@ -6,6 +6,7 @@ import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import CombinatorToggle from "@/components/smartPlaylist/CombinatorToggle";
 import RuleConnector from "@/components/smartPlaylist/RuleConnector";
 import RuleRow from "@/components/smartPlaylist/RuleRow";
+import UnknownRuleRow from "@/components/smartPlaylist/UnknownRuleRow";
 import { Box } from "@/components/ui/box";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
@@ -15,6 +16,7 @@ import {
   type FormNode,
   type FormRuleGroup,
   isRuleGroup,
+  isUnknownRule,
 } from "@/utils/smartPlaylist";
 
 interface RuleGroupCardProps {
@@ -22,6 +24,7 @@ interface RuleGroupCardProps {
   onChange: (group: FormRuleGroup) => void;
   onRemove: () => void;
   serverVersion: string | null;
+  showErrors: boolean;
 }
 
 export default function RuleGroupCard({
@@ -29,6 +32,7 @@ export default function RuleGroupCard({
   onChange,
   onRemove,
   serverVersion,
+  showErrors,
 }: RuleGroupCardProps) {
   const { t } = useTranslation();
   const [red400] = Uniwind.getCSSVariable(["--color-red-400"]) as string[];
@@ -62,12 +66,15 @@ export default function RuleGroupCard({
           // biome-ignore lint/suspicious/noArrayIndexKey: stable per index
           <Box key={i}>
             {i > 0 && <RuleConnector combinator={group.combinator} />}
-            {isRuleGroup(node) ? (
+            {isUnknownRule(node) ? (
+              <UnknownRuleRow rule={node} onRemove={() => removeNode(i)} />
+            ) : isRuleGroup(node) ? (
               <RuleGroupCard
                 group={node}
                 onChange={(next) => updateNode(i, next)}
                 onRemove={() => removeNode(i)}
                 serverVersion={serverVersion}
+                showErrors={showErrors}
               />
             ) : (
               <RuleRow
@@ -75,6 +82,7 @@ export default function RuleGroupCard({
                 onChange={(next) => updateNode(i, next)}
                 onRemove={() => removeNode(i)}
                 serverVersion={serverVersion}
+                showErrors={showErrors}
               />
             )}
           </Box>

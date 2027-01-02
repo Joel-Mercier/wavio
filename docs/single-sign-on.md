@@ -91,7 +91,7 @@ ND_EXTAUTH_USERHEADER=Remote-User          # or whatever header the proxy sets
 ```
 
 - **Trusted sources:** trust only the address of the component that validates the token. With `0.0.0.0/0`, anything that can reach Navidrome can impersonate any user.
-- **New users:** Navidrome only creates accounts for proxy-authenticated users when its web page is served. Wavio requests that page during sign-in, so first-time users are created automatically. On other OpenSubsonic servers the account has to exist already.
+- **New users:** Navidrome only creates accounts for proxy-authenticated users when its web page is served. Wavio requests that page during sign-in, so first-time users are created automatically. With `ND_AUTOCREATEUSERS=false` (Navidrome 0.66 and later), it never creates them: an administrator has to create each account, with the username the proxy sends. On other OpenSubsonic servers the account has to exist already.
 
 ## Example: Keycloak + oauth2-proxy + Caddy
 

@@ -16,6 +16,10 @@ import {
 } from "@/services/fileSource/smbAddress";
 import { isMultistatus } from "@/services/fileSource/webdavMultistatus";
 import { authenticateByName as jellyfinAuthenticate } from "@/services/jellyfin/auth";
+import {
+  fetchNavidromeAppConfig,
+  parseNavidromeAppConfig,
+} from "@/services/navidrome/appConfig";
 import { nativeLogin } from "@/services/navidrome/auth";
 import { idTokenClaims } from "@/services/oidc/idToken";
 import { openSubsonicErrorCodes } from "@/services/openSubsonic";
@@ -576,30 +580,22 @@ type NavidromeHeaderLogin = { id: string; username: string; isAdmin: boolean };
 async function navidromeHeaderLogin(
   client: ReturnType<typeof createBareClient>,
 ): Promise<NavidromeHeaderLogin | null> {
-  const response = await client.get("/app/", {
-    responseType: "text",
-    transformResponse: [(body: string) => body],
-    validateStatus: () => true,
-  });
-  if (response.status !== 200 || typeof response.data !== "string") return null;
-  return parseNavidromeHeaderLogin(response.data);
+  return headerLoginOf(await fetchNavidromeAppConfig(client));
 }
 
 export function parseNavidromeHeaderLogin(
   html: string,
 ): NavidromeHeaderLogin | null {
-  // The config is a JSON document serialized *into* a JS string literal.
-  const literal = /__APP_CONFIG__\s*=\s*("(?:[^"\\]|\\.)*")/.exec(html)?.[1];
-  if (!literal) return null;
-  try {
-    const config = JSON.parse(JSON.parse(literal));
-    const auth = config?.auth;
-    if (typeof auth?.username !== "string" || typeof auth?.id !== "string")
-      return null;
-    return { id: auth.id, username: auth.username, isAdmin: !!auth.isAdmin };
-  } catch {
+  return headerLoginOf(parseNavidromeAppConfig(html));
+}
+
+function headerLoginOf(
+  config: Record<string, unknown> | null,
+): NavidromeHeaderLogin | null {
+  const auth = config?.auth as Record<string, unknown> | null | undefined;
+  if (typeof auth?.username !== "string" || typeof auth?.id !== "string")
     return null;
-  }
+  return { id: auth.id, username: auth.username, isAdmin: !!auth.isAdmin };
 }
 
 /**

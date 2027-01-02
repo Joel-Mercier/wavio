@@ -5,8 +5,14 @@ import {
   getAvailableFields,
   getFieldByKey,
   getOperatorsForField,
+  getRuleProblem,
+  hasRuleProblem,
+  parseCriteriaDate,
+  pickCriteriaDate,
+  ruleForField,
   type SmartPlaylistFormState,
   toNavidromeCriteria,
+  withOperator,
 } from "@/utils/smartPlaylist";
 
 const baseRule = (over: Partial<FormRule>): FormRule => ({
@@ -188,23 +194,56 @@ describe("smartPlaylist rule groups", () => {
 });
 
 describe("smartPlaylist criteria the app can't model", () => {
-  it("drops a group left empty by unsupported fields", () => {
-    const parsed = fromNavidromeCriteria({
-      all: [{ any: [{ is: { filetype: "flac" } }] }] as never,
+  const roundTrip = (criteria: Record<string, unknown>) => {
+    const parsed = fromNavidromeCriteria(criteria as never);
+    return toNavidromeCriteria({ ...form(parsed.rules), ...parsed }, V064);
+  };
+
+  it.each([
+    ["an unknown field", { is: { codec: "flac" } }],
+    ["an unknown operator", { isBetween: { title: "x" } }],
+    [
+      "the song id, which shares its key with playlist rules",
+      { is: { id: "s" } },
+    ],
+    ["a list of values", { is: { title: ["a", "b"] } }],
+    [
+      "a date range",
+      { inTheRange: { dateadded: ["2020-01-01", "2021-01-01"] } },
+    ],
+    ["a playlist named by path", { inPlaylist: { path: "a.nsp" } }],
+    ["a string that isn't really a number", { gt: { year: "abc" } }],
+    ["a null value", { is: { title: null } }],
+    ["several conjunctions in one node", { any: [], all: [] }],
+    ["an empty group, which the server evaluates", { any: [] }],
+  ])("gives back %s untouched", (_label, rule) => {
+    const criteria = { all: [rule, { is: { loved: true } }] };
+    expect(fromNavidromeCriteria(criteria as never).rules[0]).toEqual({
+      raw: rule,
     });
-    expect(parsed.rules).toEqual([]);
+    expect(roundTrip(criteria)).toEqual(criteria);
   });
 
-  it("keeps the surviving siblings of a dropped group", () => {
-    const parsed = fromNavidromeCriteria({
-      all: [
-        { any: [{ is: { filetype: "flac" } }] },
-        { is: { loved: true } },
-      ] as never,
-    });
-    expect(parsed.rules).toEqual([
-      baseRule({ field: "loved", operator: "is", boolValue: true }),
+  it("keeps an unknown rule inside its group, next to editable ones", () => {
+    const criteria = {
+      all: [{ any: [{ is: { codec: "flac" } }, { gt: { year: 1990 } }] }],
+    };
+    expect(fromNavidromeCriteria(criteria as never).rules).toEqual([
+      {
+        combinator: "any",
+        rules: [
+          { raw: { is: { codec: "flac" } } },
+          baseRule({ field: "year", operator: "gt", value: "1990" }),
+        ],
+      },
     ]);
+    expect(roundTrip(criteria)).toEqual(criteria);
+  });
+
+  it("still edits a number written as text", () => {
+    expect(
+      fromNavidromeCriteria({ all: [{ is: { year: "1994" } }] }).rules,
+    ).toEqual([baseRule({ field: "year", operator: "is", value: "1994" })]);
   });
 
   it("never serializes an empty group", () => {
@@ -216,13 +255,6 @@ describe("smartPlaylist criteria the app can't model", () => {
       V062,
     );
     expect(criteria.all).toEqual([{ contains: { title: "love" } }]);
-  });
-
-  it("drops an operator it doesn't know", () => {
-    const parsed = fromNavidromeCriteria({
-      all: [{ isBetween: { title: "x" } }] as never,
-    });
-    expect(parsed.rules).toEqual([]);
   });
 
   it("accepts the operator and field casing Navidrome lowercases", () => {
@@ -386,5 +418,168 @@ describe("smartPlaylist criteria keys the editor doesn't model", () => {
     );
     expect(criteria).not.toHaveProperty("limit");
     expect(criteria.offset).toBe(5);
+  });
+});
+
+describe("smartPlaylist rule validation", () => {
+  const dated = (value: string) =>
+    baseRule({ field: "dateadded", operator: "before", value });
+
+  it.each([
+    "2030",
+    "2030-12",
+    "2030-12-31",
+    "2030-12-31 10:20:30",
+    "2030-12-31T10:20:30",
+    "2030-12-31T10:20:30Z",
+    "2030-12-31T10:20:30.5+02:00",
+  ])("accepts %s", (value) => {
+    expect(getRuleProblem(dated(value))).toBeNull();
+  });
+
+  it.each(["", "31/12/2030", "2020-1-5", "2030-13-01", "2030-02-31", "30"])(
+    "refuses %p as a date",
+    (value) => {
+      expect(getRuleProblem(dated(value))).toBe("date");
+    },
+  );
+
+  it("keeps a badly written date editable, and flagged, when loaded", () => {
+    const { rules } = fromNavidromeCriteria({
+      all: [{ any: [{ before: { dateadded: "31/12/2030" } }] }],
+    });
+    expect(rules).toEqual([
+      { combinator: "any", rules: [dated("31/12/2030")] },
+    ]);
+    expect(hasRuleProblem(rules)).toBe(true);
+  });
+
+  it("refuses numbers JSON would turn into null", () => {
+    const year = (over: Partial<FormRule>) =>
+      getRuleProblem(baseRule({ field: "year", operator: "gt", ...over }));
+    expect(year({ value: "1990" })).toBeNull();
+    expect(year({ value: "" })).toBe("number");
+    expect(year({ value: "3,5" })).toBe("number");
+    expect(year({ operator: "inTheRange", value: "1990" })).toBe("number");
+    expect(
+      year({ operator: "inTheRange", value: "1990", valueMax: "2000" }),
+    ).toBeNull();
+    expect(
+      getRuleProblem(
+        baseRule({ field: "lastplayed", operator: "inTheLast", value: "x" }),
+      ),
+    ).toBe("number");
+  });
+
+  it("reads a decimal comma in decimal fields", () => {
+    const rule = baseRule({
+      field: "rgtrackgain",
+      operator: "inTheRange",
+      value: "-6,5",
+      valueMax: "3.5",
+    });
+    expect(getRuleProblem(rule)).toBeNull();
+    expect(toNavidromeCriteria(form([rule]), V062).all).toEqual([
+      { inTheRange: { rgtrackgain: [-6.5, 3.5] } },
+    ]);
+  });
+
+  it("saves a pasted playlist id without its spaces", () => {
+    const rule = baseRule({
+      field: "id",
+      operator: "inPlaylist",
+      playlistId: "abc ",
+    });
+    expect(toNavidromeCriteria(form([rule]), V062).all).toEqual([
+      { inPlaylist: { id: "abc" } },
+    ]);
+  });
+
+  it("keeps a date's time when the same day is confirmed", () => {
+    const day = new Date(2024, 0, 1);
+    expect(pickCriteriaDate("2024-01-01 18:30:00", day)).toBe(
+      "2024-01-01 18:30:00",
+    );
+    expect(pickCriteriaDate("2024-01-02 18:30:00", day)).toBe("2024-01-01");
+    expect(pickCriteriaDate("2024", day)).toBe("2024-01-01");
+    expect(pickCriteriaDate("01/01/2024", day)).toBe("2024-01-01");
+  });
+
+  it("leaves empty text and rules it can't edit alone", () => {
+    expect(
+      hasRuleProblem([
+        baseRule({ field: "comment", operator: "is", value: "" }),
+        { raw: { is: { codec: "flac" } } },
+      ]),
+    ).toBe(false);
+  });
+
+  it("starts a date rule on a valid date and drops it for a day count", () => {
+    const field = getFieldByKey("dateadded");
+    if (!field) throw new Error("expected dateadded");
+    const rule = ruleForField(field, "before");
+    expect(parseCriteriaDate(rule.value)).not.toBeNull();
+    expect(withOperator(rule, "after").value).toBe(rule.value);
+    const counted = withOperator(rule, "inTheLast");
+    expect(counted.value).toBe("");
+    expect(
+      parseCriteriaDate(
+        withOperator({ ...counted, value: "30" }, "after").value,
+      ),
+    ).not.toBeNull();
+  });
+});
+
+describe("smartPlaylist sorting", () => {
+  const sorted = (sort: string, order?: string) =>
+    fromNavidromeCriteria({ all: [{ is: { loved: true } }], sort, order });
+  const save = (parsed: ReturnType<typeof sorted>) => {
+    const { sort, order } = toNavidromeCriteria(
+      { ...form(parsed.rules), ...parsed },
+      V064,
+    );
+    return { sort, order };
+  };
+
+  it("gives each field its own direction", () => {
+    const parsed = sorted("-year,+title");
+    expect(parsed.sorts).toEqual([
+      { field: "year", direction: "desc" },
+      { field: "title", direction: "asc" },
+    ]);
+    expect(save(parsed)).toEqual({ sort: "-year,title", order: undefined });
+  });
+
+  it("applies a single order to every field, as the server does", () => {
+    expect(save(sorted("year,-title", "desc"))).toEqual({
+      sort: "-year,title",
+      order: undefined,
+    });
+  });
+
+  it("repairs the order list older versions of Wavio wrote", () => {
+    expect(save(sorted("year,title", "desc,asc"))).toEqual({
+      sort: "-year,title",
+      order: undefined,
+    });
+  });
+
+  it("keeps every sort field when the server version can't be read", () => {
+    const parsed = sorted("-year,title");
+    for (const version of [null, "dev"])
+      expect(
+        toNavidromeCriteria({ ...form(parsed.rules), ...parsed }, version).sort,
+      ).toBe("-year,title");
+    expect(
+      toNavidromeCriteria({ ...form(parsed.rules), ...parsed }, "0.56.1").sort,
+    ).toBe("year");
+  });
+
+  it("keeps a single sort as field and order", () => {
+    expect(save(sorted("year", "desc"))).toEqual({
+      sort: "year",
+      order: "desc",
+    });
+    expect(save(sorted("-year"))).toEqual({ sort: "year", order: "desc" });
   });
 });

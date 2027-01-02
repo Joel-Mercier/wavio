@@ -1,3 +1,4 @@
+import CarouselCardSkeleton from "@/components/CarouselCardSkeleton";
 import { Box } from "@/components/ui/box";
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
 import { VStack } from "@/components/ui/vstack";
@@ -12,14 +13,16 @@ export default function AlbumListItemSkeleton({
   index,
   layout = "vertical",
 }: AlbumListItemSkeletonProps) {
+  if (layout === "horizontal") {
+    return <CarouselCardSkeleton lines={["text", "title", "text"]} />;
+  }
+
   return (
     <VStack
       className={cn("gap-y-2", {
         "mt-6": layout === "vertical" && index === 0,
         "mt-4": layout === "vertical",
         "mx-6": layout === "vertical",
-        "mr-6": layout === "horizontal",
-        "w-32": layout === "horizontal",
         "flex-row items-center": layout === "vertical",
         "mb-4 px-2": layout === "grid",
       })}

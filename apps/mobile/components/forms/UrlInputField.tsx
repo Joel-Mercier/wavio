@@ -27,6 +27,7 @@ export function realignUrlProtocol(url: string, protocols: string[]): string {
 interface UrlInputFieldProps {
   value: string;
   onChangeText: (next: string) => void;
+  onFocus?: () => void;
   onBlur?: () => void;
   placeholder?: string;
   placeholderTextColor?: string;
@@ -45,6 +46,7 @@ interface UrlInputFieldProps {
 export default function UrlInputField({
   value,
   onChangeText,
+  onFocus,
   onBlur,
   placeholder,
   placeholderTextColor,
@@ -92,6 +94,7 @@ export default function UrlInputField({
         ref={fieldRef}
         value={host}
         onChangeText={handleHostChange}
+        onFocus={onFocus}
         onBlur={onBlur}
         className={className ?? "text-md text-white"}
         placeholder={placeholder}
