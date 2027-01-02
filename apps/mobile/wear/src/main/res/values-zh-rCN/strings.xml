@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Watch screen: keep it short -->
+  <string name="nothing_playing">没有播放记录</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="open_on_phone">在您的手机上打开 Wavio</string>
+  <!-- Watch screen, two lines at most: nobody is signed in to Wavio on the phone -->
+  <string name="sign_in_on_phone">在您的手机上登录Wavio</string>
+  <!-- Watch screen, one line: tapping the notification on the phone starts the music. Keep it short -->
+  <string name="tap_on_phone">点击以在您的手机上播放</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="phone_unreachable">无法到达您的手机</string>
+  <!-- Watch screen, shown when the phone has no Wavio, or one too old for the watch app -->
+  <string name="phone_app_missing">在您的手机上安装或更新 Wavio</string>
+  <!-- Watch button: opens the Play Store or the download page on the phone. Keep it short -->
+  <string name="phone_app_open">在手机上打开</string>
+  <!-- Replaces the text of that button once the page is open on the phone. Keep it short -->
+  <string name="phone_app_opened">检查您的手机</string>
+  <string name="unknown_track">未知音轨</string>
+  <!-- Watch button: one word if possible -->
+  <string name="queue">播放队列</string>
+  <string name="queue_empty">队列为空</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_play">播放</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_pause">暂停</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_next">下一曲目</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_previous">上一曲目</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_shuffle">随机播放</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_repeat">重复</string>
+  <!-- Read aloud by the screen reader: shuffle is on -->
+  <string name="state_on">开启</string>
+  <!-- Read aloud by the screen reader: shuffle or repeat is off -->
+  <string name="state_off">关闭</string>
+  <!-- Read aloud by the screen reader: repeat the whole queue -->
+  <string name="state_repeat_all">所有曲目</string>
+  <!-- Read aloud by the screen reader: repeat the current track -->
+  <string name="state_repeat_one">此音轨</string>
+</resources>

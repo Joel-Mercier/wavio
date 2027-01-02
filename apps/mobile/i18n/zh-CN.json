@@ -113,6 +113,8 @@
 				"songPathDescription": "从一首歌到另一首歌，一步一个脚印，缓缓前行",
 				"smartPlaylistTitle": "智能歌单",
 				"smartPlaylistDescription": "创建按规则自动更新的歌单",
+				"queueStyleTitle": "队列样式",
+				"queueStyleDescription": "当您聆听时选择Wavio的歌曲添加到队列中",
 				"internetRadioStationTitle": "网络电台",
 				"internetRadioStationDescription": "创建可在本应用播放的网络电台",
 				"podcastChannelTitle": "播客频道",
@@ -811,6 +813,14 @@
 				"matchAny": "满足任一条件",
 				"atLeastOneRule": "请至少添加一条规则",
 				"valuePlaceholder": "值",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "最小",
 				"rangeMax": "最大",
 				"boolValue": "值",
@@ -1164,6 +1174,28 @@
 							"refreshAction": "刷新",
 							"refreshed": "功能已更新",
 							"libraryAnalyzed_other": "{{count}} 已分析的曲目"
+						},
+						"analysis": {
+							"label": "分析库",
+							"description": "AudioMuse-AI 聆听它尚未分析过的歌曲。其功能仅了解分析过的歌曲。",
+							"action": "分析",
+							"running": "分析库",
+							"albums": "Albums: {{done}} / {{total}}",
+							"finishing": "正在完成",
+							"inProgress": "进行中",
+							"cancelAction": "停止",
+							"confirmTitle": "分析您的资料库？",
+							"confirmDescription": "这将在您的 AudioMuse-AI 服务器上运行，并且使用了许多处理器。 大型库的第一次分析可能需要很多小时。运行时您可以离开此屏幕。",
+							"cancelConfirmTitle": "停止分析？",
+							"cancelConfirmDescription": "迄今已分析过的歌曲被保存，下一次分析从那里开始。否则AudioMuse-AI 也会停止播放。",
+							"started": "库分析已开始",
+							"busy": "AudioMuse-AI 已经忙着另一项任务。请再试一次。",
+							"succeeded": "库分析完成",
+							"failed": "库分析失败。请检查AudioMuse-AI",
+							"stopped": "库分析已停止",
+							"ended": "库分析不再运行",
+							"startFailed": "无法启动库分析。",
+							"cancelFailed": "无法停止库分析。"
 						},
 						"fingerprint": {
 							"title": "声波指纹",
@@ -1959,6 +1991,7 @@
 					"title": "播放设置",
 					"endlessPlaybackLabel": "无限播放",
 					"endlessPlaybackDescription": "队列播完后自动添加相似曲目，保持音乐持续播放。",
+					"endlessPlaybackStyleDescription": "When the queue ends, automatically add tracks in your queue style ({{style}}) to keep the music playing.",
 					"playerAudioQualityLabel": "播放器中的音质",
 					"playerAudioQualityDescription": "在“正在播放”屏幕上显示当前曲目的源格式、比特率和采样率，包括服务器正在对其进行转码时的情况。",
 					"playerRatingLabel": "播放器中的星级评分",
@@ -2336,6 +2369,60 @@
 				"endsAround": "排队尾端位于 {{time}} 附近 · {{remaining}} 剩余",
 				"sleepStopsAt": "睡眠定时器将在剩余时间 {{time}} · {{remaining}} 时停止播放",
 				"sleepStopsAround": "睡眠定时器将在剩余时间约为 {{time}} · {{remaining}} 时停止播放"
+			},
+			"queueStyle": {
+				"title": "队列样式",
+				"toggleLabel": "使用队列样式",
+				"action": "风格",
+				"buttonOff": "队列样式关闭",
+				"buttonActive": "Queue style, on: {{style}}",
+				"buttonPaused": "Queue style, on but paused: {{style}}",
+				"addedLabel": "由您的队列样式添加",
+				"status": {
+					"off": "关闭。无限播放和无线电添加类似的歌曲。",
+					"end": "在队列结束时添加歌曲。",
+					"notMusic": "暂停：只在音乐播放时生效。",
+					"offline": "已暂停：需要连接到您的服务器。",
+					"nothingLeft": "没有什么要添加：歌曲在你自己的两个人之间, 之间没有其他什么可以去做。",
+					"nothingSelected": "现在只有无线电使用这种风格。选择下面要添加歌曲的地方。",
+					"repeatOne": "歌曲正在重复时暂停。",
+					"repeatAll": "暂停：重复播放队列，只能在您之间添加歌曲。",
+					"jukebox": "暂停：使用jukebox，只能在队列结束时添加歌曲。",
+					"jukeboxRepeatAll": "暂停：只能在队列结束并重复时添加歌曲。",
+					"between_other": "Adding {{count}} songs between yours.",
+					"betweenAndEnd_other": "Adding {{count}} songs between yours, and more when the queue ends."
+				},
+				"styles": {
+					"similar": {
+						"label": "相似的",
+						"description": "播放得很好的歌曲"
+					},
+					"sameArtist": {
+						"label": "同一艺人",
+						"description": "艺术家播放的更多歌曲"
+					},
+					"sameDecade": {
+						"label": "同一十年",
+						"description": "相同年份的歌曲，在同一流派中前",
+						"unavailable": "您的服务器不能按年挑选歌曲"
+					},
+					"eclectic": {
+						"label": "渐变",
+						"description": "每次从不同的艺术家中挑选不那么明显的选择"
+					},
+					"path": {
+						"label": "平滑路径",
+						"description": "从您的歌曲逐步引导到下一首歌曲。",
+						"unavailable": "需要一个具有音频分析的服务器，如AudioMuse-AI"
+					}
+				},
+				"whereTitle": "添加歌曲的位置",
+				"betweenLabel": "在您的歌曲之间",
+				"betweenDescription": "每首歌曲后添加多少次",
+				"betweenJukebox": "在jukebox上播放时不可用",
+				"betweenOff": "关闭",
+				"endLabel": "当队列结束",
+				"endDescription": "保持音乐播放。这是无尽的播放设置。"
 			},
 			"fileDeletion": {
 				"dangerZone": "危险行动",
@@ -3024,6 +3111,15 @@
 				},
 				"bookCount_other": "{{count}} books",
 				"chapterCount_other": "{{count}} chapters"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "点击从您的手表中播放",
+					"title": "点击播放",
+					"text": "从您的手表开始音乐",
+					"action": "播放",
+					"starting": "开始播放"
+				}
 			}
 		},
 		"auth": {
@@ -3100,6 +3196,10 @@
 				"apiKeyUsernameUnknown": "服务器接受了API密钥，但没有说它属于哪个帐户。请用您的密码登录。",
 				"apiKeyRequired": "此服务器不接受应用程序的密码。在其设置中创建 API 密钥并使用它登录。",
 				"apiKeyServerHelp": "如何在此服务器上获取 API 密钥",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "这看起来像一个 API 密钥，而不是密码：Wavio 已切换到 API 密钥：点击登录来使用它。",
 				"oidcToggle": "单点登录 (OpenID 连接)",
 				"oidcToggleHelp": "通过您的服务器前面的身份提供者而不是密码登录。当服务器发布密码时自动启用。",
@@ -3112,7 +3212,7 @@
 				"oidcTokenRejected": "登录但服务器的代理拒绝了访问令牌。请检查代理接受签发给Wavio的代币(观众和发行者)。",
 				"oidcProxyRedirected": "服务器的代理人以登录页面回答而不是接受访问令牌。配置它以接受/rest上的无记者令牌。",
 				"oidcExtAuthMissing": "代理接受您的登录，但服务器不信任它传递的用户。在Navidrome中，请将代理地址添加到 ExtAuth.TrustedSources。",
-				"oidcNoServerAccount": "您已登录，但服务器尚无您的账户。 打开服务器的网页一次通过您的代理来创建它，然后再试一次。",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "登录但无法告诉您的服务器帐户。请检查您的代理人是否在服务器使用的相同用户名上传递。",
 				"oidcSessionExpiredTitle": "登出",
 				"oidcSessionExpired": "您的单个登录会话已结束。再次登录以继续。",

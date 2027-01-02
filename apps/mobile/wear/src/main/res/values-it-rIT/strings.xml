@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Watch screen: keep it short -->
+  <string name="nothing_playing">Niente in riproduzione</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="open_on_phone">Apri Wavio sul tuo telefono</string>
+  <!-- Watch screen, two lines at most: nobody is signed in to Wavio on the phone -->
+  <string name="sign_in_on_phone">Accedi a Wavio sul tuo telefono</string>
+  <!-- Watch screen, one line: tapping the notification on the phone starts the music. Keep it short -->
+  <string name="tap_on_phone">Tocca per giocare sul tuo telefono</string>
+  <!-- Watch screen, one line: keep it short -->
+  <string name="phone_unreachable">Impossibile raggiungere il telefono</string>
+  <!-- Watch screen, shown when the phone has no Wavio, or one too old for the watch app -->
+  <string name="phone_app_missing">Installa o aggiorna Wavio sul tuo telefono</string>
+  <!-- Watch button: opens the Play Store or the download page on the phone. Keep it short -->
+  <string name="phone_app_open">Apri sul telefono</string>
+  <!-- Replaces the text of that button once the page is open on the phone. Keep it short -->
+  <string name="phone_app_opened">Controlla il tuo telefono</string>
+  <string name="unknown_track">Traccia sconosciuta</string>
+  <!-- Watch button: one word if possible -->
+  <string name="queue">Coda</string>
+  <string name="queue_empty">La coda è vuota</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_play">Gioca</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_pause">Pausa</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_next">Traccia successiva</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_previous">Traccia precedente</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_shuffle">Riproduzione casuale</string>
+  <!-- Read aloud by the screen reader: button -->
+  <string name="cd_repeat">Ripeti</string>
+  <!-- Read aloud by the screen reader: shuffle is on -->
+  <string name="state_on">Il</string>
+  <!-- Read aloud by the screen reader: shuffle or repeat is off -->
+  <string name="state_off">Spento</string>
+  <!-- Read aloud by the screen reader: repeat the whole queue -->
+  <string name="state_repeat_all">Tutti i brani</string>
+  <!-- Read aloud by the screen reader: repeat the current track -->
+  <string name="state_repeat_one">Questa traccia</string>
+</resources>

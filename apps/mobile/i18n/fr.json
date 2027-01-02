@@ -113,6 +113,8 @@
 				"songPathDescription": "Passez progressivement d'une chanson à l'autre, petit à petit",
 				"smartPlaylistTitle": "Playlist intelligente",
 				"smartPlaylistDescription": "Créer une playlist qui se met à jour automatiquement selon des règles",
+				"queueStyleTitle": "Style de file d'attente",
+				"queueStyleDescription": "Choisissez les titres que Wavio ajoute à votre file d'attente pendant que vous écoutez",
 				"internetRadioStationTitle": "Station de radio en ligne",
 				"internetRadioStationDescription": "Créer une station de radio en ligne que vous pouvez diffuser depuis l'application",
 				"podcastChannelTitle": "Chaîne de podcast",
@@ -828,6 +830,14 @@
 				"matchAny": "Une des règles",
 				"atLeastOneRule": "Ajoutez au moins une règle",
 				"valuePlaceholder": "Valeur",
+				"datePlaceholder": "Pick a date",
+				"unknownRuleHint": "Wavio can't edit this rule. It stays as it is unless you remove it.",
+				"invalidRules": "Some rules need fixing before you can save.",
+				"errors": {
+					"date": "This isn't a valid date. Pick one.",
+					"number": "Enter a number.",
+					"playlist": "Enter a playlist ID."
+				},
 				"rangeMin": "Min",
 				"rangeMax": "Max",
 				"boolValue": "Valeur",
@@ -1185,6 +1195,28 @@
 							"refreshed": "Fonctionnalités mises à jour",
 							"libraryAnalyzed_one": "{{count}} piste analysée",
 							"libraryAnalyzed_other": "{{count}} pistes analysées"
+						},
+						"analysis": {
+							"label": "Analyser la bibliothèque",
+							"description": "AudioMuse-AI écoute les morceaux qu'il n'a pas encore analysés. Ses fonctionnalités ne prennent en compte que les morceaux analysés.",
+							"action": "Analyser",
+							"running": "Analyse de la bibliothèque",
+							"albums": "Albums : {{done}} / {{total}}",
+							"finishing": "Finalisation",
+							"inProgress": "En cours",
+							"cancelAction": "Arrêter",
+							"confirmTitle": "Analyser votre bibliothèque ?",
+							"confirmDescription": "Cette opération s'exécute sur votre serveur AudioMuse-AI et sollicite fortement son processeur. La première analyse d'une bibliothèque volumineuse peut prendre plusieurs heures. Vous pouvez quitter cet écran pendant son exécution.",
+							"cancelConfirmTitle": "Arrêter l'analyse ?",
+							"cancelConfirmDescription": "Les morceaux analysés jusqu'à présent sont conservés, et l'analyse suivante reprend à partir de là. Toutes les autres tâches en cours d'exécution par AudioMuse-AI sont également interrompues.",
+							"started": "L'analyse de la bibliothèque a commencé",
+							"busy": "AudioMuse-AI est déjà occupé par une autre tâche. Réessayez une fois terminé.",
+							"succeeded": "Analyse de la bibliothèque terminée",
+							"failed": "L'analyse de la bibliothèque a échoué. Consultez AudioMuse-AI pour en connaître la raison.",
+							"stopped": "L'analyse de la bibliothèque a été interrompue",
+							"ended": "L'analyse de la bibliothèque ne s'exécute plus",
+							"startFailed": "Impossible de lancer l'analyse de la bibliothèque.",
+							"cancelFailed": "Impossible d'arrêter l'analyse de la bibliothèque."
 						},
 						"fingerprint": {
 							"title": "Empreinte sonore",
@@ -2020,6 +2052,7 @@
 					"title": "Lecture",
 					"endlessPlaybackLabel": "Lecture sans fin",
 					"endlessPlaybackDescription": "À la fin de la file d'attente, ajoute automatiquement des morceaux similaires pour continuer la lecture",
+					"endlessPlaybackStyleDescription": "Lorsque la file d'attente est terminée, ajoutez automatiquement des morceaux selon votre style de file d'attente ({{style}}) pour que la musique continue de jouer.",
 					"playerAudioQualityLabel": "Affichage de la qualité audio dans le lecteur",
 					"playerAudioQualityDescription": "Affiche le format source, le débit et la fréquence d'échantillonnage du titre courant sur l'écran en cours de lecture, y compris lorsque le serveur le transcode.",
 					"playerRatingLabel": "Évaluation par étoiles dans le lecteur",
@@ -2404,6 +2437,62 @@
 				"endsAround": "La file d'attente se termine autour de {{time}} · {{remaining}} restant",
 				"sleepStopsAt": "La minuterie de mise en veille arrête la lecture à {{time}} · {{remaining}} restant",
 				"sleepStopsAround": "La minuterie de mise en veille arrête la lecture autour de {{time}} · {{remaining}} restant"
+			},
+			"queueStyle": {
+				"title": "Style de file d'attente",
+				"toggleLabel": "Utiliser un style de file d'attente",
+				"action": "Style",
+				"buttonOff": "Style de file d'attente, désactivé",
+				"buttonActive": "Style de file d'attente, sur : {{style}}",
+				"buttonPaused": "Style de file d'attente, activé mais mis en pause : {{style}}",
+				"addedLabel": "Ajouté par votre style de file d'attente",
+				"status": {
+					"off": "Désactivé. La lecture sans fin et la radio ajoutent des chansons similaires.",
+					"end": "Ajout de chansons à la fin de la file d'attente.",
+					"notMusic": "En pause : ne fonctionne que lorsque la musique est en cours de lecture.",
+					"offline": "En pause : une connexion à votre serveur est nécessaire.",
+					"nothingLeft": "Rien à ajouter : les titres s'intercalent entre deux des vôtres, et il n'y en a plus aucune à insérer entre les deux.",
+					"nothingSelected": "Pour l'instant, seule la radio utilise ce format. Choisissez ci-dessous où ajouter d'autres titres.",
+					"repeatOne": "En pause pendant qu'un titre est en boucle.",
+					"repeatAll": "En pause : lorsque la file d'attente est en boucle, les titres ne peuvent être ajoutés qu'entre les vôtres.",
+					"jukebox": "En pause : avec le mode jukebox, les titres ne peuvent être ajoutés qu'une fois la file d'attente terminée.",
+					"jukeboxRepeatAll": "En pause : avec le mode jukebox, on ne peut ajouter des titres que lorsque la file d'attente est terminée et que le mode de lecture en boucle est activé.",
+					"between_one": "Ajout d'un titre entre les vôtres.",
+					"between_other": "Ajout de {{count}} titres entre les vôtres.",
+					"betweenAndEnd_one": "Ajout d'un titre entre vos titres, et d'autres encore une fois la file d'attente terminée.",
+					"betweenAndEnd_other": "Ajout de {{count}} titres entre vos titres, et d'autres encore une fois la file d'attente terminée."
+				},
+				"styles": {
+					"similar": {
+						"label": "Similaire",
+						"description": "Des chansons qui s'accordent bien avec celle qui passe"
+					},
+					"sameArtist": {
+						"label": "Même artiste",
+						"description": "D'autres titres de l'artiste en cours de lecture"
+					},
+					"sameDecade": {
+						"label": "Même décennie",
+						"description": "D'abord les titres datant des mêmes années et appartenant au même genre",
+						"unavailable": "Votre serveur ne peut pas sélectionner des morceaux par année"
+					},
+					"eclectic": {
+						"label": "Éclectique",
+						"description": "Des choix moins évidents, proposés à chaque fois par un artiste différent"
+					},
+					"path": {
+						"label": "Chemin fluide",
+						"description": "Des titres qui s'enchaînent en douceur, l'un après l'autre",
+						"unavailable": "Nécessite un serveur doté d'une fonctionnalité d'analyse sonore, comme AudioMuse-AI"
+					}
+				},
+				"whereTitle": "Où ajouter des titres",
+				"betweenLabel": "Entre vos titres",
+				"betweenDescription": "Combien ajouter après chacun de vos titres",
+				"betweenJukebox": "Non disponible pendant la lecture en mode jukebox",
+				"betweenOff": "Désactivées",
+				"endLabel": "Lorsque la file d'attente se termine",
+				"endDescription": "Garder la lecture de la musique. Ceci est le paramètre de lecture sans fin."
 			},
 			"fileDeletion": {
 				"dangerZone": "Actions dangereuses",
@@ -3128,6 +3217,15 @@
 				"bookCount_other": "{{count}} livres",
 				"chapterCount_one": "{{count}} chapitre",
 				"chapterCount_other": "{{count}} chapitres"
+			},
+			"wear": {
+				"tapToPlay": {
+					"channel": "Appuyez pour lire depuis votre montre",
+					"title": "Appuyer pour lire",
+					"text": "Démarre la musique depuis votre montre",
+					"action": "Lire",
+					"starting": "Démarrage de la lecture"
+				}
 			}
 		},
 		"auth": {
@@ -3204,6 +3302,10 @@
 				"apiKeyUsernameUnknown": "Le serveur a accepté la clé API, mais n'a pas précisé à quel compte elle correspond. Connectez-vous plutôt à l'aide de votre mot de passe.",
 				"apiKeyRequired": "Ce serveur n'accepte pas les mots de passe provenant d'applications. Créez une clé API dans ses paramètres et connectez-vous avec celle-ci à la place.",
 				"apiKeyServerHelp": "Comment obtenir une clé API sur ce serveur",
+				"apiKeyCreate": "Create a key in Navidrome",
+				"pluginLoginTitle": "This server uses single sign-on",
+				"pluginLoginDescription": "Its web page has its own sign-in button ({{buttons}}), which Navidrome doesn't open to apps yet. If that's how you sign in, use an API key here.",
+				"pluginLoginPassword": "To keep every feature, set a password in your Navidrome profile instead and sign in with it below.",
 				"apiKeyPastedAsPassword": "Cela ressemble à une clé d'API, pas un mot de passe. Wavio est passé à la connexion de la clé API: appuyez sur Connexion pour l'utiliser.",
 				"oidcToggle": "Authentification unique (OpenID Connect)",
 				"oidcToggleHelp": "Connectez-vous via le fournisseur d'identité associé à votre serveur plutôt qu'à l'aide d'un mot de passe. Cette option est activée automatiquement lorsque le serveur la propose.",
@@ -3216,7 +3318,7 @@
 				"oidcTokenRejected": "Connecté, mais le proxy du serveur a refusé le jeton d'accès. Vérifiez que le proxy accepte les jetons délivrés à Wavio (public et émetteur).",
 				"oidcProxyRedirected": "Le proxy du serveur a renvoyé une page de connexion au lieu d'accepter le jeton d'accès. Configurez-le pour qu'il accepte les jetons « bearer » sur /rest.",
 				"oidcExtAuthMissing": "Le proxy a accepté votre connexion, mais le serveur n'a pas considéré comme fiable l'utilisateur qu'il lui a transmis. Dans Navidrome, ajoutez l'adresse du proxy à ExtAuth.TrustedSources.",
-				"oidcNoServerAccount": "Vous êtes connecté, mais le serveur ne dispose pas encore d'un compte à votre nom. Ouvrez une fois la page Web du serveur via votre proxy pour le créer, puis réessayez.",
+				"oidcNoServerAccount": "You're signed in, but the server has no account for you yet. Open the server's web page once through your proxy to create it, then try again. If that doesn't help, ask the server's administrator to create your account.",
 				"oidcUsernameUnknown": "Vous êtes connecté, mais Wavio n'a pas pu identifier votre compte sur le serveur. Vérifiez que votre proxy transmet bien le même nom d'utilisateur que celui utilisé par le serveur.",
 				"oidcSessionExpiredTitle": "Déconnecté",
 				"oidcSessionExpired": "Votre session d'authentification unique a pris fin. Connectez-vous à nouveau pour continuer.",
