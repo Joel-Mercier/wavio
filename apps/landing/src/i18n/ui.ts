@@ -4,6 +4,7 @@ import fr from "./fr.json";
 import it from "./it.json";
 import pl from "./pl.json";
 import ru from "./ru.json";
+import tr from "./tr.json";
 import es from "./es.json";
 import ptBr from "./pt-BR.json";
 import zhCn from "./zh-CN.json";
@@ -18,6 +19,7 @@ export const languages = {
   "pt-br": "Português (Brasil)",
   "zh-cn": "简体中文",
   pl: "Polski",
+  tr: "Türkçe",
 } as const;
 
 export type Lang = keyof typeof languages;
@@ -56,4 +58,5 @@ export const ui: Record<Lang, UiStrings> = {
   "pt-br": withFallback(ptBr),
   "zh-cn": withFallback(zhCn),
   pl: withFallback(pl),
+  tr: withFallback(tr),
 };
