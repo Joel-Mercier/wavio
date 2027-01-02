@@ -394,7 +394,8 @@ export default function EditProfileScreen() {
         <Heading size="md" className="text-white mb-3">
           {t("app.editProfile.passwordSection")}
         </Heading>
-        {(hasNavidromeNative || isJellyfin) && (
+        {((hasNavidromeNative && !navidromeUser?.autogenPassword) ||
+          isJellyfin) && (
           <form.Field name="currentPassword">
             {(field) => (
               <FormControl

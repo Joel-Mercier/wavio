@@ -75,7 +75,9 @@ export default function SortEditor({
             >
               <SelectTrigger className="bg-primary-600 border-0 rounded-md px-4 py-2">
                 <SelectInput
-                  value={t(`app.smartPlaylist.sortFields.${entry.field}`)}
+                  value={t(`app.smartPlaylist.sortFields.${entry.field}`, {
+                    defaultValue: entry.field,
+                  })}
                   className="text-md text-white"
                 />
                 <SelectIcon as={ChevronDownIcon} />

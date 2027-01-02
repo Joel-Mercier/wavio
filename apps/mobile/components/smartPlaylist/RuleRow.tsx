@@ -1,8 +1,16 @@
+import CalendarDaysIcon from "lucide-react-native/icons/calendar-days";
 import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
+import { type KeyboardTypeOptions, Platform } from "react-native";
 import { Uniwind } from "uniwind";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
 import { Box } from "@/components/ui/box";
+import {
+  DateTimePicker,
+  DateTimePickerIcon,
+  DateTimePickerInput,
+  DateTimePickerTrigger,
+} from "@/components/ui/date-time-picker";
 import { HStack } from "@/components/ui/hstack";
 import { ChevronDownIcon } from "@/components/ui/icon";
 import { Input, InputField } from "@/components/ui/input";
@@ -23,13 +31,18 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import {
-  defaultRule,
   type FormRule,
   getAvailableFields,
   getFieldByKey,
   getOperatorsForField,
-  isTagPresenceOperator,
+  getRuleProblem,
+  getRuleValueKind,
+  hasCriteriaTime,
+  parseCriteriaDate,
+  pickCriteriaDate,
   type RuleOperator,
+  ruleForField,
+  withOperator,
 } from "@/utils/smartPlaylist";
 
 interface RuleRowProps {
@@ -37,6 +50,7 @@ interface RuleRowProps {
   onChange: (rule: FormRule) => void;
   onRemove: () => void;
   serverVersion: string | null;
+  showErrors: boolean;
 }
 
 export default function RuleRow({
@@ -44,6 +58,7 @@ export default function RuleRow({
   onChange,
   onRemove,
   serverVersion,
+  showErrors,
 }: RuleRowProps) {
   const { t } = useTranslation();
   const [gray400, red400] = Uniwind.getCSSVariable([
@@ -58,21 +73,26 @@ export default function RuleRow({
   const handleFieldChange = (key: string) => {
     const next = getFieldByKey(key);
     if (!next) return;
-    const validOps = getOperatorsForField(next, serverVersion);
-    const baseRule = defaultRule();
-    onChange({
-      ...baseRule,
-      field: key,
-      operator: validOps[0] as RuleOperator,
-    });
+    onChange(ruleForField(next, getOperatorsForField(next, serverVersion)[0]));
   };
 
   const handleOperatorChange = (op: string) => {
-    onChange({ ...rule, operator: op as RuleOperator });
+    onChange(withOperator(rule, op as RuleOperator));
   };
 
   const isRange = rule.operator === "inTheRange";
-  const isTagPresence = isTagPresenceOperator(rule.operator);
+  const valueKind = getRuleValueKind(field, rule.operator);
+  // iOS number pads have no minus sign, which most ReplayGain values need.
+  const numberKeyboard: KeyboardTypeOptions =
+    Platform.OS === "ios" && field.valueType === "decimal"
+      ? "numbers-and-punctuation"
+      : "numeric";
+  const problem = getRuleProblem(rule);
+  const isFilled = [rule.value, rule.valueMax, rule.playlistId].some(
+    (v) => v.length > 0,
+  );
+  // A field nobody has filled in yet isn't worth an error until they save.
+  const visibleProblem = showErrors || (isFilled && !isRange) ? problem : null;
 
   return (
     <Box className="border border-primary-600 rounded-md p-3 mb-3">
@@ -148,7 +168,7 @@ export default function RuleRow({
           </SelectPortal>
         </Select>
 
-        {field.valueType === "boolean" || isTagPresence ? (
+        {valueKind === "boolean" ? (
           <HStack className="items-center justify-between px-2">
             <Text className="text-white">
               {t("app.smartPlaylist.boolValue")}
@@ -158,7 +178,7 @@ export default function RuleRow({
               onValueChange={(v) => onChange({ ...rule, boolValue: v })}
             />
           </HStack>
-        ) : field.valueType === "playlist" ? (
+        ) : valueKind === "playlist" ? (
           <Input className="bg-primary-600 border-0 rounded-md px-4">
             <InputField
               value={rule.playlistId}
@@ -168,6 +188,33 @@ export default function RuleRow({
               placeholderTextColor={gray400}
             />
           </Input>
+        ) : valueKind === "date" ? (
+          <DateTimePicker
+            mode="date"
+            value={parseCriteriaDate(rule.value) ?? undefined}
+            onChange={(date) => {
+              if (date)
+                onChange({
+                  ...rule,
+                  value: pickCriteriaDate(rule.value, date),
+                });
+            }}
+            format={
+              hasCriteriaTime(rule.value) ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD"
+            }
+            placeholder={rule.value || t("app.smartPlaylist.datePlaceholder")}
+          >
+            <DateTimePickerTrigger className="bg-primary-600 border-0 rounded-md px-4">
+              <DateTimePickerInput
+                className="flex-1 text-md text-white px-0"
+                placeholderTextColor={gray400}
+              />
+              <DateTimePickerIcon
+                as={CalendarDaysIcon}
+                className="text-white"
+              />
+            </DateTimePickerTrigger>
+          </DateTimePicker>
         ) : isRange ? (
           <HStack className="gap-x-3">
             <Input className="flex-1 bg-primary-600 border-0 rounded-md px-4">
@@ -177,7 +224,7 @@ export default function RuleRow({
                 className="text-md text-white"
                 placeholder={t("app.smartPlaylist.rangeMin")}
                 placeholderTextColor={gray400}
-                keyboardType="numeric"
+                keyboardType={numberKeyboard}
               />
             </Input>
             <Input className="flex-1 bg-primary-600 border-0 rounded-md px-4">
@@ -187,7 +234,7 @@ export default function RuleRow({
                 className="text-md text-white"
                 placeholder={t("app.smartPlaylist.rangeMax")}
                 placeholderTextColor={gray400}
-                keyboardType="numeric"
+                keyboardType={numberKeyboard}
               />
             </Input>
           </HStack>
@@ -199,17 +246,14 @@ export default function RuleRow({
               className="text-md text-white"
               placeholder={t("app.smartPlaylist.valuePlaceholder")}
               placeholderTextColor={gray400}
-              keyboardType={
-                field.valueType === "integer" ||
-                field.valueType === "decimal" ||
-                field.valueType === "rating" ||
-                rule.operator === "inTheLast" ||
-                rule.operator === "notInTheLast"
-                  ? "numeric"
-                  : "default"
-              }
+              keyboardType={valueKind === "number" ? numberKeyboard : "default"}
             />
           </Input>
+        )}
+        {visibleProblem && (
+          <Text className="text-red-500 text-sm">
+            {t(`app.smartPlaylist.errors.${visibleProblem}`)}
+          </Text>
         )}
       </VStack>
     </Box>

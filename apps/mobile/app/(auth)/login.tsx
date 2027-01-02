@@ -15,6 +15,8 @@ import Logo from "@/assets/images/logo.svg";
 import ApiKeyNotice from "@/components/auth/ApiKeyNotice";
 import CertificateTrustDialog from "@/components/auth/CertificateTrustDialog";
 import LocalLibraryInfoDialog from "@/components/auth/LocalLibraryInfoDialog";
+import PluginLoginDetect from "@/components/auth/PluginLoginDetect";
+import PluginLoginNotice from "@/components/auth/PluginLoginNotice";
 import SsoAutoDetect from "@/components/auth/SsoAutoDetect";
 import SsoNotice from "@/components/auth/SsoNotice";
 import FadeOutScaleDown from "@/components/FadeOutScaleDown";
@@ -102,6 +104,7 @@ import {
 import { reportError, scrubUrl } from "@/services/errorReporting";
 import { parseSmbUrl } from "@/services/fileSource/smbAddress";
 import { foldersRemoved, samePaths } from "@/services/local/paths";
+import { navidromeCreatePlayerUrl } from "@/services/navidrome/appConfig";
 import { OidcDiscoveryError } from "@/services/oidc/discovery";
 import {
   resolveSsoTarget,
@@ -229,6 +232,10 @@ export default function LoginScreen() {
   const [ssoTouched, setSsoTouched] = useState(false);
   const [ssoIssuerHost, setSsoIssuerHost] = useState<string | null>(null);
   const [apiKeyHelpUrl, setApiKeyHelpUrl] = useState<string | null>(null);
+  const [pluginLogins, setPluginLogins] = useState<string[]>([]);
+  const [isTypingUrl, setIsTypingUrl] = useState(false);
+  // Keys the server lookups, which fail on a certificate nobody has trusted yet.
+  const [trustCount, setTrustCount] = useState(0);
   // Pre-check when this server+user already has a saved password (e.g. an avatar
   // re-login). Initial value only; the user can toggle it freely afterwards.
   const [saveCredentials, setSaveCredentials] = useState(() =>
@@ -652,6 +659,7 @@ export default function LoginScreen() {
     );
     setSsoTouched(false);
     setSsoIssuerHost(null);
+    setIsTypingUrl(false);
     setApiKeyHelpUrl(null);
     if (server.type !== "local" && !server.oidc) {
       setTimeout(() => usernameRef.current?.focus(), 250);
@@ -676,6 +684,8 @@ export default function LoginScreen() {
 
   const selectServerType = (next: ServerType) => {
     form.setFieldValue("type", next);
+    // The URL field goes away with this one, without a blur.
+    if (next === "local") setIsTypingUrl(false);
     setApiKeyHelpUrl(null);
     if (
       !usesSubsonicAuthType(next) &&
@@ -797,7 +807,11 @@ export default function LoginScreen() {
                               field.handleChange(next);
                               setApiKeyHelpUrl(null);
                             }}
-                            onBlur={() => handleFieldBlur(field)}
+                            onFocus={() => setIsTypingUrl(true)}
+                            onBlur={() => {
+                              setIsTypingUrl(false);
+                              handleFieldBlur(field);
+                            }}
                             protocols={protocolsForServerType(type)}
                             placeholder={
                               type === "smb"
@@ -829,6 +843,8 @@ export default function LoginScreen() {
                       {([url, headerRows, oidcIssuer, method]) => (
                         <>
                           <SsoAutoDetect
+                            key={`sso-${trustCount}`}
+                            isTyping={isTypingUrl}
                             url={url ?? ""}
                             headers={headerRowsToRecord(headerRows)}
                             onResult={(host) => {
@@ -848,6 +864,25 @@ export default function LoginScreen() {
                               }
                             }}
                           />
+                          {type === "navidrome" && method !== "oidc" && (
+                            <PluginLoginDetect
+                              key={`plugins-${trustCount}`}
+                              isTyping={isTypingUrl}
+                              url={url ?? ""}
+                              headers={headerRowsToRecord(headerRows)}
+                              onResult={setPluginLogins}
+                            />
+                          )}
+                          {type === "navidrome" &&
+                            method === "password" &&
+                            pluginLogins.length > 0 && (
+                              <PluginLoginNotice
+                                labels={pluginLogins}
+                                onUseApiKey={() =>
+                                  form.setFieldValue("authMethod", "apiKey")
+                                }
+                              />
+                            )}
                           {method === "oidc" && (
                             <SsoNotice
                               issuerHost={
@@ -873,6 +908,18 @@ export default function LoginScreen() {
                             <ApiKeyNotice
                               serverType={type}
                               helpUrl={apiKeyHelpUrl}
+                              onCreateKey={
+                                type === "navidrome" && pluginLogins.length > 0
+                                  ? () =>
+                                      Linking.openURL(
+                                        navidromeCreatePlayerUrl(
+                                          normalizeServerUrl(
+                                            form.state.values.url ?? "",
+                                          ),
+                                        ),
+                                      )
+                                  : undefined
+                              }
                               onUsePassword={() =>
                                 form.setFieldValue("authMethod", "password")
                               }
@@ -1202,6 +1249,7 @@ export default function LoginScreen() {
           // trusted host. No-op on Android, where trust is global.
           await syncSslProxy();
           setSslPromptUrl(null);
+          setTrustCount((count) => count + 1);
           // Retry the login now that the certificate is trusted.
           form.handleSubmit();
         }}

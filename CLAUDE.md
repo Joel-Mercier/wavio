@@ -118,6 +118,7 @@ Subsonic error codes are translated via `openSubsonicErrorCodes` using `config/i
 - **Navidrome's own JWT** goes only in `X-ND-Authorization`, never in `Authorization`.
 - **Failure handling:** a 401 refreshes and replays once. Only `invalid_grant` / `invalid_client` / `unauthorized_client` sign the user out.
 - **Casting:** receivers can't send the token, so `sessionCapabilityOverrides` turns `remoteStreamableUrl` off. On Android these sessions cast anyway: the phone relays the stream and adds the token (`services/castRelay.ts`). On iOS casting stays off for them.
+- **Navidrome's own plugin SSO (0.66+) is a different thing:** it ends in the browser it started in, so Wavio can't use it yet (navidrome discussion #6862). The login form detects it from `pluginLogins` in `/app/` (`services/navidrome/appConfig.ts`) and points to an API key instead.
 - **Test rig:** Keycloak + oauth2-proxy + Caddy in `tmp/oidc-rig` (gitignored).
 
 Podcast services (`services/taddyPodcasts`, `hooks/taddyPodcasts`) follow the same split for the Taddy GraphQL API.

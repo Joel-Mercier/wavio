@@ -8,13 +8,15 @@ import { useSsoDiscovery } from "@/hooks/useSsoDiscovery";
 export default function SsoAutoDetect({
   url,
   headers,
+  isTyping,
   onResult,
 }: {
   url: string;
   headers?: Record<string, string>;
+  isTyping: boolean;
   onResult: (issuerHost: string | null) => void;
 }) {
-  const host = useSsoDiscovery(url, headers);
+  const host = useSsoDiscovery(url, headers, isTyping);
   // biome-ignore lint/correctness/useExhaustiveDependencies: report each new answer once
   useEffect(() => {
     if (host !== undefined) onResult(host);
