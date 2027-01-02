@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import AudiobookAuthorCard from "@/components/audiobooks/AudiobookAuthorCard";
 import AudiobookCard from "@/components/audiobooks/AudiobookCard";
 import AudiobookSeriesCard from "@/components/audiobooks/AudiobookSeriesCard";
-import PodcastSeriesListItemSkeleton from "@/components/podcasts/PodcastSeriesListItemSkeleton";
+import CarouselCardSkeleton from "@/components/CarouselCardSkeleton";
 import { Box } from "@/components/ui/box";
 import { Heading } from "@/components/ui/heading";
 import { ScrollView } from "@/components/ui/scroll-view";
@@ -48,11 +48,10 @@ export default function AudiobookShelfRow({
         contentContainerClassName="mb-6 pl-6"
       >
         {isLoading || !shelf
-          ? loadingData(4).map((placeholder, index) => (
-              <PodcastSeriesListItemSkeleton
+          ? loadingData(4).map((placeholder) => (
+              <CarouselCardSkeleton
                 key={`${skeletonKey}-${placeholder.id}`}
-                index={index}
-                layout="horizontal"
+                lines={["title", "caption"]}
               />
             ))
           : shelf.type === "book"
